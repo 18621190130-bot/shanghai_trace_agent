@@ -7,4 +7,4 @@ export class MapLayers {
  destroy(){for(const name of [...this.layers.keys()])this.clear(name);}
 }
 export const routeStyle={strokeColor:'#C9AAD6',strokeWeight:8,isOutline:false,outlineColor:'#22222A',borderWeight:2,showDir:true,lineCap:'round',lineJoin:'round',zIndex:45};
-export const auxiliaryStyle=kind=>({...routeStyle,strokeColor:kind==='start_access'?'#D5BCE8':'#83D5BC',strokeWeight:kind==='start_access'?8:6,strokeStyle:kind==='start_access'?'solid':'dashed',showDir:kind==='start_access',zIndex:48});
+export const auxiliaryStyle=kind=>({...routeStyle,strokeColor:kind==='start_access'?'#79BFE8':'#83D5BC',strokeWeight:kind==='start_access'?8:6,strokeStyle:kind==='start_access'?'solid':'dashed',showDir:kind==='start_access',zIndex:48});

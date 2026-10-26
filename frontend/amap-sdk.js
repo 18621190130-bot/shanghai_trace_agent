@@ -61,7 +61,7 @@ export class SDKMapController {
   if(moved)this.userOverlay.marker.setPosition?.(point);
   this.markers.set('__user__',this.userOverlay);updateUserSymbol(this.userOverlay.b,this.heading);
   if(Number.isFinite(user.accuracy)&&user.accuracy>0&&user.accuracy<=50){
-   this.layers.replace('accuracy','visible',()=>{this.accuracyCircle=new A.Circle({center:point,radius:user.accuracy,fillColor:'#368cf5',fillOpacity:.08,strokeOpacity:0,zIndex:60});return [this.accuracyCircle];});
+   this.layers.replace('accuracy','visible',()=>{this.accuracyCircle=new A.Circle({center:point,radius:user.accuracy,fillColor:'#C9AAD6',fillOpacity:.08,strokeOpacity:0,zIndex:60});return [this.accuracyCircle];});
    if(moved)this.accuracyCircle.setCenter?.(point);
    if(this.userAccuracy!==user.accuracy)this.accuracyCircle.setRadius?.(user.accuracy);
   }else{this.layers.clear('accuracy');this.accuracyCircle=null;}
