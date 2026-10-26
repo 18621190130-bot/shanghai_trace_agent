@@ -64,3 +64,16 @@ Start from the cover at `/` (do not append `#plan` when presenting the whole dem
 Arrival content may additionally contain `arrival_point: {reviewed: true, location: {lat, lng, coordinate_system: "GCJ02"}}` and `entrance_image: {src: "/assets/entrances/pXX.webp", reviewed: true, alt: {en: "...", zh: "..."}}`. Explicit `source: "CURATED"` also qualifies an entrance image. Generic POI photos are never used as entrance images. Anchor Cultural Bridge and all POIs' What to Notice now have visible compact pending sections.
 
 Location source types: `AMAP_PROVIDER_ENTRANCE`, `TRACE_REVIEWED_ARRIVAL_POINT`, `UNAVAILABLE`. Unreviewed frozen route points remain a separately labeled `suggested_location`, never a reviewed entrance. Marker positions do not change route geometry.
+
+
+## Mobile responsive phase (2026-10-26)
+
+同一网页在手机上使用常驻地图与可拖动 Bottom Sheet，桌面保留双栏。规划、接驳、附近服务、调整、文化内容和历史仍共享原控制器。
+
+原 GPS Start Walk 门槛继续有效；用户现在也可在双端点击 **I'm here / 我已到达**，明确确认后以 `MANUAL` 到达，不生成 GPS 坐标或自动完成游览。**Mark as Visited** 独立保存已游览进度。
+
+临时 HTTPS：`python scripts/start_mobile_preview.py`，需 PATH 中有 cloudflared，或放在 `.runtime/tools/cloudflared.exe`。默认无虚拟定位。当前地址和进程在 `.runtime/mobile-preview/preview.json`。
+
+新增检查：`python tests/browser_mobile_smoke.py`。实网验收脚本：`node scripts/accept_mobile_live.cjs`（显式运行，需 Playwright）。SDK 超时会显示路线示意图并提供重试，不伪造底图成功。
+
+完整记录与真机待验收项见 [Mobile 验收记录](../docs/acceptance/MOBILE_ACCEPTANCE_20261026.md)。手机与电脑的会话独立，同一 URL 不等于跨设备同步。

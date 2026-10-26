@@ -204,6 +204,17 @@ class WebTransportTests(unittest.TestCase):
 
     def test_untrusted_host_blocked(self):self.assertEqual(self.get('/',{'Host':'attacker.example'})[0].status,403)
 
+    def test_temporary_public_host_has_secure_isolated_session_and_no_review_files(self):
+        with patch.dict(os.environ,TRACEMATE_PUBLIC_HOST='preview.trycloudflare.com',TRACEMATE_PUBLIC_HOST_FILE=''):
+            response,body=self.get('/api/bootstrap',{'Host':'preview.trycloudflare.com'})
+            self.assertEqual(response.status,200)
+            self.assertIn('; Secure',response.getheader('Set-Cookie'))
+            self.assertIsNone(json.loads(body)['trip'])
+            self.assertEqual(self.get('/image-review/review_template.json',{'Host':'preview.trycloudflare.com'})[0].status,404)
+            self.assertNotIn('; Secure',self.get('/api/bootstrap')[0].getheader('Set-Cookie'))
+            for path in ('/.env','/.runtime/mobile-preview/public-host.txt','/../src/web_app.py','/%2e%2e/.git/config'):
+                self.assertEqual(self.get(path,{'Host':'preview.trycloudflare.com'})[0].status,404)
+
     def test_cross_origin_and_non_json_post_blocked(self):
         for headers,status in (({'Origin':'https://attacker.example','Content-Type':'application/json'},403),({'Content-Type':'text/plain'},415)):
             connection=HTTPConnection('127.0.0.1',self.server.server_port);connection.request('POST','/api/generate','{}',headers)

@@ -31,7 +31,7 @@ def handler_for(app,map_service=None):
             self.send_header('Referrer-Policy','same-origin')
             self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' https://webapi.amap.com https://*.amap.com 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com; connect-src 'self' https://*.amap.com https://*.autonavi.com; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
             if cookie:
-                secure='; Secure' if self.public_host() else ''
+                secure='; Secure' if self.public_host() and self.headers.get('Host','').lower()==self.public_host() else ''
                 self.send_header('Set-Cookie',f'tm_session={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+secure)
             self.end_headers()
             try:self.wfile.write(body)
@@ -64,6 +64,8 @@ def handler_for(app,map_service=None):
                     path=PUBLIC.parent/'data/poi_images.json'
                     return self.send(200,json.loads(path.read_text(encoding='utf-8')))
                 if url.path.startswith('/image-review/'):
+                    if self.public_host() and self.headers.get('Host','').lower()==self.public_host():
+                        return self.send(404,{'error':'not_found'})
                     name=url.path.removeprefix('/image-review/') or 'image_audit.html'
                     if name not in {'image_audit.html','image_audit.json','review_template.json','review.js','review.css'}:return self.send(404,{'error':'not_found'})
                     path=PUBLIC.parent/'examples/poi_images'/name
