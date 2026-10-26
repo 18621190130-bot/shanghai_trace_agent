@@ -97,3 +97,12 @@ Object.assign(messages.zh,{readyToStart:"你已接近首站，现在可以开始
 
 Object.assign(messages.en,{transportCaveat:'Travel estimates only.',directions:'Directions to this place',addressEnglishUnavailable:'Switch to Chinese to see the original address.'});
 Object.assign(messages.zh,{transportCaveat:'仅为预计接驳时间。',directions:'导航去该地点',addressEnglishUnavailable:'切换中文查看原始地址。'});
+
+Object.assign(messages.en,{manualStartTitle:'Are you at the first stop?',manualStartCopy:'Confirm only when you have arrived. This starts your walk using your confirmation, without checking GPS distance or creating a location. Arrival does not mark the place as visited.',manualStartConfirm:"I'm here — start walk"});
+Object.assign(messages.zh,{manualStartTitle:'你已到达首站吗？',manualStartCopy:'请在实际到达后确认。这将按你的确认开始漫游，不校验 GPS 距离，也不会生成定位数据。到达确认不会将地点标记为已游览。',manualStartConfirm:'我已到达，开始漫游'});
+
+Object.assign(messages.en,{retryMap:'Retry basemap'});
+Object.assign(messages.zh,{retryMap:'重试加载底图'});
+
+Object.assign(messages.en,{mapFallback:'Basemap unavailable. Route and places remain visible; you can continue your walk.'});
+Object.assign(messages.zh,{mapFallback:'底图暂不可用，仍显示路线和地点，可继续漫游。'});

@@ -1,3 +1,4 @@
+import {userSymbol,updateUserSymbol} from './user-location-marker.js';
 import {serviceIcon,visibleServices} from './service-markers.js';
 import {SDKMapController} from './amap-sdk.js';
 import {project,unproject,escapeHTML as e,poiName} from './lib.js';
@@ -26,13 +27,22 @@ export class MapController {
   for(let z=16;z>=10;z--){const p=points.map(p=>project(...p.coords,z)),dx=Math.max(...p.map(a=>a[0]))-Math.min(...p.map(a=>a[0])),dy=Math.max(...p.map(a=>a[1]))-Math.min(...p.map(a=>a[1]));if(dx<this.width*.64&&dy<this.height*.64){this.zoom=z;break;}}
   this.draw();if(load)this.loadBase();
  }
- pos(point){const c=project(...this.center,this.zoom),p=project(...point,this.zoom);return [p[0]-c[0]+this.width/2,p[1]-c[1]+this.height/2];}
+ pos(point){const c=project(...this.center,this.zoom),p=project(...(Array.isArray(point)?point:[point.lng,point.lat]),this.zoom);return [p[0]-c[0]+this.width/2,p[1]-c[1]+this.height/2];}
  draw(){if(!this.width)return;this.lines.setAttribute('viewBox',`0 0 ${this.width} ${this.height}`);this.lines.setAttribute('preserveAspectRatio','none');
   this.lines.innerHTML=this.legs.map(leg=>{let points=leg.status==='AVAILABLE'?leg.polyline:null;const fallback=!points?.length;if(fallback&&leg.origin&&leg.destination)points=[[leg.origin.lng,leg.origin.lat],[leg.destination.lng,leg.destination.lat]];
     if(!points?.length)return '';return `<polyline points="${points.map(p=>this.pos(p).join(',')).join(' ')}" class="route-line ${fallback?'estimated':''} ${leg.to_poi_id===this.selected?'selected':''}"/>`;}).join('');
   if(this.guidance?.availability==='AVAILABLE')this.lines.innerHTML+=this.guidance.segments.map(s=>`<polyline class="guidance-line ${this.guidance.kind}" points="${s.polyline.map(p=>this.pos(p).join(',')).join(' ')}"/>`).join('');
   const points=[...this.points(),...(this.entrance?[{id:'__entrance__',coords:[this.entrance.lng,this.entrance.lat],name:this.entrance.label,entrance:true}]:[]),...(this.userLocation?[{id:'__user__',coords:[this.userLocation.lng,this.userLocation.lat],name:this.t('yourLocation'),user:true}]:[]),...(this.guidance?[{id:'__guidance__',coords:[this.guidance.destination.lng,this.guidance.destination.lat],name:this.guidance.service?.name||this.t('directions'),service:true,guidance:true,category:this.guidance.service?.primary_category}]:[]),...visibleServices(this.nearby,this.guidance).filter(p=>p.location).map(p=>({id:p.service_poi_id,coords:[p.location.lng,p.location.lat],name:p.name,service:true,category:p.primary_category}))];
-  this.markerLayer.innerHTML=points.map(p=>{const [x,y]=this.pos(p.coords);return `<button class="route-marker ${p.service?'service-marker':''} ${p.guidance?'guidance-service':''} ${p.user?'user-marker':''} ${p.entrance?'entrance-marker':''} ${p.id===this.selected?'selected':''}" style="left:${x/this.width*100}%;top:${y/this.height*100}%" data-marker="${e(p.id)}" aria-label="${e(`${p.number||''} ${p.name}`)}" aria-pressed="${p.id===this.selected}"><span ${p.user&&this.heading!=null?`style="transform:rotate(${Number(this.heading)}deg)"`:''}>${p.user?(this.heading==null?'•':'↑'):p.entrance?'↳':p.service?serviceIcon(p.category):String(p.number).padStart(2,'0')}</span><span class="marker-label">${e(p.name)}</span></button>`;}).join('');
+  const existing=new Map([...this.markerLayer.querySelectorAll('[data-marker]')].map(b=>[b.dataset.marker,b]));
+  for(const p of points){const [x,y]=this.pos(p.coords);let b=existing.get(p.id);existing.delete(p.id);
+   if(!b){b=document.createElement('button');b.dataset.marker=p.id;this.markerLayer.append(b);}
+   b.className=`route-marker ${p.service?'service-marker':''} ${p.guidance?'guidance-service':''} ${p.user?'user-marker':''} ${p.entrance?'entrance-marker':''} ${p.id===this.selected?'selected':''}`;
+   b.style.left=`${x/this.width*100}%`;b.style.top=`${y/this.height*100}%`;b.setAttribute('aria-label',`${p.number||''} ${p.name}`);b.setAttribute('aria-pressed',String(p.id===this.selected));
+   const html=(p.user?userSymbol():`<span>${p.entrance?'↳':p.service?serviceIcon(p.category):String(p.number).padStart(2,'0')}</span>`)+`<span class="marker-label">${e(p.name)}</span>`;
+   if(b.dataset.content!==html){b.innerHTML=html;b.dataset.content=html;}
+   if(p.user)updateUserSymbol(b,this.heading);
+  }
+  for(const b of existing.values())b.remove();
   this.markerLayer.querySelectorAll('button').forEach(b=>{b.onclick=()=>{if(b.dataset.marker!=='__user__')this.onSelect?.(b.dataset.marker);};b.onmouseenter=b.onfocus=()=>this.onHover?.(b.dataset.marker);b.onmouseleave=b.onblur=()=>this.onHover?.(null);});
  }
  highlight(id){this.markerLayer.querySelectorAll('[data-marker]').forEach(b=>b.classList.toggle('hovered',b.dataset.marker===id));}
