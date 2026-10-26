@@ -31,3 +31,16 @@ test('bearing crosses north by the shortest path and rejects absent heading',()=
  assert.equal(continuousHeading(359,1),361);assert.equal(continuousHeading(1,359),-1);
  assert.equal(continuousHeading(null,90),90);assert.equal(continuousHeading(90,null),null);
 });
+
+import {HeadingTracker} from '../location-heading.js';
+test('heading defaults on, retries gesture-only permission and remembers denial',async()=>{
+ const oldWindow=globalThis.window,oldSecure=globalThis.isSecureContext,oldAPI=globalThis.DeviceOrientationEvent;
+ try{
+  globalThis.window={addEventListener(){},removeEventListener(){}};globalThis.isSecureContext=true;
+  let calls=0,gesture=false;globalThis.DeviceOrientationEvent={requestPermission(){calls++;if(!gesture)throw Error('gesture required');return Promise.resolve('granted');}};
+  const tracker=new HeadingTracker(()=>{});assert.equal(await tracker.enable(),false);gesture=true;
+  assert.equal(await tracker.enable(),true);assert.equal(calls,2);tracker.stop();assert.equal(await tracker.enable(),true);assert.equal(calls,2);tracker.stop();
+  let denials=0;globalThis.DeviceOrientationEvent={requestPermission(){denials++;return Promise.resolve('denied');}};
+  const denied=new HeadingTracker(()=>{});assert.equal(await denied.enable(),false);assert.equal(await denied.enable(),false);assert.equal(denials,1);
+ }finally{globalThis.window=oldWindow;globalThis.isSecureContext=oldSecure;globalThis.DeviceOrientationEvent=oldAPI;}
+});

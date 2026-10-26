@@ -121,7 +121,6 @@ function bind(){document.querySelector('#origin-query')?.addEventListener('input
 async function dispatch(action,value){if(action==='nav-demo')return walkLocation.toggleDemo();if(action==='gps-retry')return walkLocation.retry();if(action.startsWith('nav-'))return navigation.action(action,value);if(action.startsWith('arrival-')||action.startsWith('demo-')||['arrive-manual','gps-retry'].includes(action)){await arrivals.action(action,value);return;}switch(action){
  case 'language':state.lang=state.lang==='en'?'zh':'en';localStorage.setItem('tracemate-language',state.lang);render();return;
  case 'plan':navigate('plan');return;
- case 'enable-heading':{const ok=await navigation.headingTracker.enable();navigation.headingAllowed=ok;if(!ok)state.error='headingUnavailable';render();return;}
  case 'settings':state.modal={type:'settings'};render();return;
  case 'replace-walk':{const body=state.modal.body;state.modal=null;await runGeneration(()=>api.generate(body));return;}
  case 'motion':state.motionPaused=!state.motionPaused;render();return;
@@ -199,7 +198,7 @@ async function sendTurn(body){if(state.busy)return;const requestTrip=state.trip.
 async function boot(){try{const [data,content,images]=await Promise.all([api.bootstrap(),api.content(),fetch('/api/poi-images').then(r=>r.ok?r.json():null).catch(()=>null)]);state.imageManifest=images;state.data=data;state.content=content;state.trip=data.trip;const page=location.hash.slice(1);state.screen=['home','plan','explore','route'].includes(page)?page:'home';state.error=null;render();if(state.screen==='route'&&state.trip)loadReality();}catch{root.innerHTML=header()+`<main id="main" class="result-page"><h1>${e(t('errorTitle'))}</h1><p>${e(t('networkError'))}</p>${button(t('retry'),'retry-bootstrap')}</main>`;bind();}}
 boot();
 
-function extraModal(){const settings=state.modal.type==='settings';return `<dialog id="action-dialog" aria-labelledby="modal-title"><div class="dialog-top">${iconButton('close',t('close'),'close-modal')}</div><h2 id="modal-title">${e(t(settings?'settings':'replaceTitle'))}</h2>${settings?`<label class="field-label">${e(t('distanceUnit'))}<select id="distance-unit"><option value="km" ${state.distanceUnit==='km'?'selected':''}>${e(t('kilometres'))}</option><option value="mi" ${state.distanceUnit==='mi'?'selected':''}>${e(t('miles'))}</option></select></label>${globalThis.DeviceOrientationEvent?.requestPermission?button(t('enableHeading'),'enable-heading','secondary'):''}`:`<p>${e(t('replaceCopy'))}</p><div class="dialog-actions">${button(t('cancel'),'close-modal','secondary')}${button(t('replaceWalk'),'replace-walk')}</div>`}</dialog>`;}
+function extraModal(){const settings=state.modal.type==='settings';return `<dialog id="action-dialog" aria-labelledby="modal-title"><div class="dialog-top">${iconButton('close',t('close'),'close-modal')}</div><h2 id="modal-title">${e(t(settings?'settings':'replaceTitle'))}</h2>${settings?`<label class="field-label">${e(t('distanceUnit'))}<select id="distance-unit"><option value="km" ${state.distanceUnit==='km'?'selected':''}>${e(t('kilometres'))}</option><option value="mi" ${state.distanceUnit==='mi'?'selected':''}>${e(t('miles'))}</option></select></label>`:`<p>${e(t('replaceCopy'))}</p><div class="dialog-actions">${button(t('cancel'),'close-modal','secondary')}${button(t('replaceWalk'),'replace-walk')}</div>`}</dialog>`;}
 function bindExtras(){
  document.querySelector('#walk-action-picker')?.addEventListener('change',event=>{if(!event.target.value)return;state.editKind=event.target.value;state.modal={type:'edit'};render();});
  document.querySelector('#distance-unit')?.addEventListener('change',event=>{state.distanceUnit=event.target.value;localStorage.setItem('tracemate-distance-unit',state.distanceUnit);render();document.querySelector('#distance-unit')?.focus();});
@@ -225,3 +224,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 function updateNetworkNotice(){const notice=document.querySelector('#network-notice');if(!notice)return;notice.hidden=navigator.onLine;notice.textContent=state.lang==='zh'?'网络已断开。当前路线仍保留；请联网后再保存访问进度或调整路线。':'You are offline. Your current route is kept; reconnect to save visits or change the walk.';}
 window.addEventListener('offline',updateNetworkNotice);window.addEventListener('online',updateNetworkNotice);
+
+// iOS requires a real gesture for its first permission prompt. Reuse normal walk actions.
+function prepareHeading(event){
+ const entering=event.target.closest?.('#setup-form, a[href="#route"], [data-action="plan"], [data-action="start"], [data-action="manual-start"]');
+ if(state.screen!=='route'&&!entering)return;
+ navigation.headingTracker.permission().then(ok=>{if(ok&&state.screen==='route'&&['PLANNED','ACTIVE'].includes(state.trip?.status))navigation.headingTracker.enable();});
+}
+root.addEventListener('click',prepareHeading,true);
+root.addEventListener('submit',prepareHeading,true);

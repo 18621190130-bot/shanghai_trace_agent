@@ -37,7 +37,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.locator('a[href="#explore"]').first().click();await p.waitForSelector('.gallery-page');
  await p.locator('a[href="#route"]').click();await p.waitForSelector('.workspace');
  assert.equal(await p.evaluate(()=>mapInstances),count,'map instance retained across pages');
- assert.ok(await p.evaluate(()=>[...testMap.objects].some(o=>o.o.strokeColor==='#397DE0')),'access line retained');
+ assert.ok(await p.evaluate(()=>[...testMap.objects].some(o=>o.o.strokeColor==='#D5BCE8')),'access line retained');
  assert.deepEqual(await p.locator('.stop-button').evaluateAll(es=>es.map(e=>e.dataset.value)),initialIds);
  await p.locator('[data-action=sheet-list]').click();assert.ok(await p.locator('.itinerary-title').isVisible());
  await p.locator('[data-action=sheet-map]').click();
