@@ -39,7 +39,7 @@
 
 .sdk-map{position:absolute;inset:0}.sdk-map .route-marker{position:relative;transform:none}.sdk-map .amap-logo img{max-width:none}.sdk-map .amap-copyright{font-size:10px}
 
-.setup-layout{grid-template-columns:minmax(0,1fr);gap:0}.setup-form{width:100%;max-width:none}.zone-introductions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin:25px 0 45px}.zone-introductions article{padding:26px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}.zone-introductions h2{font-size:25px;margin:12px 0}.zone-introductions p{color:var(--muted)}@media(max-width:760px){.zone-introductions{grid-template-columns:1fr}.zone-grid{grid-template-columns:1fr 1fr}}
+.setup-layout{grid-template-columns:minmax(0,1fr);gap:0}.setup-form{width:100%;max-width:none}.zone-introduction{margin:24px 0 36px;max-width:80ch}.zone-introduction p{margin:0;color:var(--muted);font-size:17px;line-height:1.8;overflow-wrap:break-word}@media(max-width:760px){.zone-introduction{margin:20px 0 28px}.zone-introduction p{font-size:16px;line-height:1.75}.zone-grid{grid-template-columns:1fr 1fr}}
 
 .app-surface .route-eyebrow>.eyebrow,.app-surface .detail-heading>.eyebrow,.app-surface .gallery-heading>.eyebrow{color:#765287}.app-surface .route-actions{flex-wrap:wrap}.app-surface .stop-number{color:var(--ink)}
 

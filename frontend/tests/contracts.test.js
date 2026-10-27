@@ -56,10 +56,10 @@ test('Settlement uses wall-clock duration, excludes skipped from completion and 
  const trip={visited_poi_ids:['p28'],skipped_poi_ids:['p5'],active_route:{ordered_pois:[{poi_id:'p28'},{poi_id:'p5'},{poi_id:'p29'}]},event_history:[{event_type:'trip_started',timestamp:'2026-10-06T10:00:00+08:00'},{event_type:'trip_abandoned',timestamp:'2026-10-06T11:12:30+08:00'}],updated_at:'2026-10-06T11:12:30+08:00'};
  const value=walkSummary(trip,['p28','p4']);assert.equal(value.seconds,4350);assert.equal(value.rate,33);assert.equal(value.total,3);assert.deepEqual(value.explored,['p28','p4']);
 });
-test('Every Core POI has a display-only English overview and every reserved neighborhood has an introduction slot',()=>{
+test('Every Core POI has a display-only English overview and every neighborhood has a bilingual introduction',()=>{
  const source=JSON.parse(readFileSync(new URL('../catalogue-en.json',import.meta.url),'utf8'));
  assert.equal(Object.keys(source.summaries).length,58);for(const text of [...Object.values(source.summaries),...Object.values(source.names)])assert.ok(!/[\u3400-\u9fff]/u.test(text));
- const c=JSON.parse(readFileSync(new URL('../content.json',import.meta.url),'utf8'));assert.equal(Object.keys(c.zones).length,4);for(const z of Object.values(c.zones)){assert.match(z.src,/^\/assets\/zones\/[a-z_]+\.jpg$/);assert.ok(readFileSync(new URL('..'+z.src,import.meta.url)).length>0);assert.equal(z.introduction.en,null);}
+ const c=JSON.parse(readFileSync(new URL('../content.json',import.meta.url),'utf8'));assert.equal(Object.keys(c.zones).length,4);for(const z of Object.values(c.zones)){assert.match(z.src,/^\/assets\/zones\/[a-z_]+\.jpg$/);assert.ok(readFileSync(new URL('..'+z.src,import.meta.url)).length>0);for(const lang of ['en','zh'])assert.ok(typeof z.introduction[lang]==='string'&&z.introduction[lang].length>80);assert.ok(!/[\u3400-\u9fff]/u.test(z.introduction.en));}
 });
 
 test('Distance preference converts metres without changing input data', async()=>{const {distance}=await import('../lib.js');assert.equal(distance(1609.344,'mi'),'1.0 mi');assert.equal(distance(800,'km'),'0.80 km');assert.equal(distance(800,'mi'),'0.50 mi');assert.equal(distance(null,'mi'),'—');});
