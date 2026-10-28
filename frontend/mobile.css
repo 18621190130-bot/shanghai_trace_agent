@@ -92,3 +92,5 @@
 .location-bearing{position:absolute;inset:0;transform-origin:50% 50%;transition:transform 150ms linear;z-index:1}
 .location-bearing[hidden]{display:none}.location-tip{position:absolute;top:3px;left:15px;width:14px;height:15px;background:#C9AAD6;clip-path:polygon(50% 0,100% 100%,0 100%)}
 @media(prefers-reduced-motion:reduce){.location-bearing{transition:none}}
+
+@media(max-width:760px){.setup-page .mode-option.selected{color:var(--ink)}.setup-page .mode-option.selected small{color:var(--muted)}.setup-page .form-footer{position:static}.setup-form .form-section h2{font-size:21px}.setup-form .setup-refine{font-size:24px}}

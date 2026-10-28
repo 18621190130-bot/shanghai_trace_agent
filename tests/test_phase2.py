@@ -183,8 +183,8 @@ class Phase2Tests(unittest.TestCase):
 
     def test_two_questions_maximum_with_all_surprise_fields_missing(self):
         result = self.service.generate(RouteIntent(RouteMode.SURPRISE_ME))
-        self.assertEqual(result.intent.missing_fields, ["available_minutes", "start_location_text"])
-        self.assertEqual(len(result.intent.clarification_requests), 2)
+        self.assertEqual(result.intent.missing_fields, ["available_minutes"])
+        self.assertEqual(len(result.intent.clarification_requests), 1)
 
     def test_surprise_missing_time_never_asks_interests(self):
         result = self.service.generate(RouteIntent(RouteMode.SURPRISE_ME, start_location_text="West Bund"))
@@ -363,7 +363,7 @@ class Phase2Tests(unittest.TestCase):
             intent_to_route_request(self.service.parse_plan("Plan a walk for me."))
 
     def test_adapter_cannot_bypass_mode_minimums_with_false_clarification_flag(self):
-        for mode in RouteMode:
+        for mode in (RouteMode.PLAN_FOR_ME, RouteMode.PLACES_IN_MIND):
             with self.subTest(mode=mode), self.assertRaises(RequestValidationError):
                 intent_to_route_request(RouteIntent(mode, available_minutes=180))
 

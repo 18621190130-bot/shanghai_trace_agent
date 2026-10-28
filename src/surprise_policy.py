@@ -26,8 +26,6 @@ class SurpriseRoutePolicy:
                     raise RequestValidationError("Unknown surprise theme tag")
 
     def choose(self, intent):
-        if (intent.start_lat is None or intent.start_lng is None) and not intent.preferred_zone:
-            raise RequestValidationError("Surprise me requires a usable start")
         start = None if intent.start_lat is None else to_gcj02(intent.start_lat, intent.start_lng, intent.start_coordinate_system)
         candidates = []
         for zone in self.repo.zone_order:

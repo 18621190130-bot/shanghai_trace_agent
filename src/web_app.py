@@ -47,7 +47,7 @@ class WebApplication:
         for p in self.repo.get_all_pois():
             row = raw[p.id]
             self.catalogue.append(dict(id=p.id,name_en=english["names"].get(p.id,p.name_en),name_zh=p.name_zh,
-                coordinates=p.coordinates,zone_id=p.zone_id,zone_en=p.zone_name_en,zone_zh=p.zone_name_zh,
+                aliases=row.get('name',{}).get('aliases',[]),coordinates=p.coordinates,zone_id=p.zone_id,zone_en=p.zone_name_en,zone_zh=p.zone_name_zh,
                 category={**row.get('category',{}),'en':row.get('category',{}).get('en','Place').replace('_',' ').title()},summary={**row.get('content',{}),'summary_en':english['summaries'].get(p.id,'')},
                 interest_tags=p.interest_tags,visit_modes=p.visit_profile.supported_modes,
                 environment=p.environment))
@@ -99,7 +99,7 @@ class WebApplication:
             session['change_history']=[]
             if old:self.store.delete(old)
         if session['pending'] is None:session.pop('replacement',None)
-        return dict(entry=result.to_dict(),trip=self.current_trip(session),ended_trip=ended)
+        return dict(entry={**result.to_dict(), 'setup_reason':session.get('setup_reason') if session.get('setup_questions') else None},trip=self.current_trip(session),ended_trip=ended)
 
     def generate(self, session, body):
         with session['lock']:
@@ -111,50 +111,21 @@ class WebApplication:
                 if body.get('expected_trip_id')!=current['trip_id'] or type(body.get('expected_revision')) is not int or body['expected_revision']!=current['state_revision']:
                     raise ValueError('stale_state_conflict')
                 session['replacement']=(current['trip_id'],current['state_revision'])
-            text=body.get('text','')
-            if not isinstance(text,str) or len(text)>2000:raise ValueError('invalid_input')
-            if text.strip():
-                if self.entry.parser is None:raise ValueError('natural_language_unavailable')
-                form=body.get('intent')
-                if form is None:
-                    intent=self.entry.parse_plan(text)
-                else:
-                    allowed={'route_mode','available_minutes','interest_tags','culture_tags','experience_tags','travel_pace','must_go_poi_ids','preferred_zone'}
-                    if not isinstance(form,dict) or set(form)-allowed:raise ValueError('invalid_input')
-                    selected=self.entry.clarification.prepare(RouteIntent.from_dict(form))
-                    if selected.route_mode!=RouteMode.PLAN_FOR_ME:raise ValueError('invalid_input')
-                    prompt=('Plan using these existing form selections as defaults. The additional user request supplements them; '
-                            'only replace a selected field if the user explicitly changes it. Retain selected time and interests '
-                            'when the additional request only adds a place. A required place takes priority over the default '
-                            'neighbourhood; keep the route within its zone. Do not ask again for supplied fields.\n'
-                            'Selected form: '+json.dumps(form,ensure_ascii=False)+'\nAdditional user request: '+text)
-                    intent=self.entry.parse_plan(prompt)
-                    intent.route_mode=RouteMode.PLAN_FOR_ME
-                    if intent.available_minutes is None:intent.available_minutes=selected.available_minutes
-                    for field in ('interest_tags','culture_tags','experience_tags'):
-                        if not getattr(intent,field):setattr(intent,field,[v for v in getattr(selected,field) if v not in intent.avoid_tags])
-                    intent.must_go_poi_ids=list(dict.fromkeys([*selected.must_go_poi_ids,*intent.must_go_poi_ids]))
-                    if intent.preferred_zone is None:intent.preferred_zone=selected.preferred_zone
-                    required_zones={self.repo.get_poi_by_id(pid).zone_id for pid in intent.must_go_poi_ids}
-                    if len(required_zones)==1:intent.preferred_zone=next(iter(required_zones))
-                    intent=self.entry.clarification.prepare(intent)
-            else:
-                allowed={'route_mode','available_minutes','interest_tags','culture_tags','experience_tags','travel_pace',
-                         'must_go_poi_ids','preferred_zone','start_poi_id','start_lat','start_lng','start_coordinate_system','surprise_seed'}
-                payload=body.get('intent',{})
-                if not isinstance(payload,dict) or set(payload)-allowed:raise ValueError('invalid_input')
-                intent=RouteIntent.from_dict(payload)
-            self._validate_zone(intent)
-            return self._result(session,self.entry.generate(intent))
+            from .setup_flow import prepare_setup
+            return self._result(session,prepare_setup(self,session,body))
 
     def clarify(self, session, body):
         with session['lock']:
             result=session['pending']
             if result is None:raise ValueError('no_pending_question')
+            if session.get('setup_questions'):
+                from .setup_flow import answer_setup
+                return self._result(session,answer_setup(self,session,body.get('answers',{})))
             if result.status=='needs_route_quality_clarification':
                 return self._result(session,self.entry.answer_route_quality_clarification(result,body['answer']))
             intent=self.entry.clarification.answer(result.intent,body.get('answers',{}))
-            return self._result(session,self.entry.generate(intent))
+            from .setup_flow import continue_setup
+            return self._result(session,continue_setup(self,session,intent))
 
     def action(self, session, body):
         with session['lock']:

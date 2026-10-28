@@ -21,7 +21,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.goto('http://127.0.0.1:8825/#plan');await p.waitForSelector('#setup-form');
  for(const width of [320,390,430,760]){await p.setViewportSize({width,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`setup overflow ${width}`);}
  await p.setViewportSize({width:390,height:844});await p.screenshot({path:'.runtime/mobile-setup.png',fullPage:true});
- await p.locator('#setup-form button[type=submit]').click();await p.waitForSelector('.sheet-handle');
+ await p.locator('[data-action=interest][data-value=architecture]').click();await p.locator('[data-action=interest][data-value=local_life]').click();await p.locator('.setup-more summary').click();await p.locator('[data-input=zone]').selectOption('wukang_fuxing_xujiahui');await p.locator('#setup-form button[type=submit]').click();await p.waitForSelector('.sheet-handle');
  const initialIds=await p.locator('.stop-button').evaluateAll(es=>es.map(e=>e.dataset.value));
  await p.waitForFunction(()=>window.mapInstances===1);
  await p.locator('[data-action=sheet-map]').click();assert.equal(await p.locator('.sheet-handle').getAttribute('aria-valuenow'),'22');
@@ -72,7 +72,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
    const manual=[];await q.route('**/api/arrival/check',async r=>{manual.push(r.request().postDataJSON());await r.continue();});
    await q.addInitScript(kind=>{Object.defineProperty(navigator,'geolocation',{value:{watchPosition(ok,fail){queueMicrotask(()=>kind==='denied'||kind==='timeout'?fail({code:kind==='denied'?1:3}):ok({coords:{latitude:31.3,longitude:121.5,accuracy:kind==='coarse'?100:5},timestamp:Date.now()}));return 1;},clearWatch(){}}});},kind);
    await q.route('**/api/guidance/location',r=>r.fulfill({json:{location:{...r.request().postDataJSON().location,coordinate_system:'GCJ02'}}}));
-   await q.goto('http://127.0.0.1:8825/#plan');await q.waitForSelector('#setup-form');await q.locator('#setup-form button[type=submit]').click();await q.waitForSelector('.smart-start');
+   await q.goto('http://127.0.0.1:8825/#plan');await q.waitForSelector('#setup-form');await q.locator('[data-action=interest][data-value=architecture]').click();await q.locator('[data-action=interest][data-value=local_life]').click();await q.locator('.setup-more summary').click();await q.locator('[data-input=zone]').selectOption('wukang_fuxing_xujiahui');await q.locator('#setup-form button[type=submit]').click();await q.waitForSelector('.smart-start');
    if(width<760)await q.locator('[data-action=sheet-plan]').click();
    await q.locator(width<760?'[data-action=sheet-arrive]':'[data-action=manual-start]').click();await q.locator('[data-action=close-modal]').last().click();
    assert.equal((await q.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()))).trip.status,'PLANNED','cancel preserves planned state');
@@ -92,7 +92,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await fallbackPage.route('**/api/bootstrap',async r=>{const response=await r.fetch(),data=await response.json();data.capabilities.map_js_key='TEST';await r.fulfill({json:data});});
  await fallbackPage.route('https://**/*',()=>{});
  await fallbackPage.addInitScript(()=>{const original=setTimeout;window.setTimeout=(fn,delay,...args)=>original(fn,delay===15000?30:delay,...args);});
- await fallbackPage.goto('http://127.0.0.1:8825/#plan');await fallbackPage.waitForSelector('#setup-form');await fallbackPage.locator('#setup-form button[type=submit]').click();
+ await fallbackPage.goto('http://127.0.0.1:8825/#plan');await fallbackPage.waitForSelector('#setup-form');await fallbackPage.locator('[data-action=interest][data-value=architecture]').click();await fallbackPage.locator('[data-action=interest][data-value=local_life]').click();await fallbackPage.locator('.setup-more summary').click();await fallbackPage.locator('[data-input=zone]').selectOption('wukang_fuxing_xujiahui');await fallbackPage.locator('#setup-form button[type=submit]').click();
  await fallbackPage.waitForSelector('[data-map-ready=fallback]');assert.ok(await fallbackPage.locator('.map-surface').isVisible());assert.ok(await fallbackPage.locator('.route-marker').count()>0);assert.equal(await fallbackPage.locator('.map-arrival-history').count(),1);
  await fallbackPage.locator('[data-action=sheet-arrive]').click();await fallbackPage.locator('[data-action=manual-start-confirm]').click();await fallbackPage.waitForSelector('.arrival-card');
  assert.equal((await fallbackPage.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()))).trip.visited_poi_ids.length,0);await fallbackPage.close();

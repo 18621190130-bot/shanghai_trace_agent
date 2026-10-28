@@ -19,7 +19,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.route('**/api/nearby',r=>r.fulfill({json:{status:'AVAILABLE',results:[{service_poi_id:'amap:test',name:'Test Cafe',name_en:'Test Cafe',primary_category:'CAFE',distance_m:100,location:{lat:31.21,lng:121.455,coordinate_system:'GCJ02'}}]}}));
 
  await p.addInitScript(()=>{Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:async()=> 'granted'});AMap.Marker.prototype.setPosition=function(p){this.o.position=p;};AMap.Circle.prototype.setCenter=function(p){this.o.center=p;};AMap.Circle.prototype.setRadius=function(r){this.o.radius=r;};});
- await p.goto('http://127.0.0.1:8826/#plan');await p.waitForSelector('#setup-form');await p.locator('#setup-form button[type=submit]').click();await p.waitForSelector('.smart-start');
+ await p.goto('http://127.0.0.1:8826/#plan');await p.waitForSelector('#setup-form');await p.locator('[data-action=interest][data-value=architecture]').click();await p.locator('[data-action=interest][data-value=local_life]').click();await p.locator('.setup-more summary').click();await p.locator('[data-input=zone]').selectOption('wukang_fuxing_xujiahui');await p.locator('#setup-form button[type=submit]').click();await p.waitForSelector('.smart-start');
  await p.evaluate(()=>emitGps(31.3,121.5));await p.waitForSelector('.transport-option');
  assert.equal(await p.locator('[data-action=enable-heading]').count(),0);
  await p.evaluate(()=>{const marker=[...testMap.objects].find(o=>o.o.content?.dataset?.marker==='__user__');window.userTest={marker,button:marker.o.content,dot:marker.o.content.querySelector('.location-dot'),circle:[...testMap.objects].find(o=>o.o.radius),count:testMap.objects.size};});

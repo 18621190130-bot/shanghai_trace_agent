@@ -106,3 +106,12 @@ Object.assign(messages.zh,{retryMap:'重试加载底图'});
 
 Object.assign(messages.en,{mapFallback:'Basemap unavailable. Route and places remain visible; you can continue your walk.'});
 Object.assign(messages.zh,{mapFallback:'底图暂不可用，仍显示路线和地点，可继续漫游。'});
+
+Object.assign(messages.en,{setupPreferenceRequired:'Describe your walk or choose at least one interest.',setupClarify:'Please clarify the detail below. Your other preferences are kept.',setupConflict:'Your description and selected settings differ. Choose which requirement to use.',setupAreaConflict:'Choose one neighborhood. Required places outside the chosen area will be removed only after you confirm below.',setupTimeConflict:'The selected places need more time in the walking estimate. Accept the estimated duration below, or adjust your places.',setupSelectedForConflict:'Current must-see places'});
+Object.assign(messages.zh,{setupPreferenceRequired:'请描述你想要的漫游，或至少选择一个兴趣。',setupClarify:'请确认下方信息，其他偏好会保留。',setupConflict:'文字描述与主动选择的设置存在冲突，请确认采用哪一项。',setupAreaConflict:'请选择一个街区。只有确认后才会移除所选街区之外的必去地点。',setupTimeConflict:'按步行估算，所选地点需要更多时间。可接受下方估算时长，或返回调整地点。',setupSelectedForConflict:'当前必去地点'});
+
+Object.assign(messages.en,{language_parse_error:'We could not interpret this request reliably. Please retry, rephrase it, or use the interest and place choices. Your input is kept.'});
+Object.assign(messages.zh,{language_parse_error:'暂时无法可靠解析这段需求。请重试、调整描述，或使用兴趣与地点选项；已保留你的输入。'});
+
+Object.assign(messages.en,{setupFeasibilityHint:'These places cannot fit all current walking constraints. Adjust the time, places or walking distance before trying again.',setupCompositionFailure:'No balanced walking route fits these preferences. Try a broader mix of interests or another neighborhood.'});
+Object.assign(messages.zh,{setupFeasibilityHint:'这些地点无法同时满足当前步行约束。请调整时间、地点或步行距离后重试。',setupCompositionFailure:'当前偏好无法组成合适的步行路线。请尝试更多兴趣或其他街区。'});

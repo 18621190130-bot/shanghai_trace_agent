@@ -155,9 +155,10 @@ class WebFeedbackTests(unittest.TestCase):
         for p in self.app.catalogue:
             self.assertTrue(p['summary']['summary_en']);self.assertFalse(re.search('[\u3400-\u9fff]',p['name_en']+p['summary']['summary_en']))
 
-    def test_cross_zone_initial_selection_rejected(self):
-        with self.assertRaisesRegex(ValueError,'zone_mismatch'):
-            self.app.generate(self.session,intent('places_in_mind',must_go_poi_ids=['p28','p13'],preferred_zone=None))
+    def test_cross_zone_initial_selection_requires_confirmation(self):
+        result=self.app.generate(self.session,intent('places_in_mind',must_go_poi_ids=['p28','p13'],preferred_zone=None))
+        self.assertEqual(result['entry']['status'],'needs_clarification')
+        self.assertEqual(result['entry']['intent']['must_go_poi_ids'],['p28','p13'])
 
     def test_explicit_add_preserves_existing_order_and_cross_zone_is_rejected(self):
         trip=self.west();old=[p['poi_id'] for p in trip['active_route']['ordered_pois']]

@@ -8,6 +8,7 @@ import mimetypes
 import os
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,unquote
+from src.intent_parser import IntentParseError
 from src.web_app import WebApplication
 from src.web_map import StaticMapService
 from src.web_sdk import load_local_environment, proxy_sdk
@@ -112,6 +113,7 @@ def handler_for(app,map_service=None):
                         '/api/poi':lambda:app.world.get_poi_live_info(body.get('poi_id')).to_dict()}
                 if self.path not in routes:return self.send(404,{'error':'not_found'})
                 return self.send(200,routes[self.path](),cookie=token)
+            except IntentParseError:return self.send(502,{'error':'language_parse_error'})
             except LLMClientError:return self.send(503,{'error':'language_provider_unavailable'})
             except ExternalProviderError:return self.send(503,{'error':'provider_unavailable'})
             except (ValueError,KeyError,TypeError) as exc:

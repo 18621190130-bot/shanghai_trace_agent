@@ -22,6 +22,9 @@ Old Shanghai atmosphere can mean history with architecture/local_life only when 
 Literature needs literature alone; art alone must not imply architecture or modern_city.
 Keep primary/secondary provenance. Never expand negative preferences or invent taxonomy tags.
 Extract available time in integer minutes. Missing time/location/zone/distance are null.
+Include explicit_fields listing available_minutes, preferred_zone or travel_pace ONLY when
+the user actually states that requirement; do not mark inferred preferences as explicit.
+Never infer a duration or a named neighbourhood from a vague mood or atmosphere.
 Use quick for explicit highlights, deep for explicit in-depth visits, otherwise standard.
 must_go_place_names contains only places the user explicitly requests to visit, never recommendations.
 A starting landmark is not automatically a must-go. Do not infer interests for Surprise mode.
@@ -40,6 +43,10 @@ EXAMPLE JSON: {"available_minutes":null,"start_location_text":null,"interest_tag
 "max_walking_km":null,"must_go_place_names":[],"avoid_tags":[],"avoid_place_names":[],
 "unresolved_negative_preferences":[]}
 """
+
+
+class IntentParseError(RequestValidationError):
+    """Provider extraction failed validation, not a malformed user form."""
 
 
 class IntentParser:
@@ -74,6 +81,10 @@ class IntentParser:
                 validate_json(candidate, schema)
                 provider_debug('candidate_schema', success=True)
                 fields = dict(candidate)
+                # Backwards-compatible clients omit provenance. Null defaults are never explicit.
+                if 'explicit_fields' not in fields:
+                    fields['explicit_fields'] = [f for f in ('available_minutes','preferred_zone') if fields.get(f) is not None]
+                    if fields.get('travel_pace') in ('quick','deep'):fields['explicit_fields'].append('travel_pace')
                 fields = expand_semantic_concepts(text, fields, self.repo)
                 names = fields.pop("must_go_place_names")
                 fields["must_go_poi_ids"] = self.resolver.select_pois(names)
@@ -84,7 +95,7 @@ class IntentParser:
             except (ValueError, TypeError, KeyError, OverflowError) as exc:
                 feedback = str(exc)[:240]
                 provider_debug('intent_validation', success=False, error_type=type(exc).__name__, invalid_fields=feedback)
-        raise RequestValidationError(f"Intent validation failed after {self.max_attempts} attempts: {feedback}")
+        raise IntentParseError('The language service could not produce a valid supported intent after bounded retries')
 
     def answer_text(self, intent, field, text):
         # Extract a candidate, but consume ONLY the explicitly asked field.

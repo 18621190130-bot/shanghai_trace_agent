@@ -140,6 +140,18 @@ class RouteEntryService:
                     errors=["No curated walking route fits this start, time and distance budget. Try a closer start or more time."])
             curated, theme, plan = selected
             return EntryResult(plan.status, curated, plan, check, theme, prepared.warnings)
-        plan = self.engine.generate_route(intent_to_route_request(prepared))
+        request = intent_to_route_request(prepared)
+        plan = self.engine.generate_route(request)
+        if prepared.route_mode == RouteMode.PLAN_FOR_ME and not prepared.preferred_zone and not prepared.must_go_poi_ids:
+            # Rank only engine-checked candidates; do not hydrate provider routes until selected.
+            candidates = []
+            for zone in self.repo.zone_order:
+                candidate_request = copy.deepcopy(request)
+                candidate_request.preferred_zone = zone
+                candidate = self.engine.generate_route(candidate_request)
+                if candidate.status == 'success' and len(candidate.ordered_pois) >= 3:
+                    candidates.append(candidate)
+            if candidates:
+                plan = max(candidates, key=lambda p: (sum(n.recommendation_score for n in p.ordered_pois), len(p.ordered_pois)))
         return EntryResult(plan.status, prepared, plan, check,
                            warnings=prepared.warnings + ([] if check is None else check.warnings))

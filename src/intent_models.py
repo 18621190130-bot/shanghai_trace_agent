@@ -63,6 +63,7 @@ class RouteIntent:
     # Semantic provenance only; frozen route scoring still consumes taxonomy lists.
     semantic_concepts: list[dict] = field(default_factory=list)
     start_poi_id: str | None = None
+    explicit_fields: list[str] = field(default_factory=list)
 
     def to_dict(self):
         return asdict(self)

@@ -21,7 +21,7 @@ class FormTests(unittest.TestCase):
   r=self.app.generate(self.session,dict(text='Actually only two hours',intent=self.form));self.assertEqual(r['entry']['intent']['available_minutes'],120)
  def test_text_only(self):
   self.app.entry.parse_plan=Mock(return_value=RouteIntent(RouteMode.PLAN_FOR_ME))
-  r=self.app.generate(self.session,dict(text='a walk'));self.assertEqual(r['entry']['status'],'needs_clarification');self.app.entry.parse_plan.assert_called_once_with('a walk')
+  r=self.app.generate(self.session,dict(text='a walk'));self.assertEqual(r['entry']['status'],'success');self.app.entry.parse_plan.assert_called_once_with('a walk')
  def test_invalid_form(self):
   self.app.entry.parse_plan=Mock()
   with self.assertRaises(ValueError):self.app.generate(self.session,dict(text='walk',intent={**self.form,'available_minutes':-1}))

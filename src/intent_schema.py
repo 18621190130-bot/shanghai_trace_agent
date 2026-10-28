@@ -42,6 +42,7 @@ def candidate_schema(repository):
         "avoid_place_names": array({"type": "string", "minLength": 1}),
         "unresolved_negative_preferences": array({"type": "string", "minLength": 1})}
     required = list(props)
+    props['explicit_fields'] = array({'type':'string', 'enum':['available_minutes','preferred_zone','travel_pace']})
     vocabulary = sorted({t for group in repository.taxonomy.values() for t in group})
     props['semantic_concepts'] = array(object_schema({
         'concept': {'type': 'string', 'minLength': 1},
