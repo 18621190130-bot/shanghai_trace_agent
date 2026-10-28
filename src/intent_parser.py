@@ -27,6 +27,8 @@ the user actually states that requirement; do not mark inferred preferences as e
 Never infer a duration or a named neighbourhood from a vague mood or atmosphere.
 Use quick for explicit highlights, deep for explicit in-depth visits, otherwise standard.
 must_go_place_names contains only places the user explicitly requests to visit, never recommendations.
+Use a supplied canonical known_places name for an unmistakable match to the user's wording;
+do not substitute a different place or add recommendations for unknown or ambiguous names.
 A starting landmark is not automatically a must-go. Do not infer interests for Surprise mode.
 Extract negative preferences ONLY when explicitly expressed. avoid_tags uses the supplied taxonomy
 across all three groups: explicit avoidance of museums maps to museum_visit, history to history.
@@ -58,7 +60,8 @@ class IntentParser:
 
     def system_prompt(self):
         return SYSTEM_PROMPT + "\nVocabulary and descriptions:\n" + json.dumps({
-            "tags": self.repo.taxonomy, "zones": self.repo.get_raw_data()["metadata"]["walk_zones"]}, ensure_ascii=False)
+            "tags": self.repo.taxonomy, "zones": self.repo.get_raw_data()["metadata"]["walk_zones"],
+            "known_places": [p['name'] for p in self.repo.get_raw_data()['pois']]}, ensure_ascii=False)
 
     def parse(self, text):
         if not isinstance(text, str) or not text.strip():

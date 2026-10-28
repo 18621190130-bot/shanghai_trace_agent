@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -18,11 +19,21 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def ensure_port_available(port):
+    # Check before touching the existing preview's host file or logs.
+    with socket.socket() as probe:
+        if os.name=='nt':probe.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+        try:probe.bind(('127.0.0.1',port))
+        except OSError as exc:
+            raise RuntimeError(f'Port {port} is already in use; stop the existing preview first.') from exc
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8788)
     parser.add_argument('--demo', action='store_true')
     args = parser.parse_args()
+    ensure_port_available(args.port)
     runtime = ROOT / '.runtime/mobile-preview'
     runtime.mkdir(parents=True, exist_ok=True)
     binary = shutil.which('cloudflared') or str(ROOT / '.runtime/tools/cloudflared.exe')

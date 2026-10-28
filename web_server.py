@@ -4,8 +4,11 @@ import argparse
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import json
+import logging
 import mimetypes
 import os
+import socket
+import traceback
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,unquote
 from src.intent_parser import IntentParseError
@@ -16,6 +19,16 @@ from src.providers.base import ExternalProviderError
 from src.llm_client import LLMClientError
 
 PUBLIC=Path(__file__).resolve().parent/'frontend'
+
+
+class ExclusiveHTTPServer(ThreadingHTTPServer):
+    """Never serve a new UI against another process sharing this port on Windows."""
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if os.name=='nt':
+            self.socket.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+        super().server_bind()
 
 
 def handler_for(app,map_service=None):
@@ -113,10 +126,15 @@ def handler_for(app,map_service=None):
                         '/api/poi':lambda:app.world.get_poi_live_info(body.get('poi_id')).to_dict()}
                 if self.path not in routes:return self.send(404,{'error':'not_found'})
                 return self.send(200,routes[self.path](),cookie=token)
-            except IntentParseError:return self.send(502,{'error':'language_parse_error'})
+            except IntentParseError:
+                logging.warning('api_failure path=%s type=IntentParseError',self.path)
+                return self.send(502,{'error':'language_parse_error'})
             except LLMClientError:return self.send(503,{'error':'language_provider_unavailable'})
             except ExternalProviderError:return self.send(503,{'error':'provider_unavailable'})
             except (ValueError,KeyError,TypeError) as exc:
+                # Record only code locations and exception type, never body, cookies or keys.
+                logging.warning('api_failure path=%s type=%s frames=%s', self.path,type(exc).__name__,
+                    [(Path(f.filename).name,f.lineno,f.name) for f in traceback.extract_tb(exc.__traceback__)])
                 known={'stale_state_conflict','no_trip','active_trip_requires_replan','natural_language_unavailable','no_pending_question','zone_mismatch','direction_locked','location_outside'}
                 code=str(exc) if str(exc) in known else 'invalid_input'
                 return self.send(409 if code=='stale_state_conflict' else 400,{'error':code})
@@ -135,7 +153,7 @@ if __name__=='__main__':
     elif not os.environ.get('AMAP_WEB_SERVICE_KEY') and os.environ.get('AMAP_API_KEY'):
         # Existing local configuration alias, process-only; never exported to the browser.
         os.environ['AMAP_WEB_SERVICE_KEY']=os.environ['AMAP_API_KEY']
-    server=ThreadingHTTPServer(('127.0.0.1',args.port),handler_for(WebApplication()))
+    server=ExclusiveHTTPServer(('127.0.0.1',args.port),handler_for(WebApplication()))
     print(f'TraceMate: http://127.0.0.1:{args.port}',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:server.server_close()

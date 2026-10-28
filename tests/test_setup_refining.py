@@ -140,5 +140,26 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(result['entry']['status'],'needs_route_quality_clarification')
         self.assertIsNone(result['trip'])
 
+    def test_user_gate_m_request_with_recorded_provider_spelling(self):
+        self.client.structured_parse.return_value=candidate(available_minutes=180,preferred_zone='west_bund',
+            interest_tags=['waterfront'],experience_tags=['riverside_walk'],
+            must_go_place_names=['Gate M Dream Centre'],explicit_fields=['available_minutes','preferred_zone'],
+            semantic_concepts=[{'concept':'westbund waterfront','primary':'waterfront','secondary':['riverside_walk']},
+                               {'concept':'gate m dream centre','primary':'iconic_landmark','secondary':[]}])
+        result=self.generate(text="I'm planning a 180 minute city walk in westbund waterfront. Make sure that gate m dream centre is in my route",
+            available_minutes=180,interest_tags=[])
+        self.assertEqual(result['entry']['status'],'success')
+        self.assertEqual(result['entry']['intent']['must_go_poi_ids'],['p30'])
+        self.assertEqual(result['entry']['route_plan']['selected_zone'],'west_bund')
+        self.assertIn('p30',[p['poi_id'] for p in result['entry']['route_plan']['ordered_pois']])
+
+    def test_shortened_name_never_guesses_ambiguous_or_unknown_place(self):
+        resolver=self.app.entry.resolver
+        self.assertEqual(resolver.select_pois(['gate m dream centre']),['p30'])
+        self.assertEqual(resolver.select_pois(['Gate M West Bund Dream Centre']),['p30'])
+        resolver.names['another dream center']={'p28'}
+        for text in ['Dream Centre','unlisted imaginary place','Center']:
+            with self.assertRaises(ValueError):resolver.select_pois([text])
+
 
 if __name__=='__main__':unittest.main()

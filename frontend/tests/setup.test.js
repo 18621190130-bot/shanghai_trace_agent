@@ -16,4 +16,5 @@ test('global name/alias search normalizes case, spacing and basic typos',()=>{
   assert.ok(matchesPlace(p,q),q);
  }
  assert.equal(matchesPlace(p,'unlisted xyz'),false);
+ assert.ok(matchesPlace({name_en:'Gate M West Bund Dream Center'},'gate m dream centre'));
 });

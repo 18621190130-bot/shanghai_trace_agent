@@ -7,7 +7,8 @@ from .geo_utils import haversine_km
 
 
 def normalize(text):
-    return re.sub(r"[\s’'\-–—]+", " ", text.casefold()).strip()
+    text = re.sub(r'\bcentre\b', 'center', text.casefold())
+    return re.sub(r"[\s’'\-–—]+", " ", text).strip()
 
 
 @dataclass
@@ -31,9 +32,30 @@ class LocationResolver:
                 self.zone_names[normalize(name)] = zone["id"]
         self.zone_names.update({normalize("West Bund"): "west_bund", normalize("Hongkou"): "hongkou_literary"})
 
+    def matching_ids(self, text):
+        """Exact aliases first; shortened English names must resolve uniquely.
+
+        All words must occur in order. No edit-distance guessing or popularity tie breaks.
+        """
+        key = normalize(text)
+        exact = self.names.get(key, set())
+        if exact:return set(exact)
+        words = re.findall(r'[a-z0-9]+', key)
+        if len(words)<2 or len(set(words))<2 or not re.fullmatch(r'[a-z0-9 .&()]+',key):
+            return set()
+        matches = set()
+        for name, ids in self.names.items():
+            tokens = iter(re.findall(r'[a-z0-9]+',name))
+            if all(any(token==word for token in tokens) for word in words):
+                matches.update(ids)
+        return matches
+
     def resolve(self, text):
         key = normalize(text)
         ids = self.names.get(key, set())
+        # A known neighbourhood is not an abbreviated POI name.
+        if not ids and key not in self.zone_names:
+            ids = self.matching_ids(text)
         if len(ids) > 1:
             return ResolvedLocation(warnings=["ambiguous_location: choose a specific catalog place or coordinates"])
         if ids:
@@ -55,7 +77,7 @@ class LocationResolver:
             if isinstance(value, int) and not isinstance(value, bool):
                 ids = [p.id for p in self.repo.get_all_pois() if p.display_order == value]
             elif isinstance(value, str):
-                ids = list(self.names.get(normalize(value), []))
+                ids = list(self.matching_ids(value))
                 if self.repo.get_poi_by_id(value) is not None:
                     ids = [value]
             else:
