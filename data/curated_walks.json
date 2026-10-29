@@ -11,10 +11,10 @@
       "zh": "从船形的武康大楼出发，沿居住街巷走向宋庆龄与张乐平的旧居。花园里弄、建筑细节和日常门庭，让近代上海从宏大叙事变成可感的生活尺度。这是一段连接公众人物与私人街区的漫游，请安静欣赏居住空间并遵守出入提示。"
     },
     "cover": {
-      "src": null,
+      "src": "/assets/hero/architecture.jpg",
       "alt": {
-        "en": "Where the City Keeps Its Stories",
-        "zh": "街角藏着旧时光"
+        "en": "Wukang Mansion",
+        "zh": "武康大楼"
       }
     },
     "stops": [
@@ -60,10 +60,10 @@
       "zh": "从公共阅读空间走向教堂双塔，再走入徐家汇的商业街区与公园。短短几段路，让阅读、宗教建筑和城市日常并置眼前，也让游客看见中国都市中不同文化空间的相邻共存。路线以街区漫游为主，建筑内部参观以现场开放安排为准。"
     },
     "cover": {
-      "src": null,
+      "src": "/assets/poi-images/p32.jpg",
       "alt": {
-        "en": "Between Pages and Spires",
-        "zh": "书页与双塔之间"
+        "en": "Xujiahui Cathedral",
+        "zh": "徐家汇天主教堂"
       }
     },
     "stops": [
@@ -109,10 +109,10 @@
       "zh": "花园住宅、公园与新天地石库门，展现上海旧日空间融入当下生活的不同方式。石库门是上海富有代表性的住宅形式，如今其建筑肌理也承载商业与公共记忆。途经中共一大纪念馆，认识中国近现代政治历史的一页，再到太平桥公园舒展脚步。"
     },
     "cover": {
-      "src": null,
+      "src": "/assets/poi-images/p7.jpg",
       "alt": {
-        "en": "Time Between the Stone Gates",
-        "zh": "石库门里，时光回响"
+        "en": "Xintiandi North Block",
+        "zh": "新天地北里"
       }
     },
     "stops": [
@@ -165,10 +165,10 @@
       "zh": "从城隍庙与豫园周边公共商业街巷出发，经古城公园走向外滩。城隍信仰让游客理解中国传统城市与守护神的联系；江岸建筑与黄浦江，则展开上海的另一重历史视角。豫园站默认游览周边公共区域，不包含收费园林的入园参观。"
     },
     "cover": {
-      "src": null,
+      "src": "/assets/poi-images/p14.jpg",
       "alt": {
-        "en": "From Old Lanes to River Light",
-        "zh": "园巷入江，古今相望"
+        "en": "The Bund · Chen Yi Square",
+        "zh": "外滩·陈毅广场"
       }
     },
     "stops": [
@@ -214,10 +214,10 @@
       "zh": "从鲁迅公园出发，循附近里弄走向鲁迅故居、纪念书店与左联成立旧址。这些空间将中国现代文学与日常居住、出版及文化讨论相连；书店也让人认识鲁迅与内山之间以书籍为媒介的交流。让安静的居住街巷决定脚步，尊重仍在此生活的居民。"
     },
     "cover": {
-      "src": null,
+      "src": "/assets/poi-images/p4.jpg",
       "alt": {
-        "en": "In the Footsteps of Words",
-        "zh": "循着书页，走进街巷"
+        "en": "Lu Xun Former Residence",
+        "zh": "鲁迅故居"
       }
     },
     "stops": [
@@ -270,10 +270,10 @@
       "zh": "从旧厂房艺术空间走向江岸美术馆、改造后的油罐与梦中心的工业遗存。这些地点共同呈现上海如何把生产型滨水空间转化为艺术、休闲和公共生活的场所。路线以室外空间及建筑欣赏为主，展览可自行加访，可能需要另购门票。"
     },
     "cover": {
-      "src": null,
+      "src": "/assets/poi-images/p29.jpg",
       "alt": {
-        "en": "Where Industry Meets the River",
-        "zh": "旧厂生风，江岸有光"
+        "en": "TANK Shanghai",
+        "zh": "上海油罐艺术中心"
       }
     },
     "stops": [

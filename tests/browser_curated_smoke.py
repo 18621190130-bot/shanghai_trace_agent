@@ -23,7 +23,10 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   const rows=(await(await p.request.get(base+'/api/curated')).json()).walks;
   assert.equal(await p.locator('.curated-walk').count(),6);
   assert.equal(await p.locator('.curated-map img').count(),6);
-  assert.deepEqual(await p.locator('.site-header nav a').allTextContents(),['Explore the city','Curated walks','Plan a walk','Your walk']);
+  assert.equal(await p.locator('.curated-cover img').count(),6);
+  for(const img of await p.locator('.curated-cover img').all()){await img.scrollIntoViewIfNeeded();await img.evaluate(i=>i.decode());}
+  await p.evaluate(()=>scrollTo(0,0));
+  assert.deepEqual(await p.locator('.site-header nav a').allTextContents(),['Explore the city','Curated walks','Plan a walk']);
   for(const a of await p.locator('.site-header nav a').all())assert.ok(await a.isVisible());
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   if(width===1440){const a=await p.locator('.curated-editorial').first().boundingBox(),b=await p.locator('.curated-visuals').first().boundingBox();assert.ok(b.x>a.x+a.width);}
@@ -38,6 +41,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   for(const row of width===1440?rows:rows.slice(0,1)){
    await p.locator(`[data-action=curated-start][data-value=${row.id}]`).click();await p.waitForSelector('.smart-start');
    assert.equal(new URL(p.url()).hash,'#route');let trip=await snapshot();
+   assert.deepEqual(await p.locator('.site-header nav a').allTextContents(),['Explore the city','Curated walks','Plan a walk','Your walk']);
    assert.deepEqual(trip.active_route.ordered_pois.map(x=>x.poi_id),row.stops.map(x=>x.poi_id));
    assert.equal(trip.status,'PLANNED');assert.deepEqual(trip.visited_poi_ids,[]);
    if(width===1440&&row.id===rows[0].id){

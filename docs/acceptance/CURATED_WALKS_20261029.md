@@ -6,7 +6,7 @@
 
 移除 Surprise me 的界面、翻译、模式枚举、Schema 字段、主题策略及主题数据、随机 seed、生成分支与 CLI 入口。旧模式请求在 Web 和底层引擎都被拒绝。历史验收报告保留为历史记录，不代表当前功能；原先专测已删除模式的测试已移除，通用坐标、导航、状态等测试迁到剩余模式，新增旧契约拒绝测试。
 
-PC 导航固定为 Explore the city / Curated walks / Plan a walk / Your walk，首页也提供入口。手机使用四项等宽、可换行导航，最小触控高度 48px。精选页桌面左右分栏，手机单列；地点按钮复用原详情卡片。
+PC 导航顺序为 Explore the city / Curated walks / Plan a walk / Your walk，尚未生成路线时隐藏 Your walk，首页也提供入口。手机随路线状态使用三项或四项等宽、可换行导航，最小触控高度 48px。精选页桌面左右分栏，手机单列；地点按钮复用原详情卡片。
 
 ## 六条路线
 
@@ -36,7 +36,7 @@ PC 导航固定为 Explore the city / Curated walks / Plan a walk / Your walk，
 
 ## 图片维护
 
-在 `frontend/assets/curated/` 中添加自己提供的封面图片，然后修改 `data/curated_walks.json` 对应路线的 `cover.src`，例如 `/assets/curated/city-keeps-stories-cover.webp`，同时填写 `cover.alt.en/zh`。当前 `src: null` 显示显式预留位置，未用虚构照片充当真实景点。
+在 `frontend/assets/curated/` 中添加自己提供的封面图片，然后修改 `data/curated_walks.json` 对应路线的 `cover.src`，例如 `/assets/curated/city-keeps-stories-cover.webp`，同时填写 `cover.alt.en/zh`。现已按用户指定，依次复用已有图片库的武康大楼（首页 architecture 图片）、徐家汇天主教堂、新天地北里、外滩·陈毅广场、鲁迅故居、TANK Shanghai 图片，并填写图片实际地点的中英文替代文本。仍可通过 `src: null` 恢复预留位置。
 
 六张 `*.png` 地图由现有 AMap SDK 控制器渲染后截图，保留地图署名和真实道路标签，不是示意路线冒充底图。几何与步行数据位于 `data/curated_walking.json`。编辑站点后需重新采集：
 
@@ -60,3 +60,6 @@ python scripts/capture_curated_maps.py
 最终结果：`python -m unittest discover -s tests -t . -p 'test_*.py' -q` 共 1012 项，1006 项通过、6 项按原有条件跳过。首次全量运行发现历史冻结引擎哈希未包含本次授权删除的两处模式分支，现仅对这两处差异做历史基线归一化，仍保护其余引擎代码与 POI 原始数据；最终完整回归已通过。精选浏览器另验证刷新后重新生成保持来源与顺序。
 
 最终公网验证：`https://islamic-internal-relatively-affiliate.trycloudflare.com/#curated`。实际桌面浏览器通过公网选择首条精选路线，验证 PLANNED 状态、四站顺序与来源 ID、AVAILABLE 步行数据、真实 AMap SDK 底图；440px 视口无横向溢出。临时域名随隧道进程变化，当前状态以 `.runtime/mobile-preview/preview.json` 为准。
+
+
+封面与导航后续修订：仅修改已有图片映射和导航呈现。6 项精选契约测试通过；浏览器在 1440 / 1024 / 440 / 320 宽度验证六张封面解码、无横向溢出、生成前导航三项/生成后四项，以及原有精选流程通过。未重跑整套历史回归或真实地图 API。

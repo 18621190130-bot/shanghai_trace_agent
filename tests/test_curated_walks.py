@@ -40,7 +40,7 @@ class CuratedTests(unittest.TestCase):
             for lang in ('en','zh'):
                 self.assertTrue(r['title'][lang]);self.assertTrue(r['introduction'][lang])
                 self.assertTrue(all(s['description'][lang] for s in r['stops']))
-            self.assertIsNone(r['cover']['src'])
+            self.assertTrue(r['cover']['src'].startswith('/assets/'))
             self.assertEqual(len(r['route']['walking_legs']),len(r['stops'])-1)
             self.assertGreater(r['route']['walking_distance_m'],0)
 
