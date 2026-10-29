@@ -24,7 +24,7 @@ def eligible_catalog(intent, repository, zone=None):
 
 
 def needs_route_quality_clarification(intent, plan, availability):
-    return (intent.route_mode in (RouteMode.PLAN_FOR_ME, RouteMode.SURPRISE_ME)
+    return (intent.route_mode == RouteMode.PLAN_FOR_ME
             and plan.status in ('success', 'infeasible', 'no_feasible_route_found')
             and len(plan.ordered_pois) < MINIMUM_VIABLE_STOPS)
 

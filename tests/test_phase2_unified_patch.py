@@ -103,28 +103,6 @@ class UnifiedPatchTests(unittest.TestCase):
         self.assertTrue(result.route_quality.minimum_viable)
         self.assertFalse(result.route_plan.richness_target_met)
 
-    def test_surprise_partial_route_fails_minimum(self):
-        service = RouteEntryService(self.repo)
-        intent = RouteIntent(RouteMode.SURPRISE_ME, start_location_text='West Bund', available_minutes=180,
-                             preferred_zone='west_bund', avoid_tags=['museum_visit'])
-        result = service.generate(intent)
-        self.assertEqual(result.status, 'needs_route_quality_clarification')
-        self.assertFalse(result.route_quality.minimum_viable)
-
-    def test_surprise_answer_preserves_merged_theme_and_replans_once(self):
-        service = RouteEntryService(self.repo)
-        intent = RouteIntent(RouteMode.SURPRISE_ME, start_location_text='West Bund', available_minutes=180,
-                             preferred_zone='west_bund', avoid_tags=['museum_visit'])
-        pending = service.generate(intent)
-        choice = next(o.value for o in pending.route_quality.options if o.value not in ('strict', 'broaden_area'))
-        with patch.object(service.engine, 'generate_route', wraps=service.engine.generate_route) as planner:
-            final = service.answer_route_quality_clarification(pending, choice)
-        self.assertEqual(planner.call_count, 1)
-        self.assertIn(choice, final.intent.interest_tags)
-        self.assertTrue(set(pending.intent.interest_tags).issubset(final.intent.interest_tags))
-        self.assertEqual(final.intent.avoid_tags, ['museum_visit'])
-        self.assertTrue(final.route_quality.clarification_applied)
-        self.assertEqual(final.route_quality.options, [])
 
     def test_places_two_explicit_stops_are_respected(self):
         service = self.service_with_stops(2)

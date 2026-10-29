@@ -75,24 +75,6 @@ class SetupTests(unittest.TestCase):
         with self.assertRaises(LLMClientError):self.generate(text='A quiet walk')
         self.assertIsNone(self.session['pending'])
 
-    def test_surprise_zero_input_and_explicit_zone(self):
-        for zone in [None,'west_bund']:
-            result=self.generate(mode='surprise_me',preferred_zone=zone)
-            self.assertEqual(result['entry']['status'],'success')
-            self.assertEqual(result['entry']['intent']['available_minutes'],120)
-            self.assertEqual(result['entry']['intent']['travel_pace'],'standard')
-            plan=result['entry']['route_plan']
-            self.assertGreaterEqual(len(plan['ordered_pois']),3)
-            self.assertEqual(len({p['walk_zone'] for p in plan['ordered_pois']}),1)
-            if zone:self.assertEqual(plan['selected_zone'],zone)
-
-    def test_surprise_variation_uses_feasible_candidates(self):
-        zones=set()
-        for seed in [1,2,3,4,5,6]:
-            result=self.generate(mode='surprise_me',surprise_seed=seed)
-            self.assertEqual(result['entry']['status'],'success')
-            zones.add(result['entry']['route_plan']['selected_zone'])
-        self.assertGreater(len(zones),1)
 
     def test_area_conflict_requires_confirmation_before_removing(self):
         result=self.generate(mode='places_in_mind',must_go_poi_ids=['p13','p28'])
@@ -135,10 +117,6 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(result['entry']['intent']['interest_tags'],['architecture','art'])
         self.assertEqual(result['entry']['intent']['travel_pace'],'quick')
 
-    def test_no_feasible_surprise_enters_quality_adjustment(self):
-        result=self.generate(mode='surprise_me',available_minutes=1)
-        self.assertEqual(result['entry']['status'],'needs_route_quality_clarification')
-        self.assertIsNone(result['trip'])
 
     def test_user_gate_m_request_with_recorded_provider_spelling(self):
         self.client.structured_parse.return_value=candidate(available_minutes=180,preferred_zone='west_bund',

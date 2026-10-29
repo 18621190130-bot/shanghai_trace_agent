@@ -30,7 +30,6 @@ def cross_modes(repo):
   plan_tags=list(dict.fromkeys(list(start.interest_tags)+[strongest]))
   intents=[
    RouteIntent(RouteMode.PLAN_FOR_ME,available_minutes=180,preferred_zone=zone,start_lat=start.coordinates[0],start_lng=start.coordinates[1],interest_tags=plan_tags),
-   RouteIntent(RouteMode.SURPRISE_ME,available_minutes=180,preferred_zone=zone,start_lat=pois[0].coordinates[0],start_lng=pois[0].coordinates[1],surprise_seed=25),
    service.places_intent(nonanchors,available_minutes=180,preferred_zone=zone)]
   for intent in intents:
    result=service.generate(intent);plan=result.route_plan

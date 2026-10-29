@@ -298,8 +298,8 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(result.planning_duration_min, before.total_estimated_walking_minutes)
         self.assertEqual(result.walking_data_status, 'AVAILABLE')
 
-    def test_route_entry_surprise_hydrates_only_winning_route(self):
-        intent = RouteIntent(RouteMode.SURPRISE_ME, available_minutes=180, start_lat=A.lat, start_lng=A.lng,
+    def test_route_entry_plan_hydrates_only_winning_route(self):
+        intent = RouteIntent(RouteMode.PLAN_FOR_ME, interest_tags=["architecture","waterfront"], available_minutes=180, start_lat=A.lat, start_lng=A.lng,
                              preferred_zone='west_bund')
         result = RouteEntryService(self.repo, walking_service=self.service).generate(intent)
         self.assertEqual(result.status, 'success')

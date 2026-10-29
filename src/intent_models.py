@@ -10,7 +10,6 @@ from .models import RoutePlan, RequestValidationError
 class RouteMode(StrEnum):
     PLAN_FOR_ME = "plan_for_me"
     PLACES_IN_MIND = "places_in_mind"
-    SURPRISE_ME = "surprise_me"
 
 
 class FeasibilityAction(StrEnum):
@@ -54,7 +53,6 @@ class RouteIntent:
     preferred_zone: str | None = None
     max_walking_km: float | None = None
     visit_mode_overrides: dict[str, str] = field(default_factory=dict)
-    surprise_seed: int = 0
     needs_clarification: bool = False
     missing_fields: list[str] = field(default_factory=list)
     clarification_requests: list[ClarificationRequest] = field(default_factory=list)
@@ -140,7 +138,6 @@ class EntryResult:
     intent: RouteIntent
     route_plan: RoutePlan | None = None
     feasibility: FeasibilityResult | None = None
-    surprise_theme: str | None = None
     warnings: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     route_quality: RouteQualityAssessment | None = None

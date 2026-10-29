@@ -192,7 +192,7 @@ class TripAgentService:
                             user_facing_summary={'headline': 'Your route is ready. Type start when you are ready.'})
 
     def plan_from_intent(self, session_id, intent):
-        """Use the existing formal entry for Places/Surprise; no new chat syntax."""
+        """Use the existing formal entry for Places; no new chat syntax."""
         session = self.sessions.get(session_id)
         if session.trip_id:return self._result(session, 'invalid_state', error_code='trip_already_exists')
         session.session_phase = SessionPhase.PLANNING;self._save(session)

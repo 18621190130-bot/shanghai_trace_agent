@@ -14,7 +14,7 @@ from src.intent_models import RouteIntent
 from src.models import RoutePlan, RouteStop
 from src.trip_state import TripState
 
-DEFAULT_FIXTURE = PROJECT_ROOT / 'data/poi_pipeline/promotion/production_cli_4.txt'
+DEFAULT_FIXTURE = PROJECT_ROOT / 'tests/fixtures/trip_plan_initial.json'
 
 
 def load_fixture(path=DEFAULT_FIXTURE):

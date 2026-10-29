@@ -247,7 +247,6 @@
     "preferred_zone": "west_bund",
     "max_walking_km": null,
     "visit_mode_overrides": {},
-    "surprise_seed": 0,
     "needs_clarification": false,
     "missing_fields": [],
     "clarification_requests": [],

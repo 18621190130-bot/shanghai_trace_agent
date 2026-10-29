@@ -29,7 +29,7 @@ Use quick for explicit highlights, deep for explicit in-depth visits, otherwise 
 must_go_place_names contains only places the user explicitly requests to visit, never recommendations.
 Use a supplied canonical known_places name for an unmistakable match to the user's wording;
 do not substitute a different place or add recommendations for unknown or ambiguous names.
-A starting landmark is not automatically a must-go. Do not infer interests for Surprise mode.
+A starting landmark is not automatically a must-go.
 Extract negative preferences ONLY when explicitly expressed. avoid_tags uses the supplied taxonomy
 across all three groups: explicit avoidance of museums maps to museum_visit, history to history.
 avoid_place_names contains only explicitly excluded real place names, never places you decide to exclude.

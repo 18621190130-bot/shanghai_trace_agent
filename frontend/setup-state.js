@@ -1,5 +1,5 @@
 export function newSetup(mode='plan_for_me'){
- return {mode,time:mode==='surprise_me'?120:180,pace:'standard',zone:'',browseZone:'',interests:[],places:[],start:'',text:'',query:'',explicit:[],error:null,moreOpen:false};
+ return {mode,time:180,pace:'standard',zone:'',browseZone:'',interests:[],places:[],start:'',text:'',query:'',explicit:[],error:null,moreOpen:false};
 }
 export function markExplicit(form,field){if(!form.explicit.includes(field))form.explicit.push(field);}
 const normalize=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\bcentre\b/g,'center').replace(/[\s’'\-–—·.,()（）]+/gu,'');

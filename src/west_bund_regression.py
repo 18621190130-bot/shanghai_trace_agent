@@ -76,15 +76,13 @@ def run_regression(repository):
     plans = service.generate(RouteIntent(RouteMode.PLAN_FOR_ME, available_minutes=180, preferred_zone='west_bund',
         interest_tags=['waterfront', 'parks'], avoid_tags=['museum_visit']))
     places = service.generate(service.places_intent(['p42', 'p43'], available_minutes=180, preferred_zone='west_bund'))
-    surprise = service.generate(RouteIntent(RouteMode.SURPRISE_ME, available_minutes=180, preferred_zone='west_bund',
-        start_lat=31.164519, start_lng=121.464321, avoid_tags=['museum_visit'], surprise_seed=25))
     if {s.poi_id for s in places.route_plan.ordered_pois} != {'p42', 'p43'}:
         raise AssertionError('explicit places changed or anchor silently inserted')
-    if plans.status != 'success' or surprise.status != 'success':
-        raise AssertionError('three mode regression failed')
+    if plans.status != 'success':
+        raise AssertionError('two mode regression failed')
     modes = {name: {'status': result.status, 'intent': result.intent.to_dict(),
                     'route_plan': result.route_plan.to_dict() if result.route_plan else None}
-             for name, result in [('plan_for_me', plans), ('places_in_mind', places), ('surprise_me', surprise)]}
+             for name, result in [('plan_for_me', plans), ('places_in_mind', places)]}
     return rows, modes
 
 

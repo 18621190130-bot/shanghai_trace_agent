@@ -1,4 +1,4 @@
-"""Interactive offline three-entry CLI. tools/demos/chat_demo.py explicitly enables the provider."""
+"""Interactive offline two-entry CLI. tools/demos/chat_demo.py explicitly enables the provider."""
 
 # Support direct execution from any working directory.
 import sys
@@ -95,8 +95,6 @@ def render_result(result, repo):
                       f"Route Quality Clarification Applied: {quality.clarification_applied}"])
         if quality.preference_broadening:
             lines.append(f"Preference Broadening: {quality.preference_broadening}")
-    if result.surprise_theme:
-        lines.append("Surprise Theme: " + result.surprise_theme)
     if result.feasibility:
         check = result.feasibility
         estimate = "unknown" if check.estimated_minimum_minutes is None else f"{check.estimated_minimum_minutes:.2f}"
@@ -172,7 +170,6 @@ def main(argv=None, *, live=False):
     parser.add_argument("--places", help="Semicolon-separated catalog names or display numbers")
     parser.add_argument("--minutes", type=int)
     parser.add_argument("--start")
-    parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--list-places", action="store_true")
     args = parser.parse_args(argv)
@@ -190,11 +187,11 @@ def main(argv=None, *, live=False):
             show_catalog(repo)
             return 0
         if menu:
-            print("How would you like to explore Shanghai?\n1. Plan for me\n2. I have places in mind\n3. Surprise me")
+            print("How would you like to explore Shanghai?\n1. Plan for me\n2. I have places in mind")
             choice = input("> ").strip()
-            modes = {"1": RouteMode.PLAN_FOR_ME, "2": RouteMode.PLACES_IN_MIND, "3": RouteMode.SURPRISE_ME}
+            modes = {"1": RouteMode.PLAN_FOR_ME, "2": RouteMode.PLACES_IN_MIND}
             if choice not in modes:
-                raise RequestValidationError("Choose 1, 2 or 3")
+                raise RequestValidationError("Choose 1 or 2")
             mode = modes[choice]
         else:
             mode = RouteMode(args.mode)
@@ -212,14 +209,11 @@ def main(argv=None, *, live=False):
                 show_catalog(repo)
             places = args.places or (input("Selected places: ") if interactive else "")
             intent = service.places_intent(selections(places), args.minutes, start_location_text=args.start)
-        else:
-            start = args.start or (input("Where would you like to start?\n> ") if interactive else None)
-            intent = RouteIntent(mode, start_location_text=start, available_minutes=args.minutes, surprise_seed=args.seed)
         if interactive:
             print(render_intent(service.clarification.prepare(intent), repo))
             intent = read_clarifications(service, intent)
         result = service.generate(intent)
-        if interactive or (mode == RouteMode.SURPRISE_ME and not args.json):
+        if interactive:
             result = resolve_infeasible(service, result.intent, result)
             if result.status == 'needs_route_quality_clarification':
                 print(render_result(result, repo))

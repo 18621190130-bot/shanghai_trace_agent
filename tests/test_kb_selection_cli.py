@@ -25,12 +25,12 @@ class KBSelectionCLITests(unittest.TestCase):
 
     def test_no_kb_argument_uses_production(self):
         self.assertEqual(resolve_poi_repository().path, DEFAULT_DATA_PATH)
-        _, result = self.call(['--mode', 'surprise_me', '--start', 'West Bund', '--minutes', '180', '--json'])
+        _, result = self.call(['--mode', 'places_in_mind', '--places', 'p28;p29;p30', '--minutes', '180', '--json'])
         self.assertEqual(result['POI KB'], 'production')
         self.assertEqual(result['POI Count'], len(POIRepository().get_all_pois()))
 
     def test_explicit_production_and_default_same_route(self):
-        args = ['--mode', 'surprise_me', '--start', 'West Bund', '--minutes', '180', '--seed', '42', '--json']
+        args = ['--mode', 'places_in_mind', '--places', 'p28;p29;p30', '--minutes', '180', '--json']
         self.assertEqual(resolve_poi_repository('production').path, DEFAULT_DATA_PATH)
         self.assertEqual(self.call(args), self.call(['--kb', 'production', *args]))
 
@@ -67,14 +67,6 @@ class KBSelectionCLITests(unittest.TestCase):
         self.assertEqual({s['poi_id'] for s in chat[1]['route_plan']['ordered_pois']}, {'p42', 'p43'})
         self.assertFalse(chat[1]['route_plan']['composition_diagnostics']['enabled'])
 
-    def test_surprise_candidate_uses_candidate_composition(self):
-        code, result = self.call(['--kb', 'phase2_5_candidate', '--mode', 'surprise_me',
-            '--start', 'West Bund', '--minutes', '180', '--seed', '42', '--json'])
-        self.assertEqual(code, 0)
-        self.assertEqual(result['status'], 'success')
-        self.assertEqual(result['POI Count'], len(POIRepository(CANDIDATE_PATH).get_all_pois()))
-        self.assertTrue(result['route_plan']['composition_diagnostics']['enabled'])
-        self.assertTrue(result['route_plan']['composition_diagnostics']['route_composition_passed'])
 
     def test_chat_plan_mock_provider_then_candidate_filtering(self):
         text = 'Test explicit candidate art without museums'

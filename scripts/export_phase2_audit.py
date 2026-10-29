@@ -24,8 +24,6 @@ def export():
         "P3 Relaxed literary walk": service.generate(service.parse_plan("I want a relaxed literary walk around Lu Xun's neighborhood for two hours.")),
         "M1 Wukang Mansion and Jianyeli": service.generate(service.places_intent(["Wukang Mansion", "Jianyeli"], 180)),
         "M2 Three distant areas in two hours": service.generate(service.places_intent(["Wukang Mansion", "Yu Garden", "Lu Xun Park"], 120)),
-        "S1 West Bund": service.generate(RouteIntent(RouteMode.SURPRISE_ME, start_location_text="West Bund", available_minutes=180, surprise_seed=42)),
-        "S2 Hongkou": service.generate(RouteIntent(RouteMode.SURPRISE_ME, start_location_text="Hongkou", available_minutes=120, surprise_seed=42)),
     }
     before = service.parse_plan("Plan a walk for me.")
     after = service.clarification.answer(before, {"available_minutes": 180, "interest_tags": ["architecture", "local_life"]})
@@ -75,7 +73,6 @@ def export():
         "```python", (ROOT/"src/feasibility.py").read_text(encoding="utf-8"), "```", "",
         "## 6. SurpriseRoutePolicy", "",
         "有限七主题池见 [surprise_themes.json](data/surprise_themes.json)，启动时校验现有 taxonomy。根据起点筛可达区域和最短估算预算，再用共享 Adapter 和实际 Route Engine 检查每个主题，排除失败结果。优先最近可达区域、再选可行站数更丰富的主题，seed 的稳定 SHA256 仅用于平局；不同 seed 不保证改变路线。没有无约束 random 或 LLM 生成主题。", "",
-        "```python", (ROOT/"src/surprise_policy.py").read_text(encoding="utf-8"), "```", "",
         "## 7. 六个实际程序案例", "",
         "完整每站模式、时间、距离、约束及警告见 [phase2_routes.json](examples/phase2/phase2_routes.json)，游客可读全文见 [phase2_manual_routes.txt](examples/phase2/phase2_manual_routes.txt)。以下为离线 Mock 输入→真实既有引擎执行结果，未将 Mock 冒充真实 LLM。", "",
         "| 案例 | 状态 / 主题 | 地点顺序 | 总计 / 预算 min |", "| --- | --- | --- | --- |"])
@@ -83,7 +80,7 @@ def export():
         plan = result.route_plan
         stops = " → ".join(n.name_zh for n in plan.ordered_pois) if plan else "原选择保留，未生成部分路线"
         timing = f"{plan.total_estimated_minutes:.2f} / {result.intent.available_minutes}" if plan else f"最低估算 {result.feasibility.estimated_minimum_minutes:.2f} / {result.intent.available_minutes}"
-        lines.append(f"| {name} | {result.status}" + (f" / {result.surprise_theme}" if result.surprise_theme else "") + f" | {stops} | {timing} |")
+        lines.append(f"| {name} | {result.status}" + f" | {stops} | {timing} |")
     lines.extend(["", "M2 涉及三区，原 Wukang Mansion、Yu Garden、Lu Xun Park 均保留；没有偷偷替换或删点。只在显式请求 HELP_ME_CHOOSE 后建议子集。", "",
         "## 8. 一个澄清交互", "",
         "```text\nUser: Plan a walk for me.\nSystem: How long would you like to walk? [90 / 120 / 180 / 240]\nSystem: What are you most interested in? [实际 taxonomy，最多3项]\nUser: 180; architecture, local_life\nSystem: 最低信息满足 → 立即生成路线，无需继续收集画像。\n```", "",

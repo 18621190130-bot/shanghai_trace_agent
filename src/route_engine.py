@@ -57,7 +57,7 @@ class RouteEngine:
             raise RequestValidationError(str(exc)) from exc
         if type(request.available_minutes) is not int or request.available_minutes <= 0:
             raise RequestValidationError("available_minutes: expected a positive integer")
-        if request.route_mode not in ('plan_for_me', 'surprise_me', 'places_in_mind'):
+        if request.route_mode not in ('plan_for_me', 'places_in_mind'):
             raise RequestValidationError('invalid route_mode')
         _finite(request.available_minutes, "available_minutes", 0, positive=True)
         if (request.start_lat is None) != (request.start_lng is None):
@@ -328,7 +328,7 @@ class RouteEngine:
 
     def _composition_enabled(self, req, zone):
         return (zone in self.defaults.get('route_composition_enabled_zones', [])
-                and req.route_mode in ('plan_for_me', 'surprise_me'))
+                and req.route_mode == 'plan_for_me')
 
     def _repair_composition(self, route, candidates, req, zone, start, cap):
         """Bounded single-stop replacement/insertion through existing quality/budget gates."""

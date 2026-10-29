@@ -308,6 +308,11 @@ class MutationTests(unittest.TestCase):
         start = engine.index('        # A selected Core start')
         end = engine.index('        # Defensive final verification', start)
         original = engine[:start] + engine[end:]
+        # Authorized removal of the retired mode changes these two dispatch guards only.
+        # Restore their historical spelling for this frozen-engine comparison; the two-mode
+        # public/engine contract is independently exercised by test_curated_walks.
+        original = original.replace("('plan_for_me', 'places_in_mind')", "('plan_for_me', 'surprise_me', 'places_in_mind')")
+        original = original.replace("req.route_mode == 'plan_for_me'", "req.route_mode in ('plan_for_me', 'surprise_me')")
         self.assertIn(baseline['src\\route_engine.py'], [hashlib.sha256(original.encode()).hexdigest(), hashlib.sha256(original.replace('\n','\r\n').encode()).hexdigest()])
 
     def test_51_more_existing_interest_is_not_a_noop(self):

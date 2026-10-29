@@ -23,8 +23,6 @@ class ClarificationLayer:
             raise RequestValidationError("available_minutes must be a positive integer")
         if value.travel_pace not in ("quick", "standard", "deep"):
             raise RequestValidationError("Invalid travel_pace")
-        if type(value.surprise_seed) is not int:
-            raise RequestValidationError("surprise_seed must be an integer")
         for name in ("start_location_text", "preferred_zone"):
             item = getattr(value, name)
             if item is not None and (not isinstance(item, str) or not item.strip()):

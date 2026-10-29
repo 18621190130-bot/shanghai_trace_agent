@@ -159,14 +159,14 @@ class TripAgentTests(unittest.TestCase):
         self.assertEqual(r.status, 'success_mutated', r.status)
         self.assertIn('p36', self.state().must_go_remaining)
 
-    def test_24_all_three_modes_real_entry_lifecycle(self):
+    def test_24_both_modes_real_entry_lifecycle(self):
         for mode in RouteMode:
             with self.subTest(mode=mode):
                 a = build_agent();sid = a.create_session().session_id
                 if mode == RouteMode.PLAN_FOR_ME:r = a.handle_turn(sid, FULL_JOURNEY_INITIAL)
                 else:
                     intent = RouteIntent(mode, start_location_text='West Bund', available_minutes=180, preferred_zone='west_bund',
-                                         must_go_poi_ids=['p29', 'p38', 'p42'] if mode == RouteMode.PLACES_IN_MIND else [], surprise_seed=42)
+                                         must_go_poi_ids=['p29', 'p38', 'p42'] if mode == RouteMode.PLACES_IN_MIND else [])
                     r = a.plan_from_intent(sid, intent)
                 self.assertEqual(r.status, 'route_ready', r.to_dict());a.handle_turn(sid, 'start')
                 self.assertEqual(a.handle_turn(sid, "I've finished this stop.").status, 'success_core_action')

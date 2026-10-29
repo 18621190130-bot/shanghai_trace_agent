@@ -1,13 +1,12 @@
 """Web setup provenance and bounded questions around the existing entry service."""
 import copy
 import math
-import secrets
 from .intent_models import RouteIntent, RouteMode, EntryResult, ClarificationRequest, ClarificationOption
 from .intent_schema import validate_json, route_intent_schema
 
 
 FIELDS = {'route_mode','available_minutes','interest_tags','culture_tags','experience_tags','travel_pace',
-          'must_go_poi_ids','preferred_zone','start_poi_id','start_lat','start_lng','start_coordinate_system','surprise_seed'}
+          'must_go_poi_ids','preferred_zone','start_poi_id','start_lat','start_lng','start_coordinate_system'}
 EXPLICIT = {'available_minutes','preferred_zone','travel_pace'}
 
 
@@ -62,9 +61,6 @@ def prepare_setup(app, session, body):
         intent = selected
     if intent.route_mode == RouteMode.PLAN_FOR_ME and intent.available_minutes is None:
         intent.available_minutes = 180
-    if intent.route_mode == RouteMode.SURPRISE_ME:
-        if intent.available_minutes is None:intent.available_minutes = 120
-        if 'surprise_seed' not in form:intent.surprise_seed = secrets.randbelow(2**31)
     session['setup_context'] = dict(text=text, form=copy.deepcopy(form), explicit_fields=list(explicit))
     session['setup_questions'] = []
     if questions:

@@ -8,7 +8,7 @@ export async function request(path,body,options={}) {
   if(!response.ok)throw new ApiError(data.error||'server_error');
   return data;
 }
-export const api={bootstrap:()=>request('/api/bootstrap'),generate:body=>request('/api/generate',body),
+export const api={curated:()=>request('/api/curated'),bootstrap:()=>request('/api/bootstrap'),generate:body=>request('/api/generate',body),
   clarify:body=>request('/api/clarify',body),action:body=>request('/api/trip/action',body),
   turn:body=>request('/api/trip/turn',body),reality:body=>request('/api/reality',body),poi:poi_id=>request('/api/poi',{poi_id}),
   nearby:body=>request('/api/nearby',body),content:()=>request('/content.json')};

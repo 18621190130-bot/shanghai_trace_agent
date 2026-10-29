@@ -1,4 +1,4 @@
-"""Three inputs, one intent contract, one adapter and one existing route engine."""
+"""Two inputs, one intent contract, one adapter and one existing route engine."""
 
 import copy
 
@@ -11,7 +11,6 @@ from .intent_schema import route_intent_schema, validate_json
 from .location_resolver import LocationResolver
 from .models import RequestValidationError, RoutePlan
 from .route_engine import RouteEngine
-from .surprise_policy import SurpriseRoutePolicy
 from .route_quality import assess_route_quality, merge_quality_choice, PREFERENCE_SUGGESTION
 
 
@@ -24,7 +23,6 @@ class RouteEntryService:
         self.resolver = LocationResolver(repository)
         self.clarification = ClarificationLayer(repository, self.resolver)
         self.feasibility = FeasibilityChecker(repository)
-        self.surprise = SurpriseRoutePolicy(repository, self.engine)
         self.parser = None if llm_client is None else IntentParser(repository, llm_client, self.clarification, self.resolver)
 
     def parse_plan(self, text):
@@ -53,7 +51,7 @@ class RouteEntryService:
 
     def generate(self, intent):
         result = self._generate(intent)
-        if (result.intent.route_mode in (RouteMode.PLAN_FOR_ME, RouteMode.SURPRISE_ME)
+        if (result.intent.route_mode == RouteMode.PLAN_FOR_ME
                 and result.status in ('success', 'infeasible', 'no_feasible_route_found')
                 and not (result.feasibility and not result.feasibility.feasible)):
             if result.route_plan is None:
@@ -77,12 +75,7 @@ class RouteEntryService:
             final.warnings.append('The route remains intentionally short because you chose to keep the preference profile narrow.')
         else:
             # Re-plan once, without scheduling another quality question.
-            if merged.route_mode == RouteMode.SURPRISE_ME:
-                plan = self.engine.generate_route(intent_to_route_request(merged))
-                final = EntryResult(plan.status, merged, plan, result.feasibility, result.surprise_theme,
-                                    warnings=list(result.warnings))
-            else:
-                final = self._generate(merged)
+            final = self._generate(merged)
         final.route_quality = (self.generate_assessment(final) if final.route_plan is not None
                                else copy.deepcopy(result.route_quality))
         if final.route_quality.actual_stops < final.route_quality.minimum_required_stops:
@@ -133,13 +126,6 @@ class RouteEntryService:
             check = self.feasibility.check(prepared)
             if not check.feasible:
                 return EntryResult(check.status, prepared, feasibility=check, warnings=prepared.warnings + check.warnings)
-        if prepared.route_mode == RouteMode.SURPRISE_ME:
-            selected = self.surprise.choose(prepared)
-            if selected is None:
-                return EntryResult("no_feasible_route_found", prepared, warnings=prepared.warnings,
-                    errors=["No curated walking route fits this start, time and distance budget. Try a closer start or more time."])
-            curated, theme, plan = selected
-            return EntryResult(plan.status, curated, plan, check, theme, prepared.warnings)
         request = intent_to_route_request(prepared)
         plan = self.engine.generate_route(request)
         if prepared.route_mode == RouteMode.PLAN_FOR_ME and not prepared.preferred_zone and not prepared.must_go_poi_ids:

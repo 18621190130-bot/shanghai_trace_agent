@@ -94,13 +94,5 @@ class FeedbackTests(unittest.TestCase):
         r=self.app.generate(self.session,intent('places_in_mind',available_minutes=None,interest_tags=[],must_go_poi_ids=['p28','p5'],preferred_zone='west_bund'))
         self.assertEqual(r['entry']['status'],'success')
         self.assertEqual(set(s['poi_id'] for s in r['trip']['active_route']['ordered_pois']),{'p28','p5'})
-    def test_surprise_park_first(self):
-        parks=[p for p in self.repo.get_all_pois() if p.poi_type=='park']
-        self.assertTrue(parks)
-        for p in parks:
-            _,self.session=self.app.session()
-            r=self.app.generate(self.session,intent('surprise_me',available_minutes=240,interest_tags=[],preferred_zone=p.zone_id,start_poi_id=p.id))
-            self.assertIn(r['entry']['status'],('success','needs_route_quality_clarification'),(p.id,r['entry']['status']))
-            self.assertEqual(r['entry']['route_plan']['ordered_pois'][0]['poi_id'],p.id)
 
 if __name__=='__main__':unittest.main()

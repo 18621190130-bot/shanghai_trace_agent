@@ -67,7 +67,7 @@ def route_intent_schema(repository):
         "visit_mode_overrides": {"type": "object", "additionalProperties": False,
             "properties": {p.id: {"type": "string", "enum": list(p.visit_profile.supported_modes)}
                            for p in repository.get_all_pois()}},
-        "surprise_seed": {"type": "integer"}, "needs_clarification": {"type": "boolean"},
+        "needs_clarification": {"type": "boolean"},
         "missing_fields": array({"type": "string"}), "warnings": array({"type": "string"}),
         "clarification_requests": {**array(CLARIFICATION_SCHEMA), "maxItems": 2}})
     return object_schema(props, ["route_mode"])

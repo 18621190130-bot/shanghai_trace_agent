@@ -15,7 +15,6 @@
 
 ```console
 python tools/demos/demo.py --json
-python tools/demos/route_entry_demo.py --mode surprise_me --start "West Bund" --minutes 180 --seed 42 --json
 python tools/demos/trip_agent_demo.py --mock --scenario full_journey --json
 python tools/evaluation/nlu_live_eval.py --mock
 ```

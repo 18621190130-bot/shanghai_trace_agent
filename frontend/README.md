@@ -10,7 +10,7 @@ python web_server.py
 
 生产前端是原生 ES modules、CSS 和 HTML，无需 npm install 或打包。Python HTTP 适配层调用既有路线、行程状态与 WorldContext 服务，不替换冻结的后端。
 
-实时高德使用服务端环境变量 `AMAP_WEB_SERVICE_KEY`，也兼容当前本机已有的 `AMAP_API_KEY`；自然语言输入使用 `DEEPSEEK_API_KEY`。不要把密钥写入前端或 content.json。三种结构化路线模式无需语言模型。
+实时高德使用服务端环境变量 `AMAP_WEB_SERVICE_KEY`，也兼容当前本机已有的 `AMAP_API_KEY`；自然语言输入使用 `DEEPSEEK_API_KEY`。不要把密钥写入前端或 content.json。两种规划模式为 Plan for me 与 Places in mind；结构化选项无需语言模型，输入自然语言需要配置语言模型。精选路线复用同一漫游状态与导航。
 
 图片和文化内容填写见 [CONTENT_GUIDE.md](CONTENT_GUIDE.md)。界面默认英文，顶部切换中英文，语言选择保存在浏览器本地。行程状态通过同源 HttpOnly Cookie 对应服务器内存会话；刷新可恢复，服务重启会清空，尚未实现账户或长期保存。
 
@@ -77,3 +77,9 @@ Location source types: `AMAP_PROVIDER_ENTRANCE`, `TRACE_REVIEWED_ARRIVAL_POINT`,
 新增检查：`python tests/browser_mobile_smoke.py`。实网验收脚本：`node scripts/accept_mobile_live.cjs`（显式运行，需 Playwright）。SDK 超时会显示路线示意图并提供重试，不伪造底图成功。
 
 完整记录与真机待验收项见 [Mobile 验收记录](../docs/acceptance/MOBILE_ACCEPTANCE_20261026.md)。手机与电脑的会话独立，同一 URL 不等于跨设备同步。
+
+## Curated walks (2026-10-29)
+
+导航新增 Curated walks（`/#curated`）；Plan a walk 只保留 Plan for me / Places in mind。精选内容与封面位置在 `data/curated_walks.json`；地图 PNG 在 `frontend/assets/curated/`，步行快照在 `data/curated_walking.json`。添加封面时填写对应 `cover.src` 与中英文 `cover.alt`。真实地图截图可用 `python scripts/capture_curated_maps.py` 更新。
+
+六条路线覆盖四区，使用 27 个不重复的既有 POI。启动、到达、导航与完成游览均复用现有业务状态；完整验证和维护说明见 [精选漫游验收记录](../docs/acceptance/CURATED_WALKS_20261029.md)。

@@ -1,0 +1,317 @@
+[
+  {
+    "id": "city-keeps-stories",
+    "zone_id": "wukang_fuxing_xujiahui",
+    "title": {
+      "en": "Where the City Keeps Its Stories",
+      "zh": "街角藏着旧时光"
+    },
+    "introduction": {
+      "en": "Begin at the ship-shaped Wukang Mansion, then follow residential streets towards the former homes of Soong Ching-ling and artist Zhang Leping. Garden lanes and everyday doorways bring modern Shanghai down to a human scale. This is a walk through public lives and private neighborhoods; enjoy residential lanes quietly and respect access signs.",
+      "zh": "从船形的武康大楼出发，沿居住街巷走向宋庆龄与张乐平的旧居。花园里弄、建筑细节和日常门庭，让近代上海从宏大叙事变成可感的生活尺度。这是一段连接公众人物与私人街区的漫游，请安静欣赏居住空间并遵守出入提示。"
+    },
+    "cover": {
+      "src": null,
+      "alt": {
+        "en": "Where the City Keeps Its Stories",
+        "zh": "街角藏着旧时光"
+      }
+    },
+    "stops": [
+      {
+        "poi_id": "p13",
+        "description": {
+          "en": "A ship-shaped corner building turns a street junction into one of Shanghai’s most distinctive architectural scenes.",
+          "zh": "船形转角建筑，让一个路口成为上海鲜明的建筑风景。"
+        }
+      },
+      {
+        "poi_id": "p21",
+        "description": {
+          "en": "Soong Ching-ling’s former home connects a residential street to modern Chinese public life.",
+          "zh": "宋庆龄的旧居，将一条居住街道与中国近现代公共生活相连。"
+        }
+      },
+      {
+        "poi_id": "pz_de47b0cf3e98",
+        "description": {
+          "en": "Garden-style lane housing offers a close look at modern residential details along Middle Huaihai Road.",
+          "zh": "花园式里弄住宅，呈现淮海中路近代居住建筑的细部。"
+        }
+      },
+      {
+        "poi_id": "pz_437ddd34f2c1",
+        "description": {
+          "en": "Artist Zhang Leping’s former home adds a personal chapter to the neighborhood’s cultural history.",
+          "zh": "画家张乐平的旧居，为街区的文化记忆添上一个人的故事。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "pages-and-spires",
+    "zone_id": "wukang_fuxing_xujiahui",
+    "title": {
+      "en": "Between Pages and Spires",
+      "zh": "书页与双塔之间"
+    },
+    "introduction": {
+      "en": "Move from a public reading room to the cathedral’s twin-spired exterior, then into the shops and green space of Xujiahui. The short changes of scene reveal a neighborhood where reading, religious architecture and everyday city life sit close together. Take the walk at street level; entry to buildings follows their own opening arrangements.",
+      "zh": "从公共阅读空间走向教堂双塔，再走入徐家汇的商业街区与公园。短短几段路，让阅读、宗教建筑和城市日常并置眼前，也让游客看见中国都市中不同文化空间的相邻共存。路线以街区漫游为主，建筑内部参观以现场开放安排为准。"
+    },
+    "cover": {
+      "src": null,
+      "alt": {
+        "en": "Between Pages and Spires",
+        "zh": "书页与双塔之间"
+      }
+    },
+    "stops": [
+      {
+        "poi_id": "p33",
+        "description": {
+          "en": "A public library offers a quiet introduction to the neighborhood’s culture of reading.",
+          "zh": "公共图书馆，让这段漫游从安静的阅读氛围开始。"
+        }
+      },
+      {
+        "poi_id": "p32",
+        "description": {
+          "en": "The cathedral’s exterior brings a distinctive religious landmark into the Xujiahui streetscape.",
+          "zh": "教堂外观为徐家汇街景增添鲜明的宗教建筑地标。"
+        }
+      },
+      {
+        "poi_id": "p35",
+        "description": {
+          "en": "The shopping district reveals the pace and energy of everyday metropolitan Shanghai.",
+          "zh": "商业街区展现上海都市日常的节奏与活力。"
+        }
+      },
+      {
+        "poi_id": "pz_09b5938601ee",
+        "description": {
+          "en": "Public green space provides a softer ending among the neighborhood’s everyday activities.",
+          "zh": "公共绿地与市民活动，为漫游留下舒缓的结尾。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "stone-gates",
+    "zone_id": "old_city_central",
+    "title": {
+      "en": "Time Between the Stone Gates",
+      "zh": "石库门里，时光回响"
+    },
+    "introduction": {
+      "en": "Garden residences, a neighborhood park and Xintiandi’s shikumen streets reveal different ways Shanghai’s past remains part of the present. Shikumen means “stone gate”: a local housing form whose architecture now also frames shops and public memory. The First CPC National Congress memorial adds a chapter of Chinese political history before the walk opens out into Taipingqiao Park.",
+      "zh": "花园住宅、公园与新天地石库门，展现上海旧日空间融入当下生活的不同方式。石库门是上海富有代表性的住宅形式，如今其建筑肌理也承载商业与公共记忆。途经中共一大纪念馆，认识中国近现代政治历史的一页，再到太平桥公园舒展脚步。"
+    },
+    "cover": {
+      "src": null,
+      "alt": {
+        "en": "Time Between the Stone Gates",
+        "zh": "石库门里，时光回响"
+      }
+    },
+    "stops": [
+      {
+        "poi_id": "p23",
+        "description": {
+          "en": "Historic garden residences show how older domestic architecture can find new urban uses.",
+          "zh": "历史花园住宅，呈现旧有居住建筑如何融入新的城市用途。"
+        }
+      },
+      {
+        "poi_id": "pz_bd40d04c7f5d",
+        "description": {
+          "en": "A public park creates a green pause within the Fuxing Road neighborhood.",
+          "zh": "复兴路街区中的公共公园，为漫游提供一段绿色停顿。"
+        }
+      },
+      {
+        "poi_id": "p7",
+        "description": {
+          "en": "Stone-framed shikumen entrances place Shanghai’s housing heritage beside contemporary commercial life.",
+          "zh": "石库门门框与当代商业生活并置，让上海住宅传统触手可及。"
+        }
+      },
+      {
+        "poi_id": "p24",
+        "description": {
+          "en": "The memorial links the surrounding shikumen streets to a pivotal chapter of twentieth-century Chinese political history.",
+          "zh": "纪念馆将周边石库门街巷与二十世纪中国政治历史的重要篇章相连。"
+        }
+      },
+      {
+        "poi_id": "pz_68957332b418",
+        "description": {
+          "en": "A neighborhood park offers open space after the close textures of the surrounding lanes.",
+          "zh": "离开紧密的街巷肌理，在街区公园中感受开阔空间。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "lanes-to-river",
+    "zone_id": "old_city_central",
+    "title": {
+      "en": "From Old Lanes to River Light",
+      "zh": "园巷入江，古今相望"
+    },
+    "introduction": {
+      "en": "Start around the City God Temple and Yu Garden’s public shopping streets, then pass through Gucheng Park towards the Bund. The temple introduces the Chinese tradition of a city’s guardian deity; the waterfront opens a different view of Shanghai through its historic buildings and river. The default Yu Garden stop covers the surrounding public area, not admission to the ticketed garden.",
+      "zh": "从城隍庙与豫园周边公共商业街巷出发，经古城公园走向外滩。城隍信仰让游客理解中国传统城市与守护神的联系；江岸建筑与黄浦江，则展开上海的另一重历史视角。豫园站默认游览周边公共区域，不包含收费园林的入园参观。"
+    },
+    "cover": {
+      "src": null,
+      "alt": {
+        "en": "From Old Lanes to River Light",
+        "zh": "园巷入江，古今相望"
+      }
+    },
+    "stops": [
+      {
+        "poi_id": "p20",
+        "description": {
+          "en": "A Taoist temple introduces the city-god tradition within Shanghai’s old commercial quarter.",
+          "zh": "老城商业街区中的道教宫观，让人认识城隍信仰的城市文化语境。"
+        }
+      },
+      {
+        "poi_id": "p15",
+        "description": {
+          "en": "The public streets around Yu Garden offer a lively encounter with the old city’s commercial landscape.",
+          "zh": "豫园周边公共街巷，呈现老城厢热闹的商业景观。"
+        }
+      },
+      {
+        "poi_id": "pz_a74f9e58195a",
+        "description": {
+          "en": "A green pause near the old city eases the transition from lanes to waterfront.",
+          "zh": "老城旁的一段绿地，让街巷到江岸的转换更从容。"
+        }
+      },
+      {
+        "poi_id": "p14",
+        "description": {
+          "en": "Historic waterfront buildings and the Huangpu River bring different eras of Shanghai into one view.",
+          "zh": "沿江历史建筑与黄浦江，让不同时代的上海进入同一幅景象。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "footsteps-of-words",
+    "zone_id": "hongkou_literary",
+    "title": {
+      "en": "In the Footsteps of Words",
+      "zh": "循着书页，走进街巷"
+    },
+    "introduction": {
+      "en": "Begin in Lu Xun Park and follow nearby lanes to the writer’s former home, a memorial bookstore and the founding site of the League of Left-Wing Writers. These are places where modern Chinese writing met daily life, publishing and cultural debate. The bookstore also recalls exchange through books between Lu Xun and Uchiyama; let the quieter residential passages set the pace.",
+      "zh": "从鲁迅公园出发，循附近里弄走向鲁迅故居、纪念书店与左联成立旧址。这些空间将中国现代文学与日常居住、出版及文化讨论相连；书店也让人认识鲁迅与内山之间以书籍为媒介的交流。让安静的居住街巷决定脚步，尊重仍在此生活的居民。"
+    },
+    "cover": {
+      "src": null,
+      "alt": {
+        "en": "In the Footsteps of Words",
+        "zh": "循着书页，走进街巷"
+      }
+    },
+    "stops": [
+      {
+        "poi_id": "p16",
+        "description": {
+          "en": "A public park combines the memory of Lu Xun with the rhythms of everyday local recreation.",
+          "zh": "公共公园让鲁迅的文化记忆与市民休闲日常相遇。"
+        }
+      },
+      {
+        "poi_id": "pz_a446052910a0",
+        "description": {
+          "en": "A quiet Shanyin Road lane brings the walk close to the scale of residential Shanghai.",
+          "zh": "山阴路的安静里弄，让漫游回到上海居住生活的尺度。"
+        }
+      },
+      {
+        "poi_id": "p4",
+        "description": {
+          "en": "Lu Xun’s former residence connects a modest street frontage to modern Chinese literary history.",
+          "zh": "鲁迅故居，将平实的沿街门庭与中国现代文学史相连。"
+        }
+      },
+      {
+        "poi_id": "p25",
+        "description": {
+          "en": "The former Uchiyama Bookstore site recalls literary friendship and cultural exchange through books.",
+          "zh": "内山书店旧址，唤起文学交往与以书为媒介的文化交流。"
+        }
+      },
+      {
+        "poi_id": "p26",
+        "description": {
+          "en": "The League of Left-Wing Writers’ founding site traces literature’s place in Shanghai’s modern cultural movements.",
+          "zh": "左联成立旧址，呈现文学在上海现代文化运动中的位置。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "industry-and-river",
+    "zone_id": "west_bund",
+    "title": {
+      "en": "Where Industry Meets the River",
+      "zh": "旧厂生风，江岸有光"
+    },
+    "introduction": {
+      "en": "Follow the West Bund from a former factory workshop to a riverside museum, repurposed fuel tanks and the Dream Center’s industrial remains. Together, these stops show how Shanghai has adapted working waterfront spaces for art, leisure and public life. This walk focuses on outdoor spaces and architecture; exhibitions are optional and may need separate tickets.",
+      "zh": "从旧厂房艺术空间走向江岸美术馆、改造后的油罐与梦中心的工业遗存。这些地点共同呈现上海如何把生产型滨水空间转化为艺术、休闲和公共生活的场所。路线以室外空间及建筑欣赏为主，展览可自行加访，可能需要另购门票。"
+    },
+    "cover": {
+      "src": null,
+      "alt": {
+        "en": "Where Industry Meets the River",
+        "zh": "旧厂生风，江岸有光"
+      }
+    },
+    "stops": [
+      {
+        "poi_id": "p36",
+        "description": {
+          "en": "A former aircraft-factory workshop gives art and design a setting shaped by industrial space.",
+          "zh": "旧飞机制造厂车间，为艺术与设计保留工业空间的尺度。"
+        }
+      },
+      {
+        "poi_id": "p28",
+        "description": {
+          "en": "A riverside museum connects contemporary cultural activity with the West Bund landscape.",
+          "zh": "江岸美术馆，将当代文化活动与西岸景观相连。"
+        }
+      },
+      {
+        "poi_id": "p29",
+        "description": {
+          "en": "Former aviation fuel tanks have become art spaces while keeping their unmistakable industrial forms.",
+          "zh": "旧航空油罐转为艺术空间，仍保留鲜明的工业形态。"
+        }
+      },
+      {
+        "poi_id": "p37",
+        "description": {
+          "en": "The arts venue and its north plaza add another open-air pause to the waterfront sequence.",
+          "zh": "艺术场馆与北广场，为滨水漫游增添一处室外停留。"
+        }
+      },
+      {
+        "poi_id": "p30",
+        "description": {
+          "en": "A former cement-factory site now mixes retained industrial elements with riverside public and commercial space.",
+          "zh": "旧水泥厂场地，将保留的工业元素与滨江公共及商业空间结合。"
+        }
+      }
+    ]
+  }
+]

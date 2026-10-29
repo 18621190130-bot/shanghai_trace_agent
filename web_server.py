@@ -87,6 +87,8 @@ def handler_for(app,map_service=None):
                     return self.send(200,path.read_bytes(),mime+'; charset=utf-8')
                 if url.path=='/api/bootstrap':
                     token,session=self.session();return self.send(200,app.bootstrap(session),cookie=token)
+                if url.path=='/api/curated':
+                    return self.send(200,{'walks':app.curated.catalogue()})
                 if url.path=='/api/map':
                     query={k:v[0] for k,v in parse_qs(url.query).items()}
                     body,mime=maps.get(query);return self.send(200,body,mime)

@@ -181,14 +181,6 @@ class Phase2Tests(unittest.TestCase):
             with self.subTest(answers=answers), self.assertRaises(RequestValidationError):
                 self.service.clarification.answer(intent, answers)
 
-    def test_two_questions_maximum_with_all_surprise_fields_missing(self):
-        result = self.service.generate(RouteIntent(RouteMode.SURPRISE_ME))
-        self.assertEqual(result.intent.missing_fields, ["available_minutes"])
-        self.assertEqual(len(result.intent.clarification_requests), 1)
-
-    def test_surprise_missing_time_never_asks_interests(self):
-        result = self.service.generate(RouteIntent(RouteMode.SURPRISE_ME, start_location_text="West Bund"))
-        self.assertEqual(result.intent.missing_fields, ["available_minutes"])
 
     def test_location_names_chinese_english_alias_and_zone(self):
         for value in ("武康大楼", "Wukang Mansion"):
@@ -200,7 +192,7 @@ class Phase2Tests(unittest.TestCase):
             self.assertEqual(self.service.resolver.resolve(zone["name_en"]).zone_id, zone["id"])
 
     def test_unresolved_location_never_geocodes_or_fakes_start(self):
-        result = self.service.generate(RouteIntent(RouteMode.SURPRISE_ME, start_location_text="People's Square", available_minutes=180))
+        result = self.service.generate(RouteIntent(RouteMode.PLAN_FOR_ME, interest_tags=["architecture","waterfront"], start_location_text="People's Square", available_minutes=180))
         self.assertEqual(result.status, "needs_clarification")
         self.assertIsNone(result.intent.start_lat)
         self.assertIn("unresolved_external_location", " ".join(result.warnings))
@@ -215,7 +207,7 @@ class Phase2Tests(unittest.TestCase):
         for fields in ({"start_lat": 31.2}, {"start_lat": 100, "start_lng": 121},
                        {"start_lat": 31, "start_lng": float("inf")}, {"start_coordinate_system": "BD09"}):
             with self.subTest(fields=fields), self.assertRaises(RequestValidationError):
-                self.service.generate(RouteIntent(RouteMode.SURPRISE_ME, available_minutes=180, **fields))
+                self.service.generate(RouteIntent(RouteMode.PLAN_FOR_ME, interest_tags=["architecture","waterfront"], available_minutes=180, **fields))
 
     def test_M1_must_go_feasible_and_optional_stops_added_without_llm(self):
         intent = self.service.places_intent(["Wukang Mansion", "Jianyeli"], 180)
@@ -305,47 +297,6 @@ class Phase2Tests(unittest.TestCase):
         with self.assertRaises(RequestValidationError):
             self.service.places_intent([999], 120)
 
-    def test_S1_west_bund_single_zone_with_budget_and_no_llm(self):
-        result = self.service.generate(RouteIntent(RouteMode.SURPRISE_ME, start_location_text="West Bund", available_minutes=180))
-        self.assert_budget(result)
-        self.assertEqual({n.walk_zone for n in result.route_plan.ordered_pois}, {"west_bund"})
-        self.assertIn(result.surprise_theme, ("Art & Industrial Heritage", "Riverside Walk"))
-        self.assertEqual(self.client.calls, [])
-
-    def test_S2_hongkou_literary(self):
-        result = self.service.generate(RouteIntent(RouteMode.SURPRISE_ME, start_location_text="Hongkou", available_minutes=120))
-        self.assert_budget(result)
-        self.assertEqual(result.surprise_theme, "Literary Shanghai")
-        self.assertEqual(result.route_plan.selected_zone, "hongkou_literary")
-
-    def test_S3_seed_and_inputs_repeat_five_times(self):
-        intent = RouteIntent(RouteMode.SURPRISE_ME, start_location_text="West Bund", available_minutes=180, surprise_seed=42)
-        values = [self.service.generate(intent).to_dict() for _ in range(5)]
-        self.assertTrue(all(v == values[0] for v in values))
-        self.assertEqual(intent.interest_tags, [])
-
-    def test_surprise_excludes_unreachable_and_tiny_budget(self):
-        for intent in (RouteIntent(RouteMode.SURPRISE_ME, start_lat=0, start_lng=0, available_minutes=90),
-                       RouteIntent(RouteMode.SURPRISE_ME, start_location_text="West Bund", available_minutes=1)):
-            result = self.service.generate(intent)
-            self.assertEqual(result.status, "needs_route_quality_clarification")
-            self.assertEqual(result.route_plan.ordered_pois, [])
-
-    def test_surprise_respects_distance_budget(self):
-        result = self.service.generate(RouteIntent(RouteMode.SURPRISE_ME, start_location_text="West Bund", available_minutes=180, max_walking_km=.001))
-        if result.status == "success":
-            self.assertLessEqual(result.route_plan.total_estimated_distance_km, .001)
-        else:
-            self.assertEqual(result.status, "needs_route_quality_clarification")
-
-    def test_theme_config_invalid_tag_rejected(self):
-        import tempfile
-        from src.surprise_policy import SurpriseRoutePolicy
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder)/"themes.json"
-            path.write_text(json.dumps({"themes":[{"name":"Bad","zones":["west_bund"],"interest_tags":["new_tag"],"experience_tags":[],"culture_tags":[]}]}))
-            with self.assertRaises(RequestValidationError):
-                SurpriseRoutePolicy(self.repo,self.service.engine,path)
 
     def test_shared_adapter_preserves_all_executable_fields_and_copies_lists(self):
         for mode in RouteMode:
@@ -382,11 +333,10 @@ class Phase2Tests(unittest.TestCase):
         self.assertEqual(call.call_args.kwargs["timeout"],30)
         self.assertNotIn("test-only",json.dumps(payload))
 
-    def test_cli_noninteractive_all_three_modes_and_no_network(self):
+    def test_cli_noninteractive_both_modes_and_no_network(self):
         cases = [(["--mode","plan_for_me","--text",next(iter(PLAN_EXAMPLES))],0,"success"),
                  (["--mode","places_in_mind","--places","Wukang Mansion;Jianyeli","--minutes","180"],0,"success"),
                  (["--mode","places_in_mind","--places","Wukang Mansion;Yu Garden;Lu Xun Park","--minutes","120"],1,"transfer_required"),
-                 (["--mode","surprise_me","--start","West Bund","--minutes","180"],0,"success"),
                  (["--mode","plan_for_me","--text","Plan a walk for me."],0,"needs_clarification")]
         for args, code, status in cases:
             process = subprocess.run([sys.executable,"tools/demos/route_entry_demo.py",*args,"--json"],cwd=ROOT,capture_output=True,text=True,encoding="utf-8",env={**os.environ,"PYTHONIOENCODING":"utf-8"},timeout=20)
@@ -397,8 +347,7 @@ class Phase2Tests(unittest.TestCase):
         cases = [("1\nPlan a walk for me.\n3\n1\n", "Status: success", []),
                  # Supply an explicit optional budget to exercise subset confirmation;
                  # Places in mind no longer asks the old duration clarification.
-                 ("2\nWukang Mansion;Yu Garden;Lu Xun Park\n2\n1\nyes\n", "Status: success", ["--minutes", "120"]),
-                 ("3\nWest Bund\n3\n", "Surprise Theme:", [])]
+                 ("2\nWukang Mansion;Yu Garden;Lu Xun Park\n2\n1\nyes\n", "Status: success", ["--minutes", "120"])]
         for text, expected, args in cases:
             process = subprocess.run([sys.executable,"tools/demos/route_entry_demo.py",*args],input=text,cwd=ROOT,capture_output=True,text=True,encoding="utf-8",env={**os.environ,"PYTHONIOENCODING":"utf-8"},timeout=20)
             self.assertEqual(process.returncode,0,process.stderr)

@@ -41,6 +41,7 @@ class WebApplication:
         self.guidance=MapGuidance(client,self.entry.walking_service,labels=self.english)
         self.sessions = {}
         self.lock = threading.RLock()
+        self._curated = None
         raw = {p['id']:p for p in self.repo.get_raw_data()['pois']}
         self.catalogue = []
         english=json.loads((Path(__file__).resolve().parents[1]/"frontend/catalogue-en.json").read_text(encoding="utf-8"))
@@ -77,10 +78,11 @@ class WebApplication:
         if not session['trip_id']:return None
         result=self.trips.get_trip(session['trip_id']).to_dict()
         result['direction_lock']=direction_lock(result['active_route'])
+        if session.get('curated_walk_id'):result['curated_walk_id']=session['curated_walk_id']
         if session.get('change_history'):result['change_history']=copy.deepcopy(session['change_history'])
         return result
 
-    def _result(self, session, result):
+    def _result(self, session, result, *, curated_walk_id=None):
         session['pending']=result if result.status in ('needs_clarification','needs_route_quality_clarification') else None
         ended=None
         if result.status=='success':
@@ -96,10 +98,19 @@ class WebApplication:
                     self.store.delete(trip.trip_id)
                     raise
             old=session['trip_id'];session['trip_id']=trip.trip_id
+            session['curated_walk_id']=curated_walk_id
             session['change_history']=[]
             if old:self.store.delete(old)
         if session['pending'] is None:session.pop('replacement',None)
         return dict(entry={**result.to_dict(), 'setup_reason':session.get('setup_reason') if session.get('setup_questions') else None},trip=self.current_trip(session),ended_trip=ended)
+
+    @property
+    def curated(self):
+        with self.lock:
+            if self._curated is None:
+                from .curated_walks import CuratedWalks
+                self._curated = CuratedWalks(self.entry)
+            return self._curated
 
     def generate(self, session, body):
         with session['lock']:
@@ -112,6 +123,12 @@ class WebApplication:
                     raise ValueError('stale_state_conflict')
                 session['replacement']=(current['trip_id'],current['state_revision'])
             from .setup_flow import prepare_setup
+            if 'curated_walk_id' in body:
+                if set(body) - {'curated_walk_id','replace_active','expected_trip_id','expected_revision'}:
+                    raise ValueError('invalid_input')
+                result = self.curated.start(body['curated_walk_id'])
+                session['setup_questions'] = []
+                return self._result(session,result,curated_walk_id=body['curated_walk_id'])
             return self._result(session,prepare_setup(self,session,body))
 
     def clarify(self, session, body):

@@ -69,11 +69,6 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   assert.equal(await p.locator('.selected-places [data-value=p13]').count(),1);
   await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.smart-start');
   assert.deepEqual(submitted.intent.must_go_poi_ids,['p13']);assert.equal(submitted.intent.preferred_zone,other.zone_id);
-  await p.locator('[data-action=plan]').first().click();await p.locator('[data-action=mode][data-value=surprise_me]').click();
-  assert.equal(await p.locator('[data-action=time][data-value="120"]').getAttribute('aria-pressed'),'true');
-  assert.equal(await p.locator('[data-input=zone]').inputValue(),'');
-  await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.smart-start');
-  assert.equal(submitted.intent.available_minutes,120);assert.equal(submitted.intent.preferred_zone,null);
   await p.locator('[data-action=plan]').first().click();await p.locator('[data-action=mode][data-value=plan_for_me]').click();
   assert.equal(await p.locator('[data-input=text]').inputValue(),'A quiet architectural walk for two hours.');
   await p.locator('[data-input=text]').fill('provider failure');await p.locator('#setup-form [type=submit]').click();
@@ -81,7 +76,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   assert.equal(await p.locator('[data-input=text]').inputValue(),'provider failure');
   await p.locator('[data-input=text]').fill('invalid extraction');await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.error-banner');assert.match(await p.locator('.error-banner').innerText(),/interpret this request reliably/);assert.equal(await p.locator('[data-input=text]').inputValue(),'invalid extraction');
   await p.locator('[data-input=text]').fill('A quiet architectural afternoon walk.');
-  for(const mode of ['plan_for_me','places_in_mind','surprise_me']){
+  for(const mode of ['plan_for_me','places_in_mind']){
    await p.locator(`[data-action=mode][data-value=${mode}]`).click();
    for(const lang of ['en','zh']){
     if(lang==='zh')await p.locator('[data-action=language]').click();
@@ -92,7 +87,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   }
   assert.deepEqual(errors,[]);await context.close();
  }
- console.log('PASS setup PC/mobile: all three real engine flows, conflict continuation, global search/detail/add/remove, area confirmation, independent defaults/input preservation, provider error, EN/ZH, 1440/440/320. Physical phone acceptance pending.');
+ console.log('PASS setup PC/mobile: both real engine flows, conflict continuation, global search/detail/add/remove, area confirmation, independent defaults/input preservation, provider error, EN/ZH, 1440/440/320. Physical phone acceptance pending.');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1)});
 """
 env=os.environ.copy();env['NODE_PATH']=r'C:\Users\huawei\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules'
