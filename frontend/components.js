@@ -1,7 +1,7 @@
 import {safePoiImageUrl} from './poi-images.js';
 import {escapeHTML as e,safeAsset} from './lib.js';
 export function icon(name) {
-  const paths={arrow:'M4 12h15m-6-6 6 6-6 6',back:'M20 12H5m6-6-6 6 6 6',close:'m6 6 12 12M6 18 18 6',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
+  const paths={user:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 22v-3a8 8 0 0 1 16 0v3',heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',route:'M6 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM24 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM6 16l12-8M8 6l6 6',sparkles:'m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z',history:'M3 11a9 9 0 1 1 3 8M3 4v7h7m2-5v6l4 3',arrow:'M4 12h15m-6-6 6 6-6 6',back:'M20 12H5m6-6-6 6 6 6',close:'m6 6 12 12M6 18 18 6',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
     compass:'m16 8-3 5-5 3 3-5 5-3ZM12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z',fit:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',
     location:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3m0 14v3M2 12h3m14 0h3',check:'m5 12 4 4L19 6',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
     walk:'m10 4 2 0m-5 8 3-5 4 3 4 1m-7-1-1 6-4 5m5-6 4 6',chevron:'m8 5 7 7-7 7',pause:'M9 5v14M15 5v14',play:'m8 5 11 7-11 7V5Z',menu:'M4 7h16M4 12h16M4 17h16',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 6 6'};

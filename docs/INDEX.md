@@ -10,6 +10,7 @@
 ## 日常使用
 
 - [本地网站启动](LOCAL_START.md)
+- [账号、QQ 验证码与 SQLite 数据查看](ACCOUNT_STORAGE.md)
 - [网站图片和文案编辑](../frontend/CONTENT_GUIDE.md)
 - [原始素材](../materials/README.md)
 - [CLI 工具](../tools/README.md)

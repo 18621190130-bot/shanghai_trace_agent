@@ -24,14 +24,18 @@ from .map_guidance import MapGuidance, direction_lock
 
 
 class WebApplication:
-    def __init__(self, *, repository=None, entry=None, world=None):
+    def __init__(self, *, repository=None, entry=None, world=None, db_path=None, mailer=None):
         self.repo = repository or POIRepository()
         client = AmapClient()
         self.world = world or WorldContextService.from_environment(repository=self.repo,client=client)
         self.entry = entry or RouteEntryService(self.repo,
             llm_client=DeepSeekLLMClient() if os.environ.get('DEEPSEEK_API_KEY') else None,
             walking_service=WalkingRouteService(AmapWalkingProvider(client)))
-        self.store = InMemoryTripStore()
+        self.accounts=None
+        if db_path is not None:
+            from .account_store import Database,Accounts,SQLiteTripStore
+            self.database=Database(db_path);self.accounts=Accounts(self.database,mailer)
+        self.store = SQLiteTripStore(self.database) if self.accounts else InMemoryTripStore()
         self.trips = TripService(self.store)
         self.replans = ReplanningCoordinator(self.store,self.repo,walking_service=self.entry.walking_service)
         self.conversations=InMemoryTripConversationStore()
@@ -54,6 +58,17 @@ class WebApplication:
                 environment=p.environment))
 
     def session(self, token=None):
+        if self.accounts:
+            token,owner=self.accounts.session(token)
+            with self.lock:
+                if token not in self.sessions:
+                    self.sessions[token]=dict(trip_id=None,pending=None,touched=time.monotonic(),lock=threading.RLock())
+                session=self.sessions[token]
+                session.update(owner=owner,token_hash=self.accounts.token_hash(token),touched=time.monotonic())
+                for key,value in list(self.sessions.items()):
+                    if key!=token and (time.monotonic()-value['touched']>3600 or len(self.sessions)>512):del self.sessions[key]
+            with self.database.lock:self.accounts.sync(session)
+            return token,session
         with self.lock:
             now=time.monotonic()
             for key,value in list(self.sessions.items()):
@@ -69,6 +84,7 @@ class WebApplication:
 
     def bootstrap(self, session):
         return dict(pois=copy.deepcopy(self.catalogue),zones=self.repo.get_raw_data()['metadata']['walk_zones'],
+            account=self.accounts.view(session) if self.accounts else None,
             taxonomy=self.repo.taxonomy,trip=self.current_trip(session),
             capabilities=dict(natural_language=self.entry.parser is not None,
                               live_world=bool(os.environ.get('AMAP_WEB_SERVICE_KEY')),
@@ -99,8 +115,9 @@ class WebApplication:
                     raise
             old=session['trip_id'];session['trip_id']=trip.trip_id
             session['curated_walk_id']=curated_walk_id
+            if self.accounts:self.accounts.attach(session,trip.trip_id,curated_walk_id)
             session['change_history']=[]
-            if old:self.store.delete(old)
+            if old and not self.accounts:self.store.delete(old)
         if session['pending'] is None:session.pop('replacement',None)
         return dict(entry={**result.to_dict(), 'setup_reason':session.get('setup_reason') if session.get('setup_questions') else None},trip=self.current_trip(session),ended_trip=ended)
 
@@ -111,6 +128,34 @@ class WebApplication:
                 from .curated_walks import CuratedWalks
                 self._curated = CuratedWalks(self.entry)
             return self._curated
+
+    def request(self,session,operation,*,expected_trip_id=...):
+        if not self.accounts:return operation()
+        with self.database.transaction():
+            self.accounts.sync(session)
+            if expected_trip_id is not ... and expected_trip_id!=session['trip_id']:raise ValueError('stale_state_conflict')
+            try:
+                result=operation();self.accounts.persist(session)
+                return result
+            except BaseException:
+                session['pending']=None
+                raise
+
+    def account_action(self,session,action,body,ip='local'):
+        from .account_store import AccountError
+        if not self.accounts:raise AccountError('account_unavailable')
+        if action=='request-code':return self.accounts.request_code(session,body,ip)
+        if action in ('verify','logout'):
+            token=self.accounts.verify(session,body) if action=='verify' else self.accounts.logout(session)
+            token,current=self.session(token)
+            return {'_cookie':token,**self.request(current,lambda:self.bootstrap(current))}
+        def operation():
+            if action=='profile':self.accounts.profile(session,body)
+            elif action=='favorite':self.accounts.favorite(session,body,self)
+            elif action=='restore':self.accounts.restore(session,body)
+            else:raise AccountError('not_found')
+            return dict(account=self.accounts.view(session),trip=self.current_trip(session))
+        return self.request(session,operation)
 
     def generate(self, session, body):
         with session['lock']:

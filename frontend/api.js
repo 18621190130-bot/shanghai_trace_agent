@@ -1,5 +1,8 @@
 export class ApiError extends Error {constructor(code){super(code);this.code=code;}}
+let tripContext=()=>null;
+export function setTripContext(read){tripContext=read;}
 export async function request(path,body,options={}) {
+  if(body&&['/api/generate','/api/clarify','/api/trip/action','/api/trip/turn','/api/guidance/direction'].includes(path))body={...body,expected_current_trip_id:tripContext()};
   let response;
   try {response=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal:options.signal,credentials:'same-origin'});}
   catch(error){if(error.name==='AbortError')throw error;throw new ApiError('networkError');}

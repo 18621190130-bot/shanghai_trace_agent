@@ -24,6 +24,9 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.locator('[data-action=interest][data-value=architecture]').click();await p.locator('[data-action=interest][data-value=local_life]').click();await p.locator('.setup-more summary').click();await p.locator('[data-input=zone]').selectOption('wukang_fuxing_xujiahui');await p.locator('#setup-form button[type=submit]').click();await p.waitForSelector('.sheet-handle');
  const initialIds=await p.locator('.stop-button').evaluateAll(es=>es.map(e=>e.dataset.value));
  await p.waitForFunction(()=>window.mapInstances===1);
+ assert.deepEqual(await p.locator('.site-header nav a:visible .nav-label-mobile').allTextContents(),['Explore','Plan','Walk','My']);
+ const clearNavigation=async()=>assert.ok(await p.evaluate(()=>document.querySelector('.itinerary-panel').getBoundingClientRect().bottom<=document.querySelector('.site-header nav').getBoundingClientRect().top+1),'bottom navigation must not cover itinerary');
+ await clearNavigation();
  await p.locator('[data-action=sheet-map]').click();assert.equal(await p.locator('.sheet-handle').getAttribute('aria-valuenow'),'22');
  const handle=p.locator('.sheet-handle');let box=await handle.boundingBox();
  const touch=await p.context().newCDPSession(p);await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+14}]});await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:box.x+box.width/2,y:150}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -51,6 +54,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.evaluate(([lat,lng])=>emitGps(lat,lng),point);await p.waitForSelector('.start-ready');await p.locator('[data-action=start]').click();await p.waitForSelector('[data-action=arrive-manual]');
  await p.locator('[data-action=sheet-plan]').click();await p.locator('[data-action=arrive-manual]').click();await p.waitForSelector('.arrival-card');
  await p.waitForFunction(()=>!!document.querySelector('.arrival-notice'));assert.ok(await p.locator('[data-action=arrival-visit]').isVisible());
+ assert.ok(await p.evaluate(()=>document.querySelector('.arrival-card').getBoundingClientRect().bottom<=document.querySelector('.site-header nav').getBoundingClientRect().top),'bottom navigation must not cover arrival card');
  const bridge=p.locator('.arrival-culture');if(await bridge.count()){assert.equal(await bridge.getAttribute('open'),null);await bridge.locator('summary').click();assert.notEqual(await bridge.getAttribute('open'),null);}
  await p.screenshot({path:'.runtime/mobile-arrival.png'});
 

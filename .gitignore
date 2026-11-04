@@ -59,3 +59,8 @@ Thumbs.db
 /examples/walking_live_tests.txt
 /examples/walking_routing_full_tests.txt
 .coverage.*
+.runtime/
+data/private/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

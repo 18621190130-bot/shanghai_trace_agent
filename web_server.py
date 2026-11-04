@@ -17,6 +17,7 @@ from src.web_map import StaticMapService
 from src.web_sdk import load_local_environment, proxy_sdk
 from src.providers.base import ExternalProviderError
 from src.llm_client import LLMClientError
+from src.account_store import AccountError
 
 PUBLIC=Path(__file__).resolve().parent/'frontend'
 
@@ -46,7 +47,7 @@ def handler_for(app,map_service=None):
             self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' https://webapi.amap.com https://*.amap.com 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com; connect-src 'self' https://*.amap.com https://*.autonavi.com; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
             if cookie:
                 secure='; Secure' if self.public_host() and self.headers.get('Host','').lower()==self.public_host() else ''
-                self.send_header('Set-Cookie',f'tm_session={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+secure)
+                self.send_header('Set-Cookie',f'tm_session={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7776000'+secure)
             self.end_headers()
             try:self.wfile.write(body)
             except (BrokenPipeError,ConnectionResetError):pass
@@ -86,7 +87,7 @@ def handler_for(app,map_service=None):
                     mime='text/javascript' if name.endswith('.js') else mimetypes.guess_type(name)[0] or 'application/json'
                     return self.send(200,path.read_bytes(),mime+'; charset=utf-8')
                 if url.path=='/api/bootstrap':
-                    token,session=self.session();return self.send(200,app.bootstrap(session),cookie=token)
+                    token,session=self.session();return self.send(200,app.request(session,lambda:app.bootstrap(session)),cookie=token)
                 if url.path=='/api/curated':
                     return self.send(200,{'walks':app.curated.catalogue()})
                 if url.path=='/api/map':
@@ -114,6 +115,13 @@ def handler_for(app,map_service=None):
                 body=json.loads(self.rfile.read(length))
                 if not isinstance(body,dict):raise ValueError('invalid_input')
                 token,session=self.session()
+                guarded=self.path in ('/api/generate','/api/clarify','/api/trip/action','/api/trip/turn','/api/guidance/direction')
+                if app.accounts and guarded and 'expected_current_trip_id' not in body:raise ValueError('stale_state_conflict')
+                expected_trip=body.pop('expected_current_trip_id',...)
+                if self.path.startswith('/api/account/'):
+                    ip=self.headers.get('CF-Connecting-IP',self.client_address[0]) if self.public_host() and self.headers.get('Host','').lower()==self.public_host() else self.client_address[0]
+                    result=app.account_action(session,self.path.removeprefix('/api/account/'),body,ip)
+                    return self.send(200,result,cookie=result.pop('_cookie',token))
                 routes={'/api/arrival/context':lambda:app.arrivals.context(session),
                         '/api/guidance/route':lambda:app.guidance.route(body),
                         '/api/guidance/search':lambda:app.guidance.search(body),
@@ -127,7 +135,10 @@ def handler_for(app,map_service=None):
                         '/api/nearby':lambda:app.nearby(body),
                         '/api/poi':lambda:app.world.get_poi_live_info(body.get('poi_id')).to_dict()}
                 if self.path not in routes:return self.send(404,{'error':'not_found'})
-                return self.send(200,routes[self.path](),cookie=token)
+                return self.send(200,app.request(session,routes[self.path],expected_trip_id=expected_trip if guarded else ...),cookie=token)
+            except AccountError as exc:
+                code=str(exc)
+                return self.send(503 if code in ('mail_unavailable','account_unavailable') else 429 if code=='code_rate_limited' else 404 if code=='not_found' else 400,{'error':code})
             except IntentParseError:
                 logging.warning('api_failure path=%s type=IntentParseError',self.path)
                 return self.send(502,{'error':'language_parse_error'})
@@ -155,7 +166,12 @@ if __name__=='__main__':
     elif not os.environ.get('AMAP_WEB_SERVICE_KEY') and os.environ.get('AMAP_API_KEY'):
         # Existing local configuration alias, process-only; never exported to the browser.
         os.environ['AMAP_WEB_SERVICE_KEY']=os.environ['AMAP_API_KEY']
-    server=ExclusiveHTTPServer(('127.0.0.1',args.port),handler_for(WebApplication()))
+    private=PUBLIC.parent/'data/private'
+    mail_config=private/'mail.json'
+    if mail_config.exists():
+        for key,value in json.loads(mail_config.read_text(encoding='utf-8')).items():
+            if key in ('HOST','PORT','FROM','USER','PASSWORD'):os.environ.setdefault('TRACEMATE_SMTP_'+key,str(value))
+    server=ExclusiveHTTPServer(('127.0.0.1',args.port),handler_for(WebApplication(db_path=os.environ.get('TRACEMATE_DB_PATH') or str(private/'tracemate.sqlite3'))))
     print(f'TraceMate: http://127.0.0.1:{args.port}',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:server.server_close()

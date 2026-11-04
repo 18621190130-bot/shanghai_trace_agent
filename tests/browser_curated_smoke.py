@@ -18,6 +18,8 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   const context=await browser.newContext({viewport:{width,height:1000}}),p=await context.newPage();
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   const base=process.env.CURATED_URL;
+  const collection=async()=>{if(width<761){await p.locator('.site-header [href="#explore"]').click();await p.locator('.explore-switch [href="#curated"]').click();}else await p.locator('.site-header [href="#curated"]').click();await p.waitForSelector('.curated-walk');};
+  const navNames=()=>p.locator('.site-header nav a:visible .nav-label-'+(width<761?'mobile':'desktop')).allTextContents();
   const snapshot=async()=>(await(await p.request.get(base+'/api/bootstrap')).json()).trip;
   await p.goto(base+'/#curated');await p.waitForSelector('.curated-walk');
   const rows=(await(await p.request.get(base+'/api/curated')).json()).walks;
@@ -26,8 +28,8 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   assert.equal(await p.locator('.curated-cover img').count(),6);
   for(const img of await p.locator('.curated-cover img').all()){await img.scrollIntoViewIfNeeded();await img.evaluate(i=>i.decode());}
   await p.evaluate(()=>scrollTo(0,0));
-  assert.deepEqual(await p.locator('.site-header nav a').allTextContents(),['Explore the city','Curated walks','Plan a walk']);
-  for(const a of await p.locator('.site-header nav a').all())assert.ok(await a.isVisible());
+  assert.deepEqual(await navNames(),width<761?['Explore','Plan','Walk','My']:['Explore the city','Curated walks','Plan a walk','My']);
+  assert.equal(await p.locator('.site-header .nav-curated').isVisible(),width>=761);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   if(width===1440){const a=await p.locator('.curated-editorial').first().boundingBox(),b=await p.locator('.curated-visuals').first().boundingBox();assert.ok(b.x>a.x+a.width);}
   for(const img of await p.locator('.curated-map img').all()){await img.scrollIntoViewIfNeeded();await img.evaluate(i=>i.decode());}
@@ -41,7 +43,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   for(const row of width===1440?rows:rows.slice(0,1)){
    await p.locator(`[data-action=curated-start][data-value=${row.id}]`).click();await p.waitForSelector('.smart-start');
    assert.equal(new URL(p.url()).hash,'#route');let trip=await snapshot();
-   assert.deepEqual(await p.locator('.site-header nav a').allTextContents(),['Explore the city','Curated walks','Plan a walk','Your walk']);
+   assert.deepEqual(await navNames(),width<761?['Explore','Plan','Walk','My']:['Explore the city','Curated walks','Plan a walk','Your walk','My']);
    assert.deepEqual(trip.active_route.ordered_pois.map(x=>x.poi_id),row.stops.map(x=>x.poi_id));
    assert.equal(trip.status,'PLANNED');assert.deepEqual(trip.visited_poi_ids,[]);
    if(width===1440&&row.id===rows[0].id){
@@ -50,13 +52,13 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
     trip=await snapshot();assert.equal(trip.curated_walk_id,row.id);
     assert.deepEqual(trip.active_route.ordered_pois.map(x=>x.poi_id),row.stops.map(x=>x.poi_id));
    }
-   await p.locator('.site-header [href="#curated"]').click();await p.waitForSelector('.curated-walk');
+   await collection();
    assert.equal((await snapshot()).trip_id,trip.trip_id);
   }
   await p.locator('.site-header [href="#route"]').click();await p.waitForSelector('.smart-start');
   let trip=await snapshot();await p.request.post(base+'/api/trip/action',{data:{action:'start',revision:trip.state_revision}});
   await p.reload();await p.waitForSelector('.workspace');trip=await snapshot();
-  await p.locator('.site-header [href="#curated"]').click();await p.waitForSelector('.curated-walk');
+  await collection();
   await p.locator('[data-action=curated-start]').first().click();await p.waitForSelector('dialog');
   await p.locator('dialog [data-action=close-modal]').first().click();assert.equal((await snapshot()).trip_id,trip.trip_id);
   await p.locator('[data-action=curated-start]').first().click();await p.locator('[data-action=replace-walk]').click();await p.waitForSelector('.smart-start');

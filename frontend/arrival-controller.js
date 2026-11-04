@@ -7,7 +7,7 @@ export class ArrivalController {
  get record(){return this.history.records.find(r=>r.event_id===this.openId);}
  blocked(){return !!(this.state.modal||this.state.busy||this.state.detail||document.activeElement?.closest('#walk-chat,#edit-route-form,#replan-form'));}
  notify(){if(!this.blocked())this.render();}
- sync(){const trip=this.state.trip;if(!trip){this.browser.stop();return;}if(this.history.tripId!==trip.trip_id){this.epoch++;this.openId=null;this.pendingId=null;this.entranceMarker=null;this.position=null;this.mode='GPS';this.contextKey=null;}
+ sync(){const trip=this.state.trip;if(!trip){this.browser.stop();this.epoch++;this.openId=null;this.pendingId=null;this.entranceMarker=null;this.context=null;this.contextKey=null;this.position=null;this.observation=null;this.nearbyOpen=false;this.error=null;this.history=new ArrivalHistory(localStorage);return;}if(this.history.tripId!==trip.trip_id){this.epoch++;this.openId=null;this.pendingId=null;this.entranceMarker=null;this.position=null;this.mode='GPS';this.contextKey=null;}
  this.history.sync(trip);const key=trip.trip_id+':'+trip.state_revision;
  if(this.contextKey!==key){this.contextKey=key;this.context=null;this.position=null;this.observation=null;this.epoch++;this.refreshContext(key);}
  const watching=!this.externalLocation&&this.state.screen==='route'&&trip.status==='ACTIVE'&&this.mode==='GPS';if(watching)this.browser.start(p=>{if(Date.now()-this.lastPositionAt<5000)return;this.lastPositionAt=Date.now();this.observe(p);},err=>{this.position=null;if(!this.externalLocation){this.state.gps=null;this.state.userLocation=null;}this.error=err;this.notify();});else this.browser.stop();
