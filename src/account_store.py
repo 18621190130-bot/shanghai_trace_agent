@@ -1,5 +1,7 @@
 """SQLite persistence for identities, sessions, trips and favorites. No plaintext OTPs."""
 import hashlib
+import base64
+import binascii
 import hmac
 import json
 import os
@@ -29,7 +31,7 @@ class Database:
         self.conn.row_factory=sqlite3.Row
         self.conn.executescript('''PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY,email TEXT UNIQUE,nickname TEXT NOT NULL,
-          avatar TEXT NOT NULL DEFAULT 'walk',current_trip TEXT,created REAL NOT NULL);
+          avatar TEXT NOT NULL DEFAULT 'default',signature TEXT NOT NULL DEFAULT '',current_trip TEXT,created REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES people(id),expires REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS trips(id TEXT PRIMARY KEY,owner TEXT REFERENCES people(id),payload TEXT NOT NULL,
           revision INTEGER NOT NULL,curated_id TEXT,extras TEXT NOT NULL DEFAULT '{}',updated REAL NOT NULL);
@@ -40,7 +42,11 @@ class Database:
           expires REAL NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(email,session_hash));
         CREATE TABLE IF NOT EXISTS sends(email TEXT NOT NULL,session_hash TEXT NOT NULL,ip TEXT NOT NULL,created REAL NOT NULL);
         CREATE INDEX IF NOT EXISTS sends_time ON sends(created);
-        PRAGMA user_version=1;''')
+        ''')
+        if 'signature' not in {r['name'] for r in self.conn.execute('PRAGMA table_info(people)')}:
+            self.conn.execute("ALTER TABLE people ADD COLUMN signature TEXT NOT NULL DEFAULT ''")
+        self.conn.execute("UPDATE people SET avatar='default' WHERE avatar IN ('walk','leaf','river','book','art','sun','coffee','city')")
+        self.conn.execute('PRAGMA user_version=2')
 
     @contextmanager
     def transaction(self):
@@ -105,7 +111,28 @@ class SMTPMailer:
 
 
 class Accounts:
-    AVATARS=('walk','leaf','river','book','art','sun','coffee','city')
+    @staticmethod
+    def valid_avatar(value):
+        if value=='default':return True
+        if not isinstance(value,str) or not value.startswith('data:image/jpeg;base64,') or len(value)>131100:return False
+        try:raw=base64.b64decode(value.split(',',1)[1],validate=True)
+        except (ValueError,binascii.Error):return False
+        if len(raw)>98304 or not raw.startswith(b'\xff\xd8') or not raw.endswith(b'\xff\xd9'):return False
+        # Only bounded raster JPEGs; reject external URLs, SVG and oversized dimensions.
+        offset=2
+        while offset+4<=len(raw):
+            if raw[offset]!=255:return False
+            marker=raw[offset+1];offset+=2
+            if marker==255:offset-=1;continue
+            size=int.from_bytes(raw[offset:offset+2],'big')
+            if size<2 or offset+size>len(raw):return False
+            if marker in (192,193,194):
+                if size<8 or raw[offset+2]!=8:return False
+                height=int.from_bytes(raw[offset+3:offset+5],'big');width=int.from_bytes(raw[offset+5:offset+7],'big')
+                return 0<width<=512 and 0<height<=512
+            if marker==218:return False
+            offset+=size
+        return False
     def __init__(self,db,mailer=None,clock=time.time):
         self.db=db;self.mailer=mailer or SMTPMailer();self.clock=clock
     @staticmethod
@@ -129,7 +156,7 @@ class Accounts:
                 owner=row['owner'];c.execute('UPDATE sessions SET expires=? WHERE token_hash=?',(self.clock()+90*86400,key))
             else:
                 owner=secrets.token_hex(16)
-                c.execute('INSERT INTO people(id,nickname,created) VALUES(?,?,?)',(owner,'City Walker',self.clock()))
+                c.execute("INSERT INTO people(id,nickname,avatar,created) VALUES(?,?,'default',?)",(owner,'City Walker',self.clock()))
                 token=self._new_session(c,owner)
             return token,owner
     def sync(self,session):
@@ -186,10 +213,10 @@ class Accounts:
                 c.execute('DELETE FROM codes WHERE email=? AND session_hash=?',(email,key))
                 user=c.execute('SELECT id FROM people WHERE email=?',(email,)).fetchone()
                 owner=user['id'] if user else secrets.token_hex(16)
-                if not user:c.execute('INSERT INTO people(id,email,nickname,created) VALUES(?,?,?,?)',(owner,email,'City Walker',now))
+                if not user:c.execute("INSERT INTO people(id,email,nickname,avatar,created) VALUES(?,?,?,'default',?)",(owner,email,'City Walker',now))
                 guest=c.execute('SELECT * FROM people WHERE id=?',(session['owner'],)).fetchone()
                 if guest['email'] is None:
-                    if not user:c.execute('UPDATE people SET nickname=?,avatar=? WHERE id=?',(guest['nickname'],guest['avatar'],owner))
+                    if not user:c.execute('UPDATE people SET nickname=?,avatar=?,signature=? WHERE id=?',(guest['nickname'],guest['avatar'],guest['signature'],owner))
                     c.execute('UPDATE trips SET owner=? WHERE owner=?',(owner,session['owner']))
                     c.execute('INSERT OR IGNORE INTO favorites SELECT ?,kind,target,created FROM favorites WHERE owner=?',(owner,session['owner']))
                     c.execute('DELETE FROM favorites WHERE owner=?',(session['owner'],))
@@ -205,11 +232,14 @@ class Accounts:
         with self.db.transaction() as c:c.execute('DELETE FROM sessions WHERE token_hash=?',(session['token_hash'],))
         return self.session()[0]
     def profile(self,session,body):
-        name=body.get('nickname');avatar=body.get('avatar')
-        if not isinstance(name,str) or not 1<=len(name.strip())<=40 or any(ord(x)<32 for x in name) or avatar not in self.AVATARS:raise AccountError('invalid_profile')
-        self.db.conn.execute('UPDATE people SET nickname=?,avatar=? WHERE id=?',(name.strip(),avatar,session['owner']))
+        previous=self.db.conn.execute('SELECT avatar,signature FROM people WHERE id=?',(session['owner'],)).fetchone()
+        name=body.get('nickname');avatar=body.get('avatar',previous['avatar']);signature=body.get('signature',previous['signature'])
+        if not isinstance(name,str) or not 1<=len(name.strip())<=40 or any(ord(x)<32 for x in name):raise AccountError('invalid_profile')
+        if not self.valid_avatar(avatar):raise AccountError('invalid_avatar')
+        if not isinstance(signature,str) or len(signature)>120 or any(ord(x)<32 for x in signature):raise AccountError('invalid_signature')
+        self.db.conn.execute('UPDATE people SET nickname=?,avatar=?,signature=? WHERE id=?',(name.strip(),avatar,signature.strip(),session['owner']))
     def view(self,session):
-        c=self.db.conn;owner=session['owner'];user=dict(c.execute('SELECT email,nickname,avatar FROM people WHERE id=?',(owner,)).fetchone())
+        c=self.db.conn;owner=session['owner'];user=dict(c.execute('SELECT email,nickname,avatar,signature FROM people WHERE id=?',(owner,)).fetchone())
         def summary(row):
             p=json.loads(row['payload']);return dict(id=row['id'],status=p['status'],updated_at=p['updated_at'],
                 created_at=p['created_at'],stops=[s['poi_id'] for s in p['active_route']['ordered_pois']],

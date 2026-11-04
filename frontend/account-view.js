@@ -2,7 +2,7 @@ import {escapeHTML as e,poiName} from './lib.js';
 import {icon,imageSlot} from './components.js';
 import {resolvePoiImage} from './poi-images.js';
 
-export const avatars={walk:'🚶',leaf:'🌿',river:'🌊',book:'📖',art:'🎨',sun:'☀️',coffee:'☕',city:'🏙️'};
+
 
 export function favoriteButton(state,kind,target,{compact=false}={}){
  const saved=state.account?.favorites?.some(f=>f.kind===kind&&f.target===target),zh=state.lang==='zh';
@@ -39,7 +39,7 @@ export function accountView(state){
  const empty=(heading,copy,href,label)=>`<div class="account-empty"><strong>${heading}</strong><p>${copy}</p>${href?`<a class="text-link" href="${href}">${label}${icon('arrow')}</a>`:''}</div>`;
  const heading=(symbol,label,aside='')=>`<div class="account-section-title"><h2>${icon(symbol)}${label}</h2>${aside?`<span>${aside}</span>`:''}</div>`;
  const nickname=user?profile.nickname:profile.nickname&&profile.nickname!=='City Walker'?profile.nickname:txt('Guest explorer','游客探索者');
- const avatar=value=>!value||value==='walk'?icon('user'):avatars[value]||icon('user');
+ const avatar=value=>typeof value==='string'&&value.startsWith('data:image/jpeg;base64,')?`<img src="${e(value)}" alt="${txt('Profile photo','个人头像')}">`:icon('user');
 
  const savedMarkup=activeTab==='places'?savedPlaces.map(f=>{
   const poi=state.data.pois.find(p=>p.id===f.target);
@@ -57,9 +57,9 @@ export function accountView(state){
  return `<main id="main" class="account-page">
  <h1 class="sr-only">${txt('My','我的')}</h1>
  <section class="account-identity" aria-label="${txt('Personal profile','个人资料')}">
-  <div class="account-profile"><span class="account-avatar" aria-hidden="true">${avatar(profile.avatar)}</span><div class="account-profile-copy"><h2>${e(nickname)}<span class="account-badge">${txt(user?'Member':'Guest',user?'已登录':'游客')}</span></h2><p>${txt('Your personal city walk space','你的城市漫游空间')}</p></div></div>
+  <div class="account-profile"><span class="account-avatar" aria-hidden="true">${avatar(profile.avatar)}</span><div class="account-profile-copy"><h2>${e(nickname)}<span class="account-badge">${txt(user?'Member':'Guest',user?'已登录':'游客')}</span></h2><p>${e(profile.signature||txt('Your personal city walk space','你的城市漫游空间'))}</p></div></div>
   <details class="account-editor"><summary>${txt('Edit profile','修改个人资料')}${icon('chevron')}</summary><div class="account-editor-body">
-   <form id="profile-form" class="account-form"><label>${txt('Nickname','昵称')}<input id="account-nickname" name="nickname" maxlength="40" required value="${e(draft.nickname||'')}"></label><label>${txt('Avatar','头像')}<select id="account-avatar" name="avatar">${Object.entries(avatars).map(([id,symbol])=>`<option value="${id}" ${draft.avatar===id?'selected':''}>${symbol} ${txt(id,({walk:'漫游',leaf:'绿叶',river:'江河',book:'书籍',art:'艺术',sun:'阳光',coffee:'咖啡',city:'城市'})[id])}</option>`).join('')}</select></label><button class="button primary" ${state.accountBusy?'disabled':''}>${txt('Save changes','保存修改')}</button></form>
+   <form id="profile-form" class="account-form"><label>${txt('Nickname','昵称')}<input id="account-nickname" name="nickname" maxlength="40" required value="${e(draft.nickname||'')}"></label><label class="account-signature-field">${txt('Signature','个性签名')}<input id="account-signature" name="signature" maxlength="120" value="${e(draft.signature||'')}" placeholder="${txt('A few words about you','用一句话介绍自己')}"></label><div class="account-avatar-field"><span>${txt('Avatar','头像')}</span><div class="account-avatar-picker"><span class="account-avatar account-avatar-preview">${avatar(draft.avatar)}</span><label class="button secondary" for="account-avatar-upload">${txt('Upload photo','上传头像')}</label><input class="sr-only" id="account-avatar-upload" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" class="text-link" data-action="account-avatar-reset">${txt('Use default','使用默认头像')}</button></div><small>${txt('JPG, PNG or WebP · Up to 10 MB · Cropped to a square','JPG、PNG 或 WebP · 最大 10 MB · 自动居中裁剪为正方形')}</small></div><button type="submit" class="button primary" ${(state.accountBusy||state.avatarBusy)?'disabled':''}>${txt('Save changes','保存修改')}</button></form>
    ${user?`<div class="account-signout"><span>${e(user.email)}</span><button class="text-link" data-action="account-logout">${txt('Sign out','退出登录')}</button></div>`:''}
   </div></details>
   ${!user?`<details class="account-signin"><summary>${txt('Sign in to sync across devices','登录以同步到其他设备')}<span>${txt('Optional','自愿选择')}</span>${icon('chevron')}</summary><div class="account-editor-body"><p>${txt('Your first verified email creates an account. Guest walks and favorites move with you.','首次验证邮箱即注册账号，游客行程和收藏会自动合并。')}</p><form id="email-form" class="account-form"><label>${txt('Email','邮箱')}<input id="account-email" name="email" type="email" autocomplete="email" required maxlength="254" value="${e(auth.email||'')}"></label><button class="button secondary" ${state.accountBusy?'disabled':''}>${txt('Send code','发送验证码')}</button></form><form id="code-form" class="account-form"><label>${txt('6-digit code · Valid for 10 minutes','6 位验证码 · 10 分钟内有效')}<input id="account-code" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="${e(auth.code||'')}"></label><button class="button primary" ${state.accountBusy?'disabled':''}>${txt('Verify & sign in','验证并登录')}</button></form>${!a.mail_available?`<p class="muted">${txt('Email sign-in is being configured. All guest walking features remain available.','邮箱登录正在配置中，游客漫游功能均可正常使用。')}</p>`:''}</div></details>`:''}

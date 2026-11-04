@@ -51,11 +51,11 @@ class AccountsTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.app.request(s,lambda:self.app.action(s,{'action':'complete','poi_id':'p21','revision':active['state_revision']}))
     def test_otp_register_rotates_cookie_and_imports_guest_data(self):
         trip=self.generate();self.app.account_action(self.session,'favorite',{'kind':'poi','target':'p13','saved':True})
-        self.app.account_action(self.session,'profile',{'nickname':'Shanghai Guest','avatar':'leaf'})
+        self.app.account_action(self.session,'profile',{'nickname':'Shanghai Guest','avatar':'default','signature':'Every street has a story'})
         result=self.login(self.session)
         self.assertNotEqual(result['_cookie'],self.token);self.assertEqual(result['trip']['trip_id'],trip['trip_id'])
         self.assertEqual(result['account']['user']['email'],'guest@example.com');self.assertEqual(len(result['account']['favorites']),1)
-        self.assertEqual(result['account']['user']['nickname'],'Shanghai Guest');self.assertEqual(result['account']['user']['avatar'],'leaf')
+        self.assertEqual(result['account']['user']['nickname'],'Shanghai Guest');self.assertEqual(result['account']['user']['avatar'],'default');self.assertEqual(result['account']['user']['signature'],'Every street has a story')
         _,old=self.app.session(self.token);self.assertIsNone(self.app.bootstrap(old)['trip'])
     def test_two_devices_share_routes_and_owner_isolation(self):
         trip=self.generate();r=self.login(self.session);_,one=self.app.session(r['_cookie'])
@@ -69,7 +69,7 @@ class AccountsTests(unittest.TestCase):
             with self.assertRaises(AccountError):self.app.account_action(stranger,action,body)
     def test_logout_isolates_private_data_and_login_restores_profile(self):
         trip=self.generate();r=self.login(self.session);_,s=self.app.session(r['_cookie'])
-        self.app.account_action(s,'profile',{'nickname':'Shanghai Explorer','avatar':'book'})
+        self.app.account_action(s,'profile',{'nickname':'Shanghai Explorer','avatar':'default'})
         r=self.app.account_action(s,'logout',{});self.assertIsNone(r['account']['user']);self.assertEqual(r['account']['history'],[])
         self.app.accounts.clock=lambda:__import__('time').time()+61
         _,guest=self.app.session(r['_cookie']);again=self.login(guest)
@@ -125,7 +125,28 @@ class AccountsTests(unittest.TestCase):
         with self.assertRaises(StaleStateConflict):self.app.store.save(b)
     def test_malformed_profile_and_header_injection_rejected(self):
         with self.assertRaises(AccountError):self.app.account_action(self.session,'profile',{'nickname':'x','avatar':'<svg>'})
+        with self.assertRaises(AccountError):self.app.account_action(self.session,'profile',{'nickname':'x','signature':'x'*121})
         with self.assertRaises(AccountError):self.app.account_action(self.session,'request-code',{'email':'x@example.com\r\nBcc:spy@example.com'})
+
+    def test_profile_signature_survives_restart_and_bad_upload_is_atomic(self):
+        self.app.account_action(self.session,'profile',dict(nickname='Guest',avatar='default',signature='  Along the river  '))
+        for avatar in ('https://example.com/avatar.jpg','data:image/svg+xml;base64,PHN2Zz4=', 'data:image/jpeg;base64,not-an-image'):
+            with self.assertRaises(AccountError):self.app.account_action(self.session,'profile',dict(nickname='Changed',avatar=avatar,signature='discard'))
+        fresh=self.new_app();_,session=fresh.session(self.token);profile=fresh.bootstrap(session)['account']['guest_profile']
+        self.assertEqual(profile['signature'],'Along the river');self.assertEqual(profile['nickname'],'Guest');self.assertEqual(profile['avatar'],'default')
+
+    def test_existing_profile_schema_migrates_without_losing_identity(self):
+        import sqlite3
+        from src.account_store import Database
+        path=Path(self.folder.name)/'legacy.sqlite3'
+        with closing(sqlite3.connect(path)) as connection:
+            connection.execute("CREATE TABLE people(id TEXT PRIMARY KEY,email TEXT UNIQUE,nickname TEXT NOT NULL,avatar TEXT NOT NULL DEFAULT 'walk',current_trip TEXT,created REAL NOT NULL)")
+            connection.execute("INSERT INTO people VALUES('old','old@example.com','Existing','book','saved-trip',0)");connection.commit()
+        database=Database(path)
+        try:
+            row=database.conn.execute('SELECT * FROM people').fetchone()
+            self.assertEqual((row['nickname'],row['avatar'],row['signature'],row['current_trip']),('Existing','default','','saved-trip'))
+        finally:database.conn.close()
 
     def test_slow_smtp_does_not_hold_database_lock(self):
         entered=threading.Event();release=threading.Event();completed=threading.Event();errors=[]

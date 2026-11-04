@@ -111,7 +111,8 @@ def handler_for(app,map_service=None):
                 if origin and urlsplit(origin).netloc!=self.headers.get('Host'):return self.send(403,{'error':'invalid_origin'})
                 if self.headers.get_content_type()!='application/json':return self.send(415,{'error':'json_required'})
                 length=int(self.headers.get('Content-Length','0'))
-                if not 0<length<=32768:return self.send(413,{'error':'invalid_input'})
+                limit=196608 if self.path=='/api/account/profile' else 32768
+                if not 0<length<=limit:return self.send(413,{'error':'invalid_input'})
                 body=json.loads(self.rfile.read(length))
                 if not isinstance(body,dict):raise ValueError('invalid_input')
                 token,session=self.session()
