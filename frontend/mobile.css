@@ -129,30 +129,3 @@
  .gallery-page,.curated-page{padding-top:24px}.error-banner{top:72px}.simulation-indicator{top:70px}
  .form-footer{bottom:var(--mobile-nav-height)}
 }
-
-/* Mobile-only editorial cover: headline first, a single moving photo band below. */
-.mobile-cover-photos{display:none}
-@media(max-width:760px),(max-width:1024px) and (pointer:coarse){
- .landing>:not(.hero){display:none}
- .landing .hero{display:flex;flex-direction:column;height:calc(100dvh - var(--mobile-header-height,64px) - var(--mobile-nav-height));min-height:440px;max-height:none;isolation:isolate}
- .landing .hero-orbit,.landing .hero-foot{display:none}
- .landing .hero-copy{position:relative;left:auto;top:auto;transform:none;width:100%;max-width:none;text-align:left;padding:26px 24px 24px;flex-shrink:0}
- .landing .hero-copy>.eyebrow{display:none}
- .landing .hero h1{font-size:clamp(44px,13.2vw,64px);line-height:.98;letter-spacing:-.06em;max-width:360px}
- .landing .hero h1 .display-second{font-size:1em;line-height:.98;letter-spacing:-.06em;margin-top:0}
- .landing .hero-description{font-size:14px;line-height:1.65;margin-top:18px}
- .landing .hero-actions{flex-direction:column;align-items:flex-start;gap:4px;margin-top:20px}
- .landing .hero-actions .button{min-height:48px;padding:12px 24px;border-radius:28px;font-size:14px;gap:24px}
- .landing .hero-actions .text-link{font-size:12px;min-height:44px;gap:10px}
- .mobile-cover-photos{display:flex;flex:1;min-height:110px;overflow:hidden;pointer-events:none}
- .mobile-cover-track{display:flex;width:max-content;flex-shrink:0;height:100%;animation:mobile-cover-scroll 80s linear infinite;will-change:transform}
- .mobile-cover-group{display:flex;gap:10px;padding-right:10px;flex-shrink:0;height:100%}
- .mobile-cover-photo{width:clamp(230px,78vw,650px);height:100%;flex-shrink:0}
- .mobile-cover-photo .image-slot{width:100%;height:100%;aspect-ratio:auto;border-radius:6px 6px 0 0}
- .mobile-cover-photo .slot-frame,.mobile-cover-photo .slot-label{display:none}
-}
-@media(max-width:760px) and (max-height:700px){
- .landing .hero-copy{padding:16px 20px 14px}.landing .hero h1{font-size:clamp(36px,11.5vw,48px);max-width:280px}.landing .hero-description{font-size:12px;line-height:1.5;margin-top:10px}.landing .hero-actions{margin-top:12px;gap:2px}.landing .hero-actions .button{min-height:44px;padding:10px 20px;font-size:13px}.landing .hero-actions .text-link{font-size:11px}
-}
-@keyframes mobile-cover-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){.mobile-cover-track{animation:none!important}}
