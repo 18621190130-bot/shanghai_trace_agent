@@ -8,6 +8,8 @@
 
 ## 启动网站
 
+正式公网部署：已提供 Render Standard 单实例与 SQLite 持久磁盘配置 `render.yaml`。同步 GitHub 后按 [Render 部署说明](docs/RENDER_DEPLOYMENT.md) 创建服务、填写密钥及 QQ 发信配置；无需 Cloudflare Tunnel。
+
 Windows 下双击根目录 **Start_TraceMate.cmd**，网站就绪后自动打开浏览器。需要 Python 3.10 或以上，无需额外 Python 依赖。使用期间保留启动窗口，按 Ctrl+C 停止。
 
 ```console

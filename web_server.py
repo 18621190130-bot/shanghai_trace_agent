@@ -4,6 +4,7 @@ import argparse
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import json
+import ipaddress
 import logging
 import mimetypes
 import os
@@ -46,7 +47,7 @@ def handler_for(app,map_service=None):
             self.send_header('Referrer-Policy','same-origin')
             self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' https://webapi.amap.com https://*.amap.com 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com; connect-src 'self' https://*.amap.com https://*.autonavi.com; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
             if cookie:
-                secure='; Secure' if self.public_host() and self.headers.get('Host','').lower()==self.public_host() else ''
+                secure='; Secure' if self.is_public_request() else ''
                 self.send_header('Set-Cookie',f'tm_session={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7776000'+secure)
             self.end_headers()
             try:self.wfile.write(body)
@@ -61,25 +62,45 @@ def handler_for(app,map_service=None):
             if configured:
                 try:return Path(configured).read_text(encoding='utf-8').strip().lower()
                 except OSError:return ''
-            return os.environ.get('TRACEMATE_PUBLIC_HOST','').strip().lower()
+            return (os.environ.get('TRACEMATE_PUBLIC_HOST') or os.environ.get('RENDER_EXTERNAL_HOSTNAME','')).strip().lower()
+
+        def public_hosts(self):
+            return {host for host in (self.public_host(),os.environ.get('RENDER_EXTERNAL_HOSTNAME','').strip().lower()) if host}
+
+        def is_public_request(self):
+            return self.headers.get('Host','').lower() in self.public_hosts()
+
+        def client_ip(self):
+            value=self.client_address[0]
+            if self.is_public_request():
+                # Both the preview tunnel and Render's public edge use Cloudflare.
+                # Do not trust a client-supplied X-Forwarded-For chain.
+                value=self.headers.get('CF-Connecting-IP',value)
+            try:return str(ipaddress.ip_address(value))
+            except ValueError:return self.client_address[0]
 
         def valid_host(self):
             allowed={f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'}
-            public_host=self.public_host()
-            if public_host:allowed.add(public_host)
+            allowed.update(self.public_hosts())
             return self.headers.get('Host','').lower() in allowed
 
         def do_GET(self):
             if not self.valid_host():return self.send(403,{'error':'invalid_host'})
             url=urlsplit(self.path)
             try:
+                if url.path=='/healthz':
+                    if app.accounts:
+                        if not app.database.lock.acquire(timeout=1):return self.send(503,{'status':'busy'})
+                        try:app.database.conn.execute('SELECT 1').fetchone()
+                        finally:app.database.lock.release()
+                    return self.send(200,{'status':'ok'})
                 if url.path.startswith('/_AMapService/'):
                     body,mime=proxy_sdk(url.path.removeprefix('/_AMapService'),url.query);return self.send(200,body,mime)
                 if url.path=='/api/poi-images':
                     path=PUBLIC.parent/'data/poi_images.json'
                     return self.send(200,json.loads(path.read_text(encoding='utf-8')))
                 if url.path.startswith('/image-review/'):
-                    if self.public_host() and self.headers.get('Host','').lower()==self.public_host():
+                    if self.is_public_request():
                         return self.send(404,{'error':'not_found'})
                     name=url.path.removeprefix('/image-review/') or 'image_audit.html'
                     if name not in {'image_audit.html','image_audit.json','review_template.json','review.js','review.css'}:return self.send(404,{'error':'not_found'})
@@ -120,7 +141,7 @@ def handler_for(app,map_service=None):
                 if app.accounts and guarded and 'expected_current_trip_id' not in body:raise ValueError('stale_state_conflict')
                 expected_trip=body.pop('expected_current_trip_id',...)
                 if self.path.startswith('/api/account/'):
-                    ip=self.headers.get('CF-Connecting-IP',self.client_address[0]) if self.public_host() and self.headers.get('Host','').lower()==self.public_host() else self.client_address[0]
+                    ip=self.client_ip()
                     result=app.account_action(session,self.path.removeprefix('/api/account/'),body,ip)
                     return self.send(200,result,cookie=result.pop('_cookie',token))
                 routes={'/api/arrival/context':lambda:app.arrivals.context(session),
@@ -157,9 +178,15 @@ def handler_for(app,map_service=None):
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--port',type=int,default=8765);parser.add_argument('--offline',action='store_true')
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--port',type=int,default=int(os.environ.get('PORT','8765')));parser.add_argument('--offline',action='store_true')
     parser.add_argument('--demo',action='store_true',help='Enable clearly labeled simulated location controller')
+    parser.add_argument('--host',default='0.0.0.0' if os.environ.get('RENDER')=='true' else '127.0.0.1')
     args=parser.parse_args()
+    if os.environ.get('RENDER')=='true':
+        db_path=Path(os.environ.get('TRACEMATE_DB_PATH',''))
+        disk=Path('/var/data')
+        if not disk.is_mount() or not db_path.is_absolute() or not db_path.resolve().is_relative_to(disk):
+            parser.error('Render requires a persistent disk at /var/data and TRACEMATE_DB_PATH inside it.')
     os.environ['TRACEMATE_ENABLE_DEMO_MODE']='true' if args.demo else 'false'
     load_local_environment()
     if args.offline:
@@ -172,7 +199,7 @@ if __name__=='__main__':
     if mail_config.exists():
         for key,value in json.loads(mail_config.read_text(encoding='utf-8')).items():
             if key in ('HOST','PORT','FROM','USER','PASSWORD'):os.environ.setdefault('TRACEMATE_SMTP_'+key,str(value))
-    server=ExclusiveHTTPServer(('127.0.0.1',args.port),handler_for(WebApplication(db_path=os.environ.get('TRACEMATE_DB_PATH') or str(private/'tracemate.sqlite3'))))
-    print(f'TraceMate: http://127.0.0.1:{args.port}',flush=True)
+    server=ExclusiveHTTPServer((args.host,args.port),handler_for(WebApplication(db_path=os.environ.get('TRACEMATE_DB_PATH') or str(private/'tracemate.sqlite3'))))
+    print(f'TraceMate: http://{args.host}:{args.port}',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:server.server_close()

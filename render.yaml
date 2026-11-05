@@ -1,0 +1,40 @@
+# Deploy as a Blueprint. Keep one instance: SQLite lives on this service's disk.
+services:
+  - type: web
+    name: tracemate
+    runtime: python
+    plan: standard
+    region: singapore
+    numInstances: 1
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -u web_server.py --host 0.0.0.0
+    healthCheckPath: /healthz
+    disk:
+      name: tracemate-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: TRACEMATE_DB_PATH
+        value: /var/data/tracemate.sqlite3
+      - key: DEEPSEEK_MODEL
+        value: deepseek-flash
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: AMAP_WEB_SERVICE_KEY
+        sync: false
+      - key: AMAP_JS_API_KEY
+        sync: false
+      - key: AMAP_JS_SECURITY_CODE
+        sync: false
+      - key: TRACEMATE_SMTP_HOST
+        value: smtp.qq.com
+      - key: TRACEMATE_SMTP_PORT
+        value: "465"
+      - key: TRACEMATE_SMTP_FROM
+        sync: false
+      - key: TRACEMATE_SMTP_USER
+        sync: false
+      - key: TRACEMATE_SMTP_PASSWORD
+        sync: false
