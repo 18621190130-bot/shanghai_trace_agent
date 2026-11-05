@@ -1,4 +1,4 @@
-# Render Standard 部署
+# Render Starter 部署
 
 本项目是同一个 Python Web Service：同时提供网页、API 和 SQLite 账号/行程存储。无需单独部署前端，也不需要 Cloudflare Tunnel。部署配置见根目录 `render.yaml`。
 
@@ -12,14 +12,14 @@
 
 Render → New → Blueprint → 连接 GitHub 仓库 → 选择刚同步的分支及 `render.yaml` → 核对配置并填写密钥 → Deploy。
 
-配置为 Python 原生运行环境、Standard 实例、新加坡区域、一个实例、1 GB 持久磁盘。磁盘是额外的存储计费项目；确认 Render 创建页面显示的费用后由你创建。部署与后续 GitHub 同步由你操作，本次代码修改不会创建付费服务。
+配置为 Python 原生运行环境、Starter 实例、新加坡区域、一个实例、1 GB 持久磁盘。磁盘是额外的存储计费项目；确认 Render 创建页面显示的费用后由你创建。部署与后续 GitHub 同步由你操作，本次代码修改不会创建付费服务。
 
 如果选择 New → Web Service 手动创建，需要自行填写所有配置（普通 Web Service 不会自动应用 YAML）：
 
 | 项目 | 值 |
 | --- | --- |
 | Runtime | Python 3 |
-| Instance Type | Standard |
+| Instance Type | Starter |
 | Region | Singapore |
 | Build Command | `pip install -r requirements.txt` |
 | Start Command | `python -u web_server.py --host 0.0.0.0` |
@@ -47,7 +47,7 @@ Python 版本由 `.python-version` 选择 3.13 系列。无需 npm 构建。程�
 | `TRACEMATE_SMTP_USER` | 同一个 QQ 发件邮箱地址 |
 | `TRACEMATE_SMTP_PASSWORD` | QQ SMTP 授权码，不是 QQ 密码 |
 
-发件邮箱可以同时注册用户账号。不要把访客的邮箱写到 Render 配置里，访客在网页自行输入收件邮箱即可。未配置完整邮件服务时，游客模式仍可用，但不能完成邮箱登录。Standard 允许 SMTP 465 出站连接，实际 QQ 投递仍需上线后验证。
+发件邮箱可以同时注册用户账号。不要把访客的邮箱写到 Render 配置里，访客在网页自行输入收件邮箱即可。未配置完整邮件服务时，游客模式仍可用，但不能完成邮箱登录。Starter 允许 SMTP 465 出站连接，实际 QQ 投递仍需上线后验证。
 
 如果高德 Key 设置了域名或服务端 IP 白名单，请将最终网站域名、Render 服务页面提供的出站 IP 按对应 Key 类型加入已有白名单。不要混用 Web 服务 Key 与 JS Key。地图安全密钥通过原有 `/_AMapService/` 代理保存在服务端。
 
