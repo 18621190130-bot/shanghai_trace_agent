@@ -1,6 +1,6 @@
 # Render Starter 部署
 
-本项目是同一个 Python Web Service：同时提供网页、API 和 SQLite 账号/行程存储。无需单独部署前端，也不需要 Cloudflare Tunnel。部署配置见根目录 `render.yaml`。
+本项目是同一个 FastAPI/Uvicorn Web Service：同时提供网页、API 和 SQLite 账号/行程存储。无需单独部署前端，也不需要 Cloudflare Tunnel。部署配置见根目录 `render.yaml`。
 
 ## 1. 同步 GitHub
 
@@ -28,7 +28,7 @@ Render → New → Blueprint → 连接 GitHub 仓库 → 选择刚同步的分�
 | Disk size | 1 GB，可后续增加 |
 | 环境变量 `TRACEMATE_DB_PATH` | `/var/data/tracemate.sqlite3` |
 
-Python 版本由 `.python-version` 选择 3.13 系列。无需 npm 构建。程序读取 Render 的 `PORT`，自动接受 Render 分配的域名。不需要手动设置 `PORT` 或 `TRACEMATE_PUBLIC_HOST`。未挂载持久磁盘或数据库路径不在磁盘内时，Render 启动会主动报错，避免误把账号存到重部署即丢失的临时目录。
+Python 版本由 `.python-version` 选择 3.13 系列。构建时会安装 FastAPI 与 Uvicorn，无需 npm 构建。`web_server.py` 内部启动单 worker Uvicorn；请勿自行增加 workers，目前待澄清上下文仍保存在进程内。程序读取 Render 的 `PORT`，自动接受 Render 分配的域名。不需要手动设置 `PORT` 或 `TRACEMATE_PUBLIC_HOST`。未挂载持久磁盘或数据库路径不在磁盘内时，Render 启动会主动报错，避免误把账号存到重部署即丢失的临时目录。
 
 ## 3. 填写环境变量
 

@@ -4,11 +4,11 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from http.server import ThreadingHTTPServer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.update(AMAP_WEB_SERVICE_KEY='', AMAP_API_KEY='', DEEPSEEK_API_KEY='',
                   AMAP_JS_API_KEY='', AMAP_JS_SECURITY_CODE='')
+from src.asgi_server import ASGIServer as ThreadingHTTPServer
 from web_server import handler_for
 from src.web_app import WebApplication
 

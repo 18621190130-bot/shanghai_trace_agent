@@ -179,7 +179,7 @@ class AccountsTests(unittest.TestCase):
 
     def test_http_rejects_stale_route_from_another_device(self):
         from http.client import HTTPConnection
-        from http.server import ThreadingHTTPServer
+        from src.asgi_server import ASGIServer as ThreadingHTTPServer
         from web_server import handler_for
         first=self.generate();logged=self.login(self.session);token=logged['_cookie']
         _,one=self.app.session(token)

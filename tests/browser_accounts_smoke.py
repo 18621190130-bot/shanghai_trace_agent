@@ -7,11 +7,11 @@ import threading
 import time
 from pathlib import Path
 from unittest.mock import patch
-from http.server import ThreadingHTTPServer
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 os.environ.update(AMAP_WEB_SERVICE_KEY='',AMAP_API_KEY='',DEEPSEEK_API_KEY='',AMAP_JS_API_KEY='',AMAP_JS_SECURITY_CODE='')
 from src.web_app import WebApplication
 from tests.test_accounts import Mailbox
+from src.asgi_server import ASGIServer as ThreadingHTTPServer
 from web_server import handler_for
 folder=tempfile.TemporaryDirectory();mail=Mailbox()
 app=WebApplication(db_path=Path(folder.name)/'test.sqlite3',mailer=mail)
@@ -67,6 +67,6 @@ env=dict(os.environ,ACCOUNT_TEST_URL=f'http://127.0.0.1:{server.server_port}')
 env.setdefault('NODE_PATH',r'C:\Users\huawei\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules')
 try:
     with patch('src.account_store.secrets.randbelow',return_value=246810):
-        result=subprocess.run(['node','-'],input=code,text=True,env=env,timeout=240)
+        result=subprocess.run(['node','-'],input=code,text=True,encoding="utf-8",env=env,timeout=240)
         if result.returncode:raise SystemExit(result.returncode)
 finally:server.shutdown();server.server_close();thread.join();app.database.conn.close();folder.cleanup()

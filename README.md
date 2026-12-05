@@ -10,7 +10,7 @@
 
 正式公网部署：已提供 Render Starter 单实例与 SQLite 持久磁盘配置 `render.yaml`。同步 GitHub 后按 [Render 部署说明](docs/RENDER_DEPLOYMENT.md) 创建服务、填写密钥及 QQ 发信配置；无需 Cloudflare Tunnel。
 
-Windows 下双击根目录 **Start_TraceMate.cmd**，网站就绪后自动打开浏览器。需要 Python 3.10 或以上，无需额外 Python 依赖。使用期间保留启动窗口，按 Ctrl+C 停止。
+Windows 下双击根目录 **Start_TraceMate.cmd**，网站就绪后自动打开浏览器。需要 Python 3.10 或以上，首次运行先执行 `python -m pip install -r requirements.txt`。使用期间保留启动窗口，按 Ctrl+C 停止。
 
 ```console
 python start_local.py
@@ -53,7 +53,7 @@ python start_local.py --standard
 
 ## 开发与测试
 
-前端使用原生 JavaScript ES Modules，后端为 Python 标准库 HTTP 服务。项目不依赖 React、Vite 或 FastAPI。
+前端使用原生 JavaScript ES Modules，后端使用 FastAPI + Uvicorn（单 worker），保留既有业务模块和 SQLite。开发测试先执行 `python -m pip install -r requirements-dev.txt`。迁移与并发设计见 [FastAPI 迁移说明](docs/FASTAPI_MIGRATION.md)。
 
 开发期间先运行改动相关的测试，例如：
 

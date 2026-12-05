@@ -48,7 +48,7 @@ class RenderDeploymentTests(unittest.TestCase):
         conn = http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
         conn.request(method, path, body, {'Host': host, **headers})
         response = conn.getresponse()
-        result = response.status, dict(response.getheaders()), response.read()
+        result = response.status, {k.title():v for k,v in response.getheaders()}, response.read()
         conn.close()
         return result
 

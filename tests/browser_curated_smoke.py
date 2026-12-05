@@ -4,10 +4,10 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from http.server import ThreadingHTTPServer
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 os.environ.update(AMAP_WEB_SERVICE_KEY='',AMAP_API_KEY='',DEEPSEEK_API_KEY='',AMAP_JS_API_KEY='',AMAP_JS_SECURITY_CODE='')
 from src.web_app import WebApplication
+from src.asgi_server import ASGIServer as ThreadingHTTPServer
 from web_server import handler_for
 server=ThreadingHTTPServer(('127.0.0.1',0),handler_for(WebApplication()))
 thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -73,6 +73,6 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
 env=dict(os.environ,CURATED_URL=f'http://127.0.0.1:{server.server_port}')
 env.setdefault('NODE_PATH',r'C:\Users\huawei\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules')
 try:
-    result=subprocess.run(['node','-'],input=code,text=True,env=env,timeout=240)
+    result=subprocess.run(['node','-'],input=code,text=True,encoding="utf-8",env=env,timeout=240)
     if result.returncode:raise SystemExit(result.returncode)
 finally:server.shutdown();server.server_close();thread.join()

@@ -3,8 +3,8 @@ import os
 import subprocess
 import sys
 import threading
+import tempfile
 from pathlib import Path
-from http.server import ThreadingHTTPServer
 from unittest.mock import Mock
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 os.environ.update(AMAP_WEB_SERVICE_KEY='',AMAP_API_KEY='',DEEPSEEK_API_KEY='',AMAP_JS_API_KEY='',AMAP_JS_SECURITY_CODE='')
@@ -14,6 +14,7 @@ from src.route_entry import RouteEntryService
 from src.web_app import WebApplication
 from src.services.walking_route_service import WalkingRouteService
 from src.llm_client import LLMClientError
+from src.asgi_server import ASGIServer as ThreadingHTTPServer
 from web_server import handler_for
 
 def parse(**args):
@@ -21,9 +22,11 @@ def parse(**args):
     if 'provider failure' in args['user_text']:raise LLMClientError('fixture unavailable')
     return candidate(available_minutes=120 if 'two hours' in args['user_text'] else None)
 
+folder=tempfile.TemporaryDirectory()
 repo=POIRepository();client=Mock();client.structured_parse.side_effect=parse
-server=ThreadingHTTPServer(('127.0.0.1',8828),handler_for(WebApplication(repository=repo,
-    entry=RouteEntryService(repo,client,walking_service=WalkingRouteService()))))
+app=WebApplication(repository=repo,db_path=Path(folder.name)/'setup.sqlite3',
+    entry=RouteEntryService(repo,client,walking_service=WalkingRouteService()))
+server=ThreadingHTTPServer(('127.0.0.1',8828),handler_for(app))
 thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
 code=r"""
 const {chromium}=require('playwright');const assert=require('node:assert/strict');
@@ -92,6 +95,6 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
 """
 env=os.environ.copy();env['NODE_PATH']=r'C:\Users\huawei\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules'
 try:
-    result=subprocess.run(['node','-'],input=code,text=True,env=env,timeout=180)
+    result=subprocess.run(['node','-'],input=code,text=True,encoding="utf-8",env=env,timeout=180)
     if result.returncode:raise SystemExit(result.returncode)
-finally:server.shutdown();server.server_close();thread.join()
+finally:server.shutdown();server.server_close();thread.join();app.database.conn.close();folder.cleanup()

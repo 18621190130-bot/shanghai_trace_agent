@@ -44,6 +44,7 @@ class WebApplication:
         self.arrivals=WebArrival(self)
         self.guidance=MapGuidance(client,self.entry.walking_service,labels=self.english)
         self.sessions = {}
+        self._route_epochs = {}
         self.lock = threading.RLock()
         self._curated = None
         raw = {p['id']:p for p in self.repo.get_raw_data()['pois']}
@@ -141,6 +142,19 @@ class WebApplication:
                 session['pending']=None
                 raise
 
+    def request_route(self,session,method,body,*,expected_trip_id=...):
+        from .web_operation import route_operation
+        return route_operation(self,session,method,body,expected_trip_id)
+
+    def request_read(self,session,operation):
+        # Read-only provider calls use a detached session and never hold a DB lock.
+        if not self.accounts:return operation(session)
+        with self.database.lock:
+            self.accounts.sync(session)
+            local={k:copy.deepcopy(v) for k,v in session.items() if k!='lock'}
+            local['lock']=threading.RLock()
+        return operation(local)
+
     def account_action(self,session,action,body,ip='local'):
         from .account_store import AccountError
         if not self.accounts:raise AccountError('account_unavailable')
@@ -152,7 +166,11 @@ class WebApplication:
         def operation():
             if action=='profile':self.accounts.profile(session,body)
             elif action=='favorite':self.accounts.favorite(session,body,self)
-            elif action=='restore':self.accounts.restore(session,body)
+            elif action=='restore':
+                self.accounts.restore(session,body)
+                session['_route_epoch']=session.get('_route_epoch',0)+1
+                owner=session['owner']
+                self._route_epochs[owner]=self._route_epochs.get(owner,0)+1
             else:raise AccountError('not_found')
             return dict(account=self.accounts.view(session),trip=self.current_trip(session))
         return self.request(session,operation)

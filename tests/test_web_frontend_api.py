@@ -7,7 +7,7 @@ import os
 import threading
 import unittest
 from unittest.mock import patch,Mock
-from http.server import ThreadingHTTPServer
+from src.asgi_server import ASGIServer as ThreadingHTTPServer
 from src.web_app import WebApplication
 from src.web_map import StaticMapService
 from src.route_entry import RouteEntryService
