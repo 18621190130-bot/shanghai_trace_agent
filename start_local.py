@@ -13,6 +13,22 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 
 
+def check_runtime():
+    if sys.version_info < (3, 10):
+        raise RuntimeError('Python 3.10 or newer is required.')
+    result = subprocess.run(
+        [sys.executable, '-c', 'import fastapi, uvicorn'],
+        capture_output=True, text=True,
+    )
+    if result.returncode:
+        raise RuntimeError(
+            f'Cannot load server dependencies in {sys.executable}.\n'
+            f'{result.stderr.strip()}\n'
+            'Install dependencies for this Python, then restart:\n'
+            f'"{sys.executable}" -m pip install -r "{ROOT / "requirements.txt"}"'
+        )
+
+
 def available_port(first):
     for port in range(first, min(first + 50, 65536)):
         with socket.socket() as probe:
@@ -33,8 +49,7 @@ def main():
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error('port must be between 1024 and 65535')
-    if sys.version_info < (3, 10):
-        raise RuntimeError('Python 3.10 or newer is required.')
+    check_runtime()
     port = available_port(args.port)
     url = f'http://127.0.0.1:{port}/'
     command = [sys.executable, '-u', str(ROOT / 'web_server.py'), '--port', str(port)]
