@@ -1,6 +1,5 @@
 """Local-only research HTTP surface, separate from the production app."""
 import json
-import subprocess
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -14,6 +13,7 @@ from .providers import ROOT, PLATFORMS, valid_source
 class RunInput(BaseModel):
     prompt:str=Field(min_length=5,max_length=1500)
     minutes:int=Field(default=240,ge=30,le=480)
+    material_text:str=Field(default="",max_length=10000)
     date:str|None=None
     source_urls:list[str]=Field(default_factory=list,max_length=4)
 
@@ -99,13 +99,5 @@ def create_research_app(store=None,runner=None):
         except ValueError as exc:raise HTTPException(409,str(exc))
     @app.post('/api/login/{platform}')
     def login(platform:str):
-        if platform not in PLATFORMS:raise HTTPException(400,'invalid_platform')
-        if runner.active:raise HTTPException(409,'请等待任务暂停或先取消任务')
-        if any(p.poll() is None for p in logins.values()):raise HTTPException(409,'已有登录窗口，请先关闭')
-        target=ROOT/'data/private/research';target.mkdir(parents=True,exist_ok=True)
-        with (target/'login.log').open('ab') as log:
-            p=subprocess.Popen(['node',str(ROOT/'research/browser.cjs')],cwd=ROOT/'research',stdin=subprocess.PIPE,stdout=log,stderr=log)
-            p.stdin.write(json.dumps({'platform':platform,'action':'login'}).encode());p.stdin.close()
-        logins[platform]=p
-        return {'status':'login_opened','message':'请在电脑上弹出的独立浏览器完成登录/验证，关闭该窗口后点继续。'}
+        raise HTTPException(410,"个人账号自动化及登录入口已停用")
     return app

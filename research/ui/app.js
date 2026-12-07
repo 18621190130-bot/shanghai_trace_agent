@@ -1,9 +1,9 @@
 const $=id=>document.getElementById(id);let active=null,polling=false;
-const labels={running:'正在研究',waiting_user:'需要手动登录或验证',completed:'研究完成',partial:'部分完成 / 证据尚不足',failed:'执行失败',cancelled:'已取消',interrupted:'上次运行已中断',blocked:'平台验证或访问限制',login_required:'需要登录',ok:'取得搜索结果',no_readable_results:'没有可读取结果',browser_error:'浏览器不可用',mcp_error:'MCP 连接失败'};
+const labels={running:'正在研究',disabled:'数据源已停用',waiting_user:'旧任务：数据源不可用',completed:'研究完成',partial:'部分完成 / 证据尚不足',failed:'执行失败',cancelled:'已取消',interrupted:'上次运行已中断',blocked:'平台验证或访问限制',login_required:'需要登录',ok:'取得搜索结果',no_readable_results:'没有可读取结果',browser_error:'浏览器不可用',mcp_error:'MCP 连接失败'};
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x}
 async function api(path,body){const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||data.error));return data}
 function notice(text){$('notice').textContent=text}
-function sourceLink(s){const a=el('a',s.title||'查看原始分享','source-link');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';return a}
+function sourceLink(s){if(!s.url)return el('span',s.title||'用户材料');const a=el('a',s.title||'查看原始分享','source-link');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';return a}
 function render(run){active=run.id;localStorage.setItem('tracemate-research-run',active);const s=run.state;
  $('status').textContent=run.status==='waiting_user'&&s.acceptance?.sufficient_sources_and_routes?'已生成方案 · 部分平台待验证':labels[run.status]||run.status;$('summary').textContent=s.summary||'正在搜集证据。遇到平台访问限制，会保留实际结果并提示处理。';
  $('cancel').hidden=run.status!=='running';$('resume').hidden=s.resume_count>=2||!['waiting_user','interrupted','partial','failed'].includes(run.status);$('start').disabled=run.status==='running';
@@ -17,9 +17,8 @@ function render(run){active=run.id;localStorage.setItem('tracemate-research-run'
 }
 async function refreshHistory(){const data=await api('/api/runs');$('history').replaceChildren(...data.runs.map(r=>{const b=el('button',`${new Date(r.updated_at).toLocaleString()} · ${labels[r.status]||r.status}`,'history-item');b.onclick=()=>load(r.id);return b}));}
 async function load(id){try{render(await api('/api/runs/'+id));}catch(e){notice(e.message)}}
-$('request').onsubmit=async e=>{e.preventDefault();notice('');try{const x=await api('/api/runs',{prompt:$('prompt').value,minutes:Number($('minutes').value),date:$('date').value||null,source_urls:$('links').value.split('\n').map(x=>x.trim()).filter(Boolean)});await load(x.id);await refreshHistory()}catch(e){notice(e.message)}};
+$('request').onsubmit=async e=>{e.preventDefault();notice('');try{const x=await api('/api/runs',{prompt:$('prompt').value,material_text:$('material').value,minutes:Number($('minutes').value),date:$('date').value||null,source_urls:$('links').value.split('\n').map(x=>x.trim()).filter(Boolean)});await load(x.id);await refreshHistory()}catch(e){notice(e.message)}};
 $('cancel').onclick=async()=>{try{await api(`/api/runs/${active}/cancel`,{});notice('已请求取消，当前外部请求结束后停止。')}catch(e){notice(e.message)}};
 $('resume').onclick=async()=>{try{await api(`/api/runs/${active}/resume`,{});notice('');await load(active)}catch(e){notice(e.message)}};
-for(const b of document.querySelectorAll('[data-login]'))b.onclick=async()=>{try{const result=await api('/api/login/'+b.dataset.login,{});notice(result.message)}catch(e){notice(e.message)}};
 setInterval(async()=>{if(polling)return;polling=true;try{if(active)await load(active);await refreshHistory()}catch(e){notice('研究服务暂时无法连接，请确认启动窗口仍在运行。')}finally{polling=false}},2500);
 refreshHistory().catch(e=>notice(e.message));const previous=localStorage.getItem('tracemate-research-run');if(previous)load(previous);

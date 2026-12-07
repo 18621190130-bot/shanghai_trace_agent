@@ -2,7 +2,6 @@
 import json
 import os
 from pathlib import Path
-import subprocess
 import urllib.request
 from urllib.parse import urlsplit, parse_qs
 
@@ -22,53 +21,20 @@ def valid_source(url, platform):
 
 class BrowserSource:
     def call(self, platform, action, **args):
-        if platform not in PLATFORMS or action not in ('search', 'read'):
-            raise ValueError('invalid_browser_action')
-        if action == 'read' and not valid_source(args.get('url'), platform):
-            raise ValueError('invalid_source_url')
-        try:
-            result = subprocess.run(['node', str(ROOT/'research/browser.cjs')],
-                input=json.dumps(dict(platform=platform, action=action, **args)),
-                capture_output=True, encoding='utf-8', timeout=40, cwd=ROOT/'research')
-            return json.loads(result.stdout)
-        except (OSError, ValueError, subprocess.TimeoutExpired):
-            return {'status': 'browser_error', 'items': [], 'reason': 'browser_unavailable_or_timeout'}
+        return {"status":"disabled", "items":[], "reason":"personal_account_automation_retired"}
+
 
 
 class LocalMCP:
-    """Optional local Streamable HTTP MCP; explicit read-only tool allowlist.
-
-    XHS uses xpzouying's names. Douyin tool names match search_videos/get_video_detail.
-    URLs are supplied by the operator via environment, never by the LLM.
-    """
+    """Retired social MCP adapter. No network requests are permitted."""
     ALLOWED = {'xiaohongshu': ('search_feeds', 'get_feed_detail'),
                'douyin': ('search_videos', 'get_video_detail')}
 
     def __init__(self, platform, endpoint):
-        u = urlsplit(endpoint)
-        if u.scheme != 'http' or u.hostname not in ('127.0.0.1', 'localhost') or u.username or u.password:
-            raise ValueError('MCP must be a local HTTP endpoint')
-        self.platform, self.endpoint, self.session = platform, endpoint, None
-        self.rpc('initialize', {'protocolVersion':'2024-11-05','capabilities':{},
-                 'clientInfo':{'name':'tracemate-research','version':'0.1'}})
-        self.rpc('notifications/initialized', {}, notification=True)
+        raise ValueError("social_mcp_disabled_pending_authorization")
 
     def rpc(self, method, params, notification=False):
-        body={'jsonrpc':'2.0','method':method,'params':params}
-        if not notification:body['id']=1
-        headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream'}
-        if self.session:headers['Mcp-Session-Id']=self.session
-        req=urllib.request.Request(self.endpoint,data=json.dumps(body).encode(),headers=headers)
-        with urllib.request.urlopen(req,timeout=35) as response:
-            self.session=response.headers.get('Mcp-Session-Id') or self.session
-            raw=response.read(1_000_001)
-        if len(raw)>1_000_000:raise ValueError('MCP response too large')
-        if notification:return {}
-        text=raw.decode('utf-8')
-        payloads=[json.loads(line[5:].strip()) for line in text.splitlines() if line.startswith('data:')]
-        payload=next((p for p in payloads if p.get('id')==1),None) if payloads else json.loads(text)
-        if not payload or payload.get('error'):raise ValueError('MCP protocol error')
-        return payload['result']
+        raise ValueError("social_mcp_disabled_pending_authorization")
 
     def call_tool(self, name, arguments):
         if name not in self.ALLOWED[self.platform]:raise ValueError('MCP tool forbidden')
@@ -78,30 +44,16 @@ class LocalMCP:
 
 
 class SourceRouter:
-    def __init__(self):self.browser=BrowserSource()
+    """Compatibility bridge; provider choice never comes from the model or env."""
+    def __init__(self):
+        from .data_provider import DisabledProvider
+        self.provider = DisabledProvider()
 
     def call(self, platform, action, **args):
-        endpoint=os.environ.get('TRACEMATE_RESEARCH_'+platform.upper()+'_MCP')
-        if not endpoint:return self.browser.call(platform,action,**args)
-        # MCP payloads vary between repositories. Normalize only recognized records;
-        # unknown shapes cannot silently become route evidence.
-        try:
-            client=LocalMCP(platform,endpoint)
-            if action=='search':
-                name=client.ALLOWED[platform][0]
-                raw=client.call_tool(name,{'keyword':args['query']})
-            else:
-                if not valid_source(args['url'],platform):raise ValueError('invalid_url')
-                u=urlsplit(args['url']);identifier=u.path.rstrip('/').split('/')[-1]
-                params=({'feed_id':identifier,'xsec_token':parse_qs(u.query).get('xsec_token',[''])[0], 'load_all_comments':False}
-                        if platform=='xiaohongshu' else {'aweme_id':identifier})
-                raw=client.call_tool(client.ALLOWED[platform][1],params)
-            if 'text' in raw:
-                try:raw=json.loads(raw['text'])
-                except (ValueError, TypeError):return {'status':'mcp_unrecognized_payload','items':[]}
-            return normalize_mcp(raw,platform,action,args.get('url'))
-        except Exception as exc:
-            return {'status':'mcp_error','items':[],'reason':'check_local_server_and_login','error_type':type(exc).__name__}
+        result = (self.provider.search(args.get('query', ''), 'route')
+                  if action == 'search' else self.provider.fetch(args.get('url', '')))
+        return {'status': result.status, 'items': [], 'reason': result.reason}
+
 
 
 def normalize_mcp(raw,platform,action,url=None):

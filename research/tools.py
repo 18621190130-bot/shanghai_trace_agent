@@ -144,7 +144,7 @@ class ResearchTools:
         if name=='match_place':return self.match_place(model)
         if name=='revise_route':return self.revise(model)
         if name=='finish_research':
-            if set(self.s['platforms'])!=set(PLATFORMS):raise ValueError('try_both_platforms_before_finishing')
+            if not any(v.get('platform')=='user_material' for v in self.s['sources'].values()) and set(self.s['platforms'])!=set(PLATFORMS):raise ValueError('try_both_platforms_before_finishing')
             if any(r['id'] not in self.s['evaluated'] for r in self.s['routes']):raise ValueError('evaluate_routes_before_finishing')
             self.s['summary']=model.summary
             self.s['finished']=True
@@ -161,7 +161,7 @@ class ResearchTools:
     def collect(self,args,purpose):
         p=args.platform
         if self.s['search_counts'].get(p,0)>=3:return {'status':'search_limit','platform':p}
-        if self.s['platforms'].get(p) in ('blocked','login_required'):return {'status':self.s['platforms'][p],'platform':p,'hint':'等待用户登录或验证；继续另一个平台'}
+        if self.s['platforms'].get(p) in ('blocked','login_required','disabled'):return {'status':self.s['platforms'][p],'platform':p,'hint':'该数据源已停用或不可用，不要重试'}
         self.s['search_counts'][p]=self.s['search_counts'].get(p,0)+1
         result=self.sources.call(p,'search',query=args.query)
         self.s['platforms'][p]=result['status'];records=[]
@@ -171,7 +171,7 @@ class ResearchTools:
         self.checkpoint()
         for sid in records[:4]:
             self.check_cancel();self.read(sid)
-            if self.s['platforms'].get(p) in ('blocked','login_required'):break
+            if self.s['platforms'].get(p) in ('blocked','login_required','disabled'):break
         return {'platform':p,'status':self.s['platforms'][p],'reason':result.get('reason'),
                 'error_type':result.get('error_type'),'sources':[self.s['sources'][sid] for sid in records]}
 
@@ -179,14 +179,14 @@ class ResearchTools:
         if sid not in self.s['sources']:raise ValueError('unknown_source')
         source=self.s['sources'][sid];p=source['platform']
         if source['content']:return source
-        if self.s['platforms'].get(p) in ('blocked','login_required'):
+        if self.s['platforms'].get(p) in ('blocked','login_required','disabled'):
             return {'status':self.s['platforms'][p],'source_id':sid}
         if self.s['read_counts'].get(p,0)>=10:return {'status':'read_limit'}
         self.check_cancel()
         self.s['read_counts'][p]=self.s['read_counts'].get(p,0)+1
         result=self.sources.call(p,'read',url=source['url'])
         source['read_status']=result['status']
-        if result['status'] in ('blocked','login_required'):self.s['platforms'][p]=result['status']
+        if result['status'] in ('blocked','login_required','disabled'):self.s['platforms'][p]=result['status']
         if result['status']=='ok' and result.get('content'):
             source.update(content=result['content'][:10000],coverage=result.get('coverage','text_only'),
                           published_at=result.get('published_at'),fetched_at=now())
