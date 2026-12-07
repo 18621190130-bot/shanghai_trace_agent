@@ -1,0 +1,4 @@
+# Install in the research interpreter; production requirements are unchanged.
+rapidocr==3.10.0
+onnxruntime==1.32.0
+Pillow>=11.0

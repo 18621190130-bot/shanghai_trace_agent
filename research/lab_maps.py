@@ -61,7 +61,8 @@ class Maps:
         return dict(poi_id=x['id'],name=x['name'],location=loc,address=x.get('address') if isinstance(x.get('address'),str) else None,
                     typecode=x.get('typecode'),type=x.get('type'),category=classify(x.get('typecode')),
                     rating=num('rating',5),cost=num('cost'),opening_hours=b.get('opentime_week') or b.get('opentime_today') or None,
-                    tags=b.get('tag') if isinstance(b.get('tag'),str) else '',entry=location(x.get('entr_location')),
+                    open_status='closed' if re.search(r'[（(](暂停营业|已关闭|已停业|已歇业)[）)]$',x['name']) else 'unknown',
+                    opentime_today=b.get('opentime_today'),tags=b.get('tag') if isinstance(b.get('tag'),str) else '',entry=location(x.get('entr_location')),
                     retrieved_at=now())
     def nearby(self,origin,categories,radius=800):
         types=[v for c in categories for v in CATEGORY_TYPES.get(c,[])]
@@ -114,9 +115,9 @@ def select_point(s,nid,pid,entry_confirmed=False):
     if str(c.get('typecode','')).count('|') and any(x.startswith('05') for x in c['typecode'].split('|')) and any(x.startswith('06') for x in c['typecode'].split('|')):raise ValueError('mixed_category_ambiguous')
     eid=evidence(s,str(c),source='amap',nature='objective',poi_id=pid)
     n['source_refs'].append(eid)
-    for key in ('name','address','rating','cost','opening_hours','category','typecode','tags'):
+    for key in ('name','address','rating','cost','opening_hours','category','typecode','tags','open_status'):
         val=c.get(key)
-        if val is not None:n['attributes'][key]=attribute(s,val,eid)
+        n['attributes'][key]=attribute(s,val,eid,status='known' if val is not None and val!='unknown' else 'unknown')
     n['provider_id']=pid
     entry=c.get('entry') or (c['location'] if entry_confirmed else None)
     n['spatial']={'entry':entry,'entry_basis':'provider_entrance' if c.get('entry') else 'user_confirmed_map_entrance' if entry_confirmed else None,
@@ -133,7 +134,9 @@ def verify_segment(s,nid,start_id,end_id,via_ids,maps):
     if n['kind']!='segment':raise ValueError('not_segment')
     anchors=[pool_node(s,x) for x in [start_id,*via_ids,end_id]]
     if any(x['kind']!='point' or x['status']!='verified' for x in anchors):raise ValueError('verified_point_anchors_required')
+    if any(x.get('valid_until') and x['valid_until']<now() for x in anchors):raise ValueError('segment_anchor_expired')
     if start_id==end_id:raise ValueError('distinct_segment_endpoints_required')
+    if anchors[0]['spatial']['entry']==anchors[-1]['spatial']['entry']:raise ValueError('distinct_segment_coordinates_required')
     pieces=[maps.walk(a['spatial']['entry'],b['spatial']['entry']) for a,b in zip(anchors,anchors[1:])]
     if any(p['status']!='verified' or n['name'] not in p.get('roads',[]) for p in pieces):
         update_node(s,n,'unresolved');raise ValueError('path_does_not_verify_target_street')

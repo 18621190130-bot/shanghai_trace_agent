@@ -116,6 +116,7 @@ class Validator:
         errors=[];warnings=[];legs=[];total_walk=0.;total_distance=0.;stay=0.;previous=None;seen=[]
         def error(code,nid=None):errors.append(dict(code=code,node_id=nid,severity='error'))
         if not stops:error('empty_route')
+        if s['preferences'].get('unresolved_constraints'):error('explicit_constraints_unverified')
         for raw in stops:
             try:
                 stop=Stop.model_validate(raw);n=pool_node(s,stop.node_id)
@@ -137,7 +138,10 @@ class Validator:
                     if event['status']!='known' or not s['date']:error('event_date_unknown',nid)
                     elif not event['value']['start']<=s['date']<=event['value']['end']:error('event_not_active',nid)
             if n['attributes'].get('open_status',{}).get('value')=='closed':error('known_closed',nid)
-            if not n['attributes'].get('opening_hours'):warnings.append(dict(code='opening_unknown',node_id=nid))
+            if n['attributes'].get('category',{}).get('value') in s['preferences'].get('exclude',[]):error('excluded_category',nid)
+            fact_name=n['attributes'].get('name',{}).get('value',n['name'])
+            if any(t.casefold() in fact_name.casefold() for t in s['preferences'].get('avoid_terms',[])):error('explicit_term_excluded',nid)
+            if n['attributes'].get('opening_hours',{}).get('status')!='known':warnings.append(dict(code='opening_unknown',node_id=nid))
             if previous:
                 leg=self.walk(s,previous,entry);legs.append({'to_node':nid,'kind':'connector',**leg})
                 if leg.get('status')!='verified':error('walking_unavailable',nid)
@@ -146,6 +150,7 @@ class Validator:
                 internal=sp.get('route',{})
                 anchor_ids=sp.get('anchor_ids',[])
                 if not anchor_ids or [s['nodes'].get(x,{}).get('revision') for x in anchor_ids]!=sp.get('anchor_revisions'):error('segment_anchor_changed',nid)
+                if any(s['nodes'].get(x,{}).get('status')!='verified' or (s['nodes'].get(x,{}).get('valid_until') or '9999')<now() for x in anchor_ids):error('segment_anchor_unverified_or_expired',nid)
                 if not exit_ or exit_==entry or internal.get('status')!='verified' or not sp.get('target_street_verified'):
                     error('segment_not_verified',nid)
                 else:
@@ -163,14 +168,16 @@ class Validator:
         for x in current:
             n=s['nodes'][x['node_id']]
             if n.get('must_go') and x['node_id'] not in seen:error('must_go_removed',x['node_id'])
-        total=round(total_walk+stay,1) if not errors else None
+        incomplete=any(w['code']=='area_internal_distance_unknown' for w in warnings)
+        total=round(total_walk+stay,1) if not errors and not incomplete else None
         hard=s['preferences'].get('hard_minutes')
+        if hard is not None and incomplete:error('hard_budget_unknown_area_distance')
         if total is not None and hard is not None and total>hard:error('hard_budget_exceeded')
         if total is not None and total>s['minutes']:warnings.append({'code':'preferred_duration_exceeded'})
         return dict(passed=not errors,errors=errors,warnings=warnings,legs=legs,
                     walking_minutes=round(total_walk,1) if not errors else None,
                     distance_m=round(total_distance) if not errors else None,stay_minutes=stay,total_minutes=total,
-                    internal_area_distance='unknown' if any(w['code']=='area_internal_distance_unknown' for w in warnings) else 'not_applicable',
+                    duration_complete=not incomplete,internal_area_distance='unknown' if incomplete else 'not_applicable',
                     validated_at=now())
     def propose(self,s,stops,origin='user_request'):
         # Even a failed proposal is reviewable, but cannot be applied.

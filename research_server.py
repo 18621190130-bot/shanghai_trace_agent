@@ -2,7 +2,7 @@
 import argparse
 import os
 from src.asgi_server import ASGIServer
-from research.server import create_research_app
+from research.lab_server import create_research_app
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
