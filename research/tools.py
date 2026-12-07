@@ -85,7 +85,7 @@ DEFINITIONS={
  'record_route':(Route,'记录网友原路线或智能体整合路线；每个地点必须有真实原文摘录，original必须同一来源且原文顺序一致。'),
  'record_food':(Food,'记录可选美食停留，必须含店名的原文摘录与来源。价格营业信息只能引用证据。'),
  'evaluate_route':(Evaluate,'地图核验路线地点与逐段步行时间，检查时间预算和证据；计算选填美食绕行。'),
- 'match_place':(MatchPlace,'仅从evaluate_route已返回的地图候选中消歧。需要原文证据、地图候选ID、已确认的附近锚点。不得选择与名称无关或距锚点超过3km的候选。街道仅选代表点，不表示完整走完街道。'),
+ 'match_place':(MatchPlace,'仅从evaluate_route已返回的地图候选中消歧。name必须是原路线/美食中已有的原文名称，不能改为地图候选名称；provider_id才选择候选。需要原文证据、地图候选ID、已确认的附近锚点。不得选择与名称无关或距锚点超过3km的候选。街道仅选代表点，不表示完整走完街道。'),
  'revise_route':(Revise,'根据评测修订已有整合路线一次，不能修改网友原路线。更改顺序或地点后必须重新evaluate_route。'),
  'finish_research':(Finish,'结束研究，概括真实发现和限制；至少尝试两个平台，所有路线均需先评测。')}
 
@@ -119,6 +119,14 @@ class MapTools:
             if len(exact)!=1:return {'status':'ambiguous' if candidates else 'not_found','candidates':[asdict(p) for p in candidates[:3]]}
             return {'status':'confirmed',**asdict(exact[0])}
         except Exception:return {'status':'map_unavailable'}
+
+    def resolve_food(self,name):
+        try:
+            candidates=[asdict(p) for p in self.pois.search_mapping_candidates(name)]
+            # A matching label alone cannot establish restaurant/branch identity.
+            return {'status':'ambiguous' if candidates else 'not_found','candidates':candidates[:3],
+                    'reason':'restaurant_branch_requires_evidence_and_category_check','food_identity':True}
+        except Exception:return {'status':'map_unavailable','food_identity':True}
 
     def leg(self,a,b):
         try:
@@ -189,7 +197,7 @@ class ResearchTools:
         if result['status'] in ('blocked','login_required','disabled'):self.s['platforms'][p]=result['status']
         if result['status']=='ok' and result.get('content'):
             source.update(content=result['content'][:10000],coverage=result.get('coverage','text_only'),
-                          published_at=result.get('published_at'),fetched_at=now())
+                          published_at=result.get('published_at'),fetched_at=now(),transport=result.get('transport','unknown'))
             if result.get('title'):source['title']=result['title'][:240]
         self.checkpoint();return source
 
@@ -241,6 +249,10 @@ class ResearchTools:
         prior=self.s['places'].get(args.name,{})
         candidate=next((p for p in prior.get('candidates',[]) if p['provider_id']==args.provider_id),None)
         if not candidate:raise ValueError('choose_only_returned_candidate')
+        if any(f['name']==args.name for f in self.s['foods']):
+            category=candidate.get('poi_type','')
+            if not category.startswith('餐饮服务') or any(x in category for x in ('购物服务','服装','公司企业')):
+                raise ValueError('restaurant_category_or_identity_uncertain')
         anchor=self.s['places'].get(args.anchor_name,{})
         if anchor.get('status')!='confirmed':raise ValueError('anchor_not_confirmed')
         clean=lambda x:re.sub(r'[^a-z0-9\u4e00-\u9fff]','',x.lower())
@@ -255,7 +267,8 @@ class ResearchTools:
         result={'status':'confirmed',**candidate,'identity_basis':'agent_selected_map_candidate',
                 'identity_note':args.explanation,'source_id':args.source_id,'quote':args.quote,
                 'anchor':args.anchor_name,'anchor_distance_m':round(distance),
-                'representative_point_only':'道路名' in candidate.get('poi_type','')}
+                'representative_point_only':'道路名' in candidate.get('poi_type',''),
+                'food_identity':bool(prior.get('food_identity'))}
         self.s['places'][args.name]=result
         # Existing estimates must not survive a changed endpoint identity.
         self.s['legs']={k:v for k,v in self.s['legs'].items() if args.name not in k.split(' → ')}
@@ -278,6 +291,12 @@ class ResearchTools:
     def evaluate(self,args):
         route=next((r for r in self.s['routes'] if r['id']==args.route_id),None)
         if not route:raise ValueError('unknown_route')
+        for fid in args.food_ids:
+            food=next((f for f in self.s['foods'] if f['id']==fid),None)
+            if not food:raise ValueError('unknown_food')
+            if hasattr(self.maps,'resolve_food') and not self.s['places'].get(food['name'],{}).get('food_identity'):
+                self.s['places'][food['name']]=self.maps.resolve_food(food['name'])
+                self.s['legs']={k:v for k,v in self.s['legs'].items() if food['name'] not in k.split(' → ')}
         names=[x['name'] for x in route['stops']]
         places={name:self.place(name) for name in names}
         legs=[self.leg(a,b) for a,b in zip(names,names[1:])]
@@ -298,7 +317,9 @@ class ResearchTools:
                         'extra_walk_minutes':round(max(0,first['minutes']+second['minutes']-base['minutes']),1)})
             best=min(alternatives,key=lambda x:x['extra_walk_minutes']) if alternatives else None
             food_options.append({'food_id':fid,'name':food['name'],'insertion':best,'stay_estimate_minutes':30,
-                                 'opening_hours':'unknown','price':'unknown'})
+                                 'opening_hours':'unknown','price':'unknown',
+                                 'identity':self.s['places'].get(food['name'],{}),
+                                 'total_with_food_minutes':round(total+best['extra_walk_minutes']+30,1) if total is not None and best else None})
         budget=self.s['request']['minutes']
         retraces=[]
         for previous,next_leg in zip(legs,legs[1:]):
