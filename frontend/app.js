@@ -237,13 +237,13 @@ const headerObserver=new ResizeObserver(entries=>{for(const entry of entries)doc
 const observeHeader=()=>{headerObserver.disconnect();const header=document.querySelector('.site-header');if(header)headerObserver.observe(header);};
 new MutationObserver(observeHeader).observe(root,{childList:true});observeHeader();
 window.addEventListener('pageshow',event=>{if(event.persisted){walkLocation.watching=false;render();}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.screen==='route'){walkLocation.retry();}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.screen==='route'&&!mine.isActive()){walkLocation.retry();}});
 
 function updateNetworkNotice(){const notice=document.querySelector('#network-notice');if(!notice)return;notice.hidden=navigator.onLine;notice.textContent=state.lang==='zh'?'网络已断开。当前路线仍保留；请联网后再保存访问进度或调整路线。':'You are offline. Your current route is kept; reconnect to save visits or change the walk.';}
 window.addEventListener('offline',updateNetworkNotice);window.addEventListener('online',updateNetworkNotice);
 
 // iOS requires a real gesture for its first permission prompt. Reuse normal walk actions.
-function prepareHeading(event){
+function prepareHeading(event){if(mine.isActive())return;
  const entering=event.target.closest?.('#setup-form, a[href="#route"], [data-action="plan"], [data-action="start"], [data-action="manual-start"]');
  if(state.screen!=='route'&&!entering)return;
  navigation.headingTracker.permission().then(ok=>{if(ok&&state.screen==='route'&&['PLANNED','ACTIVE'].includes(state.trip?.status))navigation.headingTracker.enable();});

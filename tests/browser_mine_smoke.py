@@ -17,6 +17,10 @@ from research.lab_ai import AI
 from tests.test_mine_verification import World
 from tests.test_mine_walk import seed
 ROOT=Path(__file__).resolve().parents[1]
+class NearbyWorld(World):
+    def nearby(self,*args):
+        from tests.test_lab_pipeline import row
+        r=row();r['location']={'lat':31.205,'lng':121.404,'coordinate_system':'GCJ02'};return [r]
 class Reply:
     def complete(self,messages,tools):
         name='finish' if messages[-1]['role']=='tool' else 'walk_state'
@@ -34,15 +38,16 @@ await page.setViewportSize({width:1440,height:1000});await page.locator('[data-m
 await page.locator('[data-mine="chat-toggle"]').first().click();await page.locator('#mine-chat-text').fill('接下来还有多远');await page.locator('#mine-chat-form button').click();await page.waitForFunction(()=>document.querySelectorAll('.mine-chat-history .assistant').length>0);await page.locator('.mine-chat [data-mine="chat-toggle"]').click();
 await page.locator('.mine-debug summary').click();await page.locator('[data-mine="simulation"]').click();await page.locator('#mine-play').waitFor();await page.locator('#mine-speed').selectOption('20');await page.locator('#mine-play').click();await page.waitForTimeout(2500);await page.locator('#mine-play').click();
 const simId=await page.evaluate(()=>localStorage.getItem('tracemate-mine-task'));assert.notEqual(simId,tid);const sim=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),simId);assert.equal(sim.clock.mode,'simulation');assert.ok(sim.position);assert.ok(sim.clock.now>sim.walk_started_at);
+await page.locator('[data-mine="discover"]').click();await page.locator('.mine-discovery [data-mine="branch"]').first().waitFor();await page.locator('.mine-discovery [data-mine="branch"]').first().click();await page.locator('[data-mine="return"]').waitFor();await page.locator('[data-mine="return"]').click();await page.waitForFunction(()=>document.querySelector('.mine-branch strong')?.textContent==='返回主线');await page.locator('[data-mine="cancel_branch"]').click();await page.waitForFunction(()=>!document.querySelector('[data-mine="return"]'));
 const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position,null);
-await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card').count(),0);assert.deepEqual(errors,[]);await browser.close();console.log('main-site Make it mine: 3 modes, 1440/440/320, free walk, contextual assistant, continuous simulation, isolation, restore passed');
+await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card').count(),0);assert.deepEqual(errors,[]);await browser.close();console.log('main-site Make it mine: 3 modes, 1440/440/320, free walk, contextual assistant, continuous simulation, discovery branch/return/cancel, isolation, restore passed');
 })().catch(e=>{console.error(e);process.exit(1)});
 '''
 if __name__=='__main__':
     (ROOT/'.runtime/research').mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'AMAP_API_KEY':'','AMAP_WEB_SERVICE_KEY':'','AMAP_JS_API_KEY':'','DEEPSEEK_API_KEY':'','TRACEMATE_PUBLIC_HOST':'','TRACEMATE_PUBLIC_HOST_FILE':'','RENDER_EXTERNAL_HOSTNAME':''}):
         business=WebApplication();token,session=business.session();import hashlib
-        owner=hashlib.sha256(token.encode()).hexdigest();lab=MineLab(Store(Path(tmp)/'t.db'),World(),ai=AI(Reply()),importer=Importer(Path(tmp)/'imports'));seed(lab,owner)
+        owner=hashlib.sha256(token.encode()).hexdigest();lab=MineLab(Store(Path(tmp)/'t.db'),NearbyWorld(),ai=AI(Reply()),importer=Importer(Path(tmp)/'imports'));fixture=seed(lab,owner);fixture['preferences']['include']=['cafe'];lab.store.save(fixture,fixture['revision'])
         app=create_app(business);app.state.mine=lab
         # Bootstrap fixture session, retaining regular request ownership checks.
         original_session=business.session
