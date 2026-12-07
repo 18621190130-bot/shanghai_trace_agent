@@ -85,14 +85,20 @@ class MineLab(Lab):
             walking=s.get('mine_status')=='walking';super().dispatch(s,action,a);s['mine_status']='walking' if walking else 'ready';return
         if action=='access':
             if not s.get('position') or not active_stops(s):raise ValueError('请先定位并确认路线')
-            dest=s['nodes'][active_stops(s)[0]['node_id']]['spatial']['entry'];origin=s['position']['location'];path=self.validator.walk(s,origin,dest)
+            # Smart Start connects to the confirmed first stop; never rotate or sort the imported spine.
+            stops=active_stops(s)
+            if not self.validator.validate(s,stops)['passed']:raise ValueError('路线已变化，请重新核验')
+            first=stops[0];node=s['nodes'][first['node_id']]
+            dest=node['spatial']['exit' if node['kind']=='segment' and first.get('direction')=='reverse' else 'entry']
+            origin=s['position']['location'];path=self.validator.walk(s,origin,dest)
             if path['status']!='verified':raise ValueError('接入路线暂不可用')
             s['branch']={'kind':'start_access','origin':origin,'destination':dest,'segments':[path],'availability':'AVAILABLE','phase':'outbound'};return
         if action=='start':
             r=self.validator.validate(s,active_stops(s))
             if not r['passed']:raise ValueError('路线已变化，请重新核验')
             from .lab_maps import distance
-            first=s['nodes'][active_stops(s)[0]['node_id']]['spatial']['entry']
+            stop=active_stops(s)[0];node=s['nodes'][stop['node_id']]
+            first=node['spatial']['exit' if node['kind']=='segment' and stop.get('direction')=='reverse' else 'entry']
             if not a['manual'] and (not s.get('position') or distance(s['position']['location'],first)>100):raise ValueError('请先前往起点，或主动确认从这里开始')
             s.update(mine_status='walking',walk_started_at=business_time(s),branch=None);return
         if action=='position':
