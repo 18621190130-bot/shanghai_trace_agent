@@ -14,7 +14,9 @@ class Experiences(Strict):
     items:list[Experience]=Field(default_factory=list,max_length=30)
 
 def canonical(name):
-    return re.sub(r'[\s·（）()\-]','',name).replace('地铁站','站').replace('站站','站')
+    name=re.sub(r'[（(]\s*[Pp]\d+\s*[）)]+','',name)
+    name=re.sub(r'[（(][^（）()]*店[）)]','',name)
+    return re.sub(r'[\s·（）()\-]','',name).replace('地铁站','站').replace('站站','站').casefold()
 
 def same_place(name,row):
     a,b=canonical(name),canonical(row['name'])
@@ -33,10 +35,14 @@ def grounded_point(s,n,row,basis):
 
 class AutoVerifier:
     def __init__(self,maps):self.maps=maps
-    def point(self,s,n,context=None):
+    def point(self,s,n,context=None,anchor=None):
         rows=n.get('candidates') or self.maps.search(n['name']);n['candidates']=rows
         exact=[r for r in rows if same_place(n['name'],r) and r.get('location')]
         if context:exact=[r for r in exact if distance(context,r['location'])<3500]
+        if anchor and anchor['status']=='verified' and anchor['kind']=='segment':
+            from .mine_walk import project
+            line=anchor.get('spatial',{}).get('route',{}).get('polyline',[])
+            exact=[r for r in exact if (project(r['location'],line) or {}).get('gap',9999)<=200]
         if len(exact)!=1:update_node(s,n,'ambiguous' if rows else 'unresolved');return False
         r=exact[0]
         if r.get('open_status')=='closed':update_node(s,n,'unresolved');return False
@@ -96,7 +102,7 @@ class AutoVerifier:
             if role['role']!='optional_experience':continue
             n=s['nodes'][role['node_id']];anchor=s['nodes'].get(role.get('anchor_id'),{})
             center=anchor.get('spatial',{}).get('entry') or context
-            if n['status']!='verified':self.point(s,n,center)
+            if n['status']!='verified':self.point(s,n,center,anchor)
             if n['status']=='verified' and center:
                 from .mine_walk import project
                 line=anchor.get('spatial',{}).get('route',{}).get('polyline',[])

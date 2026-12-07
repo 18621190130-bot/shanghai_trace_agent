@@ -72,6 +72,10 @@ class MineLab(Lab):
         if action=='import':
             super().dispatch(s,action,a);initialize_mine(s,self.ai);AutoVerifier(self.maps).run(s);s['mine_status']='review';return
         if action=='verify':AutoVerifier(self.maps).run(s);return
+        if action=='select_point':
+            super().dispatch(s,action,a)
+            if s['mine_status']=='review':AutoVerifier(self.maps).run(s)
+            return
         if action=='preferences':
             # Experience preferences never mutate the spine.
             before=deepcopy(s['original']);super().dispatch(s,action,a)

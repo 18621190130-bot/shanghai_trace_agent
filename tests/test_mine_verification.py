@@ -26,3 +26,10 @@ class VerificationTests(unittest.TestCase):
     def test_missing_junction_partial(self):
         m=World();m.search=lambda name:[];s=task();e=evidence(s,'武康路');n=add_mention(s,'武康路','segment',e,'武康路');s['original']=[{'node_id':n['node_id'],'extra_stay_minutes':0}]
         initialize_mine(s,Agent());self.assertFalse(AutoVerifier(m).run(s)['validation']['passed'])
+
+    def test_photo_reference_and_branch_suffix_normalization(self):
+        from research.mine_verification import canonical,same_place
+        self.assertEqual(canonical('genzero（P16）'),canonical('GENZERO'))
+        self.assertTrue(same_place('Project 91（P7）',{'name':'Project 91(五原路店)'}))
+        self.assertFalse(same_place('BM',{'name':'brandy melville(安福路店)'}))
+        self.assertFalse(same_place('13DE',{'name':'13DE MARZO CAFÉ(上海安福路店)'}))
