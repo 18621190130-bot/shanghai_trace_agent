@@ -24,9 +24,11 @@ def grounded_point(s,n,row,basis):
     """Only called after a backend identity + entrance/path check."""
     e=evidence(s,json.dumps(row,ensure_ascii=False),'amap','objective')
     n['source_refs'].append(e);n['provider_id']=row['poi_id']
-    for key in ('name','address','rating','cost','opening_hours','category','typecode','tags','open_status','photo'):
+    for key in ('name','address','rating','cost','opening_hours','category','typecode','tags','open_status','photo','opentime_today'):
         val=row.get(key);n['attributes'][key]=attribute(s,val,e,status='unknown' if val is None or val=='unknown' else 'known')
     n['spatial']={'entry':row.get('entry') or row['location'],'entry_basis':basis,'map_location':row['location'],'boundary_status':'unknown'}
+    if n['kind']=='area' and any(word in n['name'] for word in ('市集','圣诞','艺术节','音乐节','汉堡节')) and 'event_dates' not in n['attributes']:
+        n['attributes']['event_dates']=attribute(s,None,n['source_refs'][0],status='unknown',nature='reported')
     n['valid_until']=(datetime.now(timezone.utc)+timedelta(hours=24)).isoformat();update_node(s,n,'verified')
 
 class AutoVerifier:
@@ -96,10 +98,15 @@ class AutoVerifier:
             center=anchor.get('spatial',{}).get('entry') or context
             if n['status']!='verified':self.point(s,n,center)
             if n['status']=='verified' and center:
-                role['association']={'status':'map_proximity','distance_m':round(distance(center,n['spatial']['entry']))}
+                from .mine_walk import project
+                line=anchor.get('spatial',{}).get('route',{}).get('polyline',[])
+                projection=project(n['spatial']['entry'],line) if line else None
+                gap=projection['gap'] if projection else distance(center,n['spatial']['entry'])
+                role['association']={'status':('near_segment' if projection else 'near_area_entry' if anchor.get('kind')=='area' else 'near_anchor') if gap<=200 else 'source_reported_spatially_uncertain','distance_m':round(gap)}
         # Low-confidence text on unrelated decorative photos must not force a review
         # of a spine extracted from the note's original text and verified by maps.
         s['extraction_review']=any(s['evidence'].get(n['source_refs'][0],{}).get('source')=='ocr' and s['evidence'][n['source_refs'][0]].get('needs_review') for n in spine)
+        s['proposals']={k:p for k,p in s['proposals'].items() if p['origin']!='automatic_import_review'}
         return Validator(self.maps).propose(s,s['original'],'automatic_import_review')
 
 def initialize_mine(s,ai):

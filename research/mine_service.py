@@ -6,11 +6,11 @@ import time
 from urllib.parse import urlsplit
 from .lab_service import Lab,Store
 from .lab_maps import Maps
-from .lab_domain import evidence,active_stops
+from .lab_domain import evidence,active_stops,pool_node,now
 from .mine_verification import AutoVerifier,initialize_mine
 from .providers import ROOT
 from .mine_walk import WalkDiscovery,update_progress,business_time,geometry
-from .lab_server import Command,Position
+from .lab_server import Command,Position,Compare
 from pydantic import Field
 from typing import Literal
 
@@ -29,6 +29,7 @@ class CachedMaps(Maps):
     fields='business,photos,navi'
     def __init__(self,store):super().__init__();self.store=store
     def cached(self,kind,args,fn,ttl=86400):
+        if not getattr(self,'cache_enabled',True):return fn()
         key=hashlib.sha256(json.dumps([kind,args],sort_keys=True).encode()).hexdigest()
         with self.store.db() as c:
             c.execute('CREATE TABLE IF NOT EXISTS mine_map_cache(key TEXT PRIMARY KEY,payload TEXT,at REAL)')
@@ -54,7 +55,7 @@ class MineLab(Lab):
         store=store or Store(ROOT/'data/private/make_it_mine.sqlite3')
         super().__init__(store,maps or CachedMaps(store),**kw)
         self.discovery=WalkDiscovery(self.maps,self.ai,self.validator)
-        self.schemas={'start':WalkStart,'access':Command,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat}
+        self.schemas={'start':WalkStart,'access':Command,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare}
         with store.db() as c:c.execute('CREATE TABLE IF NOT EXISTS mine_owners(task_id TEXT PRIMARY KEY,owner TEXT NOT NULL)')
     def owned_new(self,owner):
         s=self.new();s.update(mode='make_it_mine',free_roam=True,mine_status='importing',roles=[],chat=[],branch=None,clock={'mode':'real','now':None},spine_progress_m=0)
@@ -66,7 +67,7 @@ class MineLab(Lab):
         if not r:raise KeyError('task_not_found')
     def owned_recent(self,owner):
         with self.store.db() as c:rows=c.execute('SELECT t.id FROM lab_tasks t JOIN mine_owners o ON o.task_id=t.id WHERE o.owner=? ORDER BY t.updated DESC LIMIT 20',(owner,)).fetchall()
-        return [{'id':r[0],'status':self.store.get(r[0]).get('mine_status','review')} for r in rows]
+        return [{'id':r[0],'status':s.get('mine_status','review')} for r in rows if not (s:=self.store.get(r[0])).get('simulation_of')]
     def dispatch(self,s,action,a):
         if action=='import':
             super().dispatch(s,action,a);initialize_mine(s,self.ai);AutoVerifier(self.maps).run(s);s['mine_status']='review';return
@@ -82,7 +83,10 @@ class MineLab(Lab):
                     role['preference_score']=1 if category in include else 0;role['excluded']=category in exclude
             s['active_discovery']=a.get('enabled',True);return
         if action=='confirm':
-            walking=s.get('mine_status')=='walking';super().dispatch(s,action,a);s['mine_status']='walking' if walking else 'ready';return
+            walking=s.get('mine_status')=='walking';super().dispatch(s,action,a);s['mine_status']='walking' if walking else 'ready'
+            s['branch_preview']=None;s['branch']=None;s['on_spine_experience']=None
+            if walking:s['spine_progress_m']=0;update_progress(s)
+            return
         if action=='access':
             if not s.get('position') or not active_stops(s):raise ValueError('请先定位并确认路线')
             # Smart Start connects to the confirmed first stop; never rotate or sort the imported spine.
@@ -100,13 +104,16 @@ class MineLab(Lab):
             stop=active_stops(s)[0];node=s['nodes'][stop['node_id']]
             first=node['spatial']['exit' if node['kind']=='segment' and stop.get('direction')=='reverse' else 'entry']
             if not a['manual'] and (not s.get('position') or distance(s['position']['location'],first)>100):raise ValueError('请先前往起点，或主动确认从这里开始')
-            s.update(mine_status='walking',walk_started_at=business_time(s),branch=None);return
+            s.update(mine_status='walking',walk_started_at=business_time(s),branch=None)
+            if s.get('position'):s['last_discovery']={'at':business_time(s),'location':deepcopy(s['position']['location'])}
+            return
         if action=='position':
             if s['clock']['mode']=='simulation':
                 if a['mode']!='simulation':raise ValueError('模拟与真实会话隔离')
                 s['clock']['now']+=a.get('elapsed',0)
             elif a['mode']!='gps':raise ValueError('请先创建模拟会话')
             super().dispatch(s,action,a);update_progress(s)
+            if s['mine_status']=='walking' and s.get('last_discovery') is None:s['last_discovery']={'at':business_time(s),'location':deepcopy(s['position']['location'])}
             if s['mine_status']=='walking' and not s.get('branch') and time.monotonic()-s.get('last_api_trigger_real',0)>20:
                 s['last_api_trigger_real']=time.monotonic()
                 super().dispatch(s,'discover',{'manual':False,'mode':'hybrid'})
@@ -117,12 +124,29 @@ class MineLab(Lab):
             if start is not None:s['walk_started_at']=start
             return
         if action=='branch':
-            n=s['nodes'].get(a['node_id'])
-            if not n or n['status']!='verified':raise ValueError('此地点尚未核验')
+            n=pool_node(s,a['node_id'])
+            if n['status']!='verified' or (n.get('valid_until') and n['valid_until']<now()):raise ValueError('此地点需要重新核验')
+            if not self.validator.validate(s,active_stops(s))['passed']:raise ValueError('主线已变化，请先重新核验')
+            if n['attributes'].get('open_status',{}).get('value')=='closed':raise ValueError('此地点已知关闭')
+            if n['attributes'].get('category',{}).get('value') in s['preferences']['exclude']:raise ValueError('此地点属于明确排斥类别')
+            if any(term.casefold() in n['name'].casefold() for term in s['preferences'].get('avoid_terms',[])):raise ValueError('此地点符合明确排斥项')
+            candidate_view=deepcopy(s);candidate_view['active_version']=None;candidate_view['progress']=[]
+            if not self.validator.validate(candidate_view,[{'node_id':n['node_id'],'extra_stay_minutes':0}])['passed']:raise ValueError('探索地点的入口、活动日期或约束尚未通过核验')
             row=next((x['row'] for x in s['recommendations'] if x['node_id']==n['node_id']),None)
             if row is None:row={'node_id':n['node_id'],'poi_id':n.get('provider_id'),'location':n['spatial']['entry'],'name':n['name']}
             d=self.discovery.detour(s,row)
             if d['status']!='verified':raise ValueError('支线路径暂不可用')
+            hard=s['preferences'].get('hard_minutes')
+            if hard is not None:
+                update_progress(s)
+                remaining=s.get('remaining_minutes_estimate')
+                elapsed=max(0,(business_time(s)-s.get('walk_started_at',business_time(s)))/60)
+                if remaining is None or elapsed+remaining+d['extra_minutes']>hard:raise ValueError('剩余时间不足或无法核实，未接受探索支线')
+            s['branch_preview']=None
+            if d['relation']=='on_spine':
+                s['on_spine_experience']={'node_id':n['node_id'],'message':'就在前方主线上，按原路线继续即可'}
+                s['history'].append({'node_id':n['node_id'],'poi_id':n.get('provider_id'),'action':'accept','at':business_time(s)})
+                return
             s['branch']={'kind':'nearby_detour','node_id':n['node_id'],'origin':d['origin'],'destination':row['location'],'segments':[d['legs'][0]],'return_path':d['legs'][1], 'reentry':d['reentry'],'availability':'AVAILABLE','phase':'outbound','extra_minutes':d['extra_minutes']}
             s['visit_state']='heading_to_discovery';s['history'].append({'node_id':n['node_id'],'poi_id':n.get('provider_id'),'category':n['attributes'].get('category',{}).get('value'),'tags':'','action':'accept','at':business_time(s)})
             return
@@ -145,6 +169,7 @@ class MineLab(Lab):
             return converse(self,s,a['text'])
         return super().dispatch(s,action,a)
     def fork_simulation(self,s,owner):
+        if not self.validator.validate(s,active_stops(s))['passed']:raise ValueError('请先确认已核验的主线再创建模拟会话')
         out=self.owned_new(owner);identity={k:out[k] for k in ('id','revision')};out=deepcopy(s);out.update(identity)
         for n in out['nodes'].values():n['task_id']=out['id']
         out.update(simulation_of=s.get('simulation_of') or s['id'],clock={'mode':'simulation','now':time.time()},progress=[],spine_progress_m=0.,history=[],recommendations=[],branch=None,last_discovery=None,cooldown_until=0,job=None,proposals={},last_api_trigger_real=0)

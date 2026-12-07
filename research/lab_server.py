@@ -69,6 +69,8 @@ class Complete(Command):
 class Discover(Command):
     manual:bool=True
     mode:Literal['hybrid','rules','distance','agent']='hybrid'
+class Compare(Discover):
+    cache_mode:Literal['warm','cold']='warm'
 class Feedback(Command):
     node_id:str
     feedback:Literal['accept','reject','later']
@@ -82,7 +84,7 @@ class CompareFeedback(Command):
     note:str=Field(default='',max_length=500)
 SCHEMAS={'import':Import,'preferences':Preference,'search_node':Search,'select_point':Select,'segment':Segment,
  'validate_original':Command,'improve':Improve,'propose':Propose,'confirm':Confirm,'review_ocr':Review,
- 'position':Position,'state':State,'complete':Complete,'undo':Command,'discover':Discover,'compare':Discover,
+ 'position':Position,'state':State,'complete':Complete,'undo':Command,'discover':Discover,'compare':Compare,
  'feedback':Feedback,'comparison_feedback':CompareFeedback}
 
 def create_research_app(lab=None):

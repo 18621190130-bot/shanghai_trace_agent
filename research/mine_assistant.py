@@ -3,8 +3,8 @@ import json
 from typing import Literal
 from pydantic import Field
 from .lab_domain import Strict,active_stops,evidence,add_mention,now
-from .lab_ai import Operations,Preferences
-from .lab_domain import apply_operations
+from .lab_ai import Operations,Preferences,RequestedPlace
+from .lab_domain import apply_operations,reverse_remaining
 from .mine_verification import grounded_point
 
 class Empty(Strict):pass
@@ -21,6 +21,8 @@ def converse(lab,s,text):
         ('discover',Empty,'用户主动询问探索时执行混合推荐'),
         ('preview_branch',Place,'预览去指定已核验节点的支线，不能自动接受'),
         ('propose_route',Operations,'只提出路线ID操作，主线修改必须用户确认'),
+        ('reverse_remaining',Empty,'仅在用户明确要求反向时提出剩余路线反向方案'),
+        ('search_place',RequestedPlace,'搜索用户本次明确提到的地点并自动核验，不得捏造名称'),
         ('update_preferences',PreferenceChange,'根据用户本次明确原话更新偏好，不能改主线'),
         ('finish',Empty,'结束工具执行，系统根据真实结果回复')]
     tools=[{'type':'function','function':{'name':name,'description':desc,'parameters':model.model_json_schema()}} for name,model,desc in definitions]
@@ -66,6 +68,15 @@ def converse(lab,s,text):
                     s['branch_preview']={'node_id':n['node_id'],**value};responses.append(f"去{n['name']}并返回主线，额外步行约{value['extra_minutes']}分钟。请确认是否前往。")
                 elif name=='propose_route':
                     value=lab.validator.propose(s,apply_operations(s,args.operations),'walk_assistant_request');responses.append('路线调整方案已生成，请查看地图与差异后确认。' if value['validation']['passed'] else '这个方案未通过核验，已保留问题说明，当前主线没有改变。')
+                elif name=='reverse_remaining':
+                    if not any(x in text.lower() for x in ('反向','反着','倒着','终点出发','reverse')):raise ValueError('需要明确的反向请求')
+                    value=lab.validator.propose(s,reverse_remaining(s),'assistant_reverse');responses.append('已提出反向方案并核验街段方向，请查看后确认。')
+                elif name=='search_place':
+                    if args.name not in text:raise ValueError('新地点必须出现在本次用户请求中')
+                    eid=evidence(s,text,'user_request','reported');n=add_mention(s,args.name,args.kind,eid,args.name)
+                    from .mine_verification import AutoVerifier
+                    if n['kind']!='segment':AutoVerifier(lab.maps).point(s,n,s.get('position',{}).get('location') if s.get('position') else None)
+                    value=n;responses.append(f"{n['name']}：{'已核验，可继续提出路线方案' if n['status']=='verified' else '尚有歧义，请先核对匹配结果'}。")
                 elif name=='update_preferences':
                     if args.text not in text:raise ValueError('偏好更新必须引用本次用户原话')
                     lab.ai.preferences(s,text,s['preferences']['include'],s['preferences']['exclude']);value=s['preferences'];responses.append('已更新本次漫游的探索偏好，主线没有改变。')

@@ -15,7 +15,7 @@ def mount_mine(app,lab=None):
     router=APIRouter(prefix='/api/mine');lock=threading.Lock();app.state.mine=lab
     def service():
         with lock:
-            if app.state.mine is None:app.state.mine=MineLab()
+            if app.state.mine is None:app.state.mine=MineLab();app.state.mine_owned=True
             return app.state.mine
     def identity(request):
         ctx=APIContext(request);token,session=ctx.session()

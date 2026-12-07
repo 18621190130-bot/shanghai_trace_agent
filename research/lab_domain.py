@@ -18,6 +18,7 @@ class Strict(BaseModel):
 class Stop(Strict):
     node_id:str
     extra_stay_minutes:int=Field(default=20,ge=0,le=180)
+    direction:Literal['forward','reverse']='forward'
 
 class Operation(Strict):
     action:Literal['keep','remove','move','insert','replace','stay']
@@ -88,7 +89,7 @@ def apply_operations(s,operations):
             if i is None:raise ValueError('node_not_in_route')
         elif op.action=='insert':
             if i is not None:raise ValueError('duplicate_node')
-            stops.insert(len(stops) if op.index is None else op.index,dict(node_id=op.node_id,extra_stay_minutes=op.minutes if op.minutes is not None else 20))
+            stops.insert(len(stops) if op.index is None else op.index,dict(node_id=op.node_id,extra_stay_minutes=op.minutes if op.minutes is not None else 0 if s.get('free_roam') else 20))
         elif op.action=='remove':
             if i is None:raise ValueError('node_not_in_route')
             stops.pop(i)
@@ -102,6 +103,11 @@ def apply_operations(s,operations):
             if i is None or op.minutes is None:raise ValueError('invalid_stay')
             stops[i]['extra_stay_minutes']=op.minutes
     return stops
+
+def reverse_remaining(s):
+    stops=active_stops(s) or deepcopy(s['original']);done=[x for x in stops if x['node_id'] in s['progress']]
+    rest=[x for x in stops if x['node_id'] not in s['progress']]
+    return done+[{**x,'direction':'reverse' if x.get('direction','forward')=='forward' else 'forward'} for x in reversed(rest)]
 
 
 class Validator:
@@ -128,6 +134,7 @@ class Validator:
             if n['status']!='verified':error('node_not_verified',nid);continue
             if not n['source_refs'] or any(x not in s['evidence'] for x in n['source_refs']):error('missing_evidence',nid)
             sp=n['spatial'];entry=sp.get('entry');exit_=sp.get('exit',entry)
+            if n['kind']=='segment' and stop.direction=='reverse':entry,exit_=exit_,entry
             if not entry:error('entry_unknown',nid);continue
             if n['kind']=='point' and not sp.get('entry_basis'):error('point_entry_unverified',nid)
             if n['kind']=='area':
@@ -153,6 +160,11 @@ class Validator:
                 anchor_ids=sp.get('anchor_ids',[])
                 if not anchor_ids or [s['nodes'].get(x,{}).get('revision') for x in anchor_ids]!=sp.get('anchor_revisions'):error('segment_anchor_changed',nid)
                 if any(s['nodes'].get(x,{}).get('status')!='verified' or (s['nodes'].get(x,{}).get('valid_until') or '9999')<now() for x in anchor_ids):error('segment_anchor_unverified_or_expired',nid)
+                if stop.direction=='reverse' and anchor_ids:
+                    anchors=[s['nodes'].get(x,{}).get('spatial',{}).get('entry') for x in reversed(anchor_ids)]
+                    pieces=[self.walk(s,a,b) for a,b in zip(anchors,anchors[1:]) if a and b]
+                    if len(pieces)!=len(anchors)-1 or any(p.get('status')!='verified' or n['name'] not in p.get('roads',[]) for p in pieces):error('reverse_segment_unverified',nid)
+                    else:internal={'status':'verified','minutes':sum(p['minutes'] for p in pieces),'distance_m':sum(p['distance_m'] for p in pieces),'polyline':[pt for p in pieces for pt in p['polyline']],'roads':[r for p in pieces for r in p.get('roads',[])]}
                 if not exit_ or exit_==entry or internal.get('status')!='verified' or not sp.get('target_street_verified'):
                     error('segment_not_verified',nid)
                 else:
@@ -175,7 +187,7 @@ class Validator:
         hard=s['preferences'].get('hard_minutes')
         if hard is not None and incomplete:error('hard_budget_unknown_area_distance')
         if total is not None and hard is not None and total>hard:error('hard_budget_exceeded')
-        if total is not None and total>s['minutes']:warnings.append({'code':'preferred_duration_exceeded'})
+        if not s.get('free_roam') and total is not None and total>s['minutes']:warnings.append({'code':'preferred_duration_exceeded'})
         return dict(passed=not errors,errors=errors,warnings=warnings,legs=legs,
                     walking_minutes=round(total_walk,1) if not errors else None,
                     distance_m=round(total_distance) if not errors else None,stay_minutes=stay,total_minutes=total,

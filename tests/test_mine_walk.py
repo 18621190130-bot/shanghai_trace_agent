@@ -41,7 +41,8 @@ class WalkTests(unittest.TestCase):
         self.s['mine_status']='walking';self.s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':100};update_progress(self.s);self.assertEqual(self.s['spine_progress_m'],0)
     def test_branches_do_not_replace_spine(self):
         s=self.s;s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':8};before=active_stops(s)
-        self.lab.dispatch(s,'branch',{'node_id':s['original'][1]['node_id']});self.assertEqual(active_stops(s),before);self.assertIsNotNone(s['branch']['reentry'])
+        e=evidence(s,'支线店铺');n=add_mention(s,'支线店铺','point',e,'支线店铺');n['spatial']={'entry':{'lat':31.205,'lng':121.405,'coordinate_system':'GCJ02'},'entry_basis':'synthetic_fixture'};update_node(s,n,'verified')
+        self.lab.dispatch(s,'branch',{'node_id':n['node_id']});self.assertEqual(active_stops(s),before);self.assertIsNotNone(s['branch']['reentry'])
         self.lab.dispatch(s,'return',{});self.assertEqual(s['branch']['phase'],'returning');self.lab.dispatch(s,'cancel_branch',{});self.assertEqual(active_stops(s),before)
     def test_no_position_smart_start_is_safe(self):
         with self.assertRaises(ValueError):self.lab.dispatch(self.s,'access',{})

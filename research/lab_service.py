@@ -12,7 +12,7 @@ from .lab_domain import *
 from .lab_maps import Maps,candidates,select_point,verify_segment,CATEGORY_TYPES
 from .lab_import import Importer
 from .lab_ai import AI
-from .lab_discovery import Discovery
+from .lab_discovery import Discovery,business_time
 from .providers import ROOT
 
 class Store:
@@ -130,14 +130,25 @@ class Lab:
             if snapshot['status']!='ok':s['discovery_status']=snapshot['status'];s['recommendations']=[];return
             if action=='compare':
                 # Rank all arms from independent copies of the identical initial pool/history.
-                base=deepcopy(s);results=[]
+                base=deepcopy(s);results=[];warmup_calls=0
+                if a.get('cache_mode','warm')=='warm':
+                    view=deepcopy(base);view['walking_cache']=s['walking_cache'];before_warmup=self.maps.calls
+                    self.validator.validate(view,active_stops(view))
+                    for row in snapshot['rows']:self.discovery.detour(view,row)
+                    warmup_calls=self.maps.calls-before_warmup
                 for mode in ('distance','rules','hybrid','agent'):
-                    view=deepcopy(base);view['walking_cache']=s['walking_cache'];result=self.discovery.rank(view,snapshot,mode);results.append(result)
+                    view=deepcopy(base);view['walking_cache']=s['walking_cache'] if a.get('cache_mode','warm')=='warm' else {}
+                    enabled=getattr(self.maps,'cache_enabled',True)
+                    try:
+                        if a.get('cache_mode')=='cold':self.maps.cache_enabled=False
+                        result=self.discovery.rank(view,snapshot,mode)
+                    finally:self.maps.cache_enabled=enabled
+                    result['cache_mode']=a.get('cache_mode','warm');results.append(result)
                     s['usage'].extend(view['usage'][len(base['usage']):])
-                s['comparisons'].append({'id':uid('comparison'),'snapshot':snapshot,'results':results,'feedback':[]});s['discovery_status']='comparison_ready';return
+                s['comparisons'].append({'id':uid('comparison'),'snapshot':snapshot,'results':results,'feedback':[],'cache_mode':a.get('cache_mode','warm'),'warmup_map_calls':warmup_calls});s['discovery_status']='comparison_ready';return
             result=self.discovery.rank(s,snapshot,a['mode']);s['recommendations']=result['items'];s['last_ranking']=result;s['discovery_status']='ready' if result['items'] else 'no_suitable_candidates'
             for item in result['items']:
-                s['history'].append({'node_id':item['node_id'],'poi_id':item['poi_id'],'category':item['category'],'tags':item['row'].get('tags',''),'action':'shown','at':time.time()})
+                s['history'].append({'node_id':item['node_id'],'poi_id':item['poi_id'],'category':item['category'],'tags':item['row'].get('tags',''),'action':'shown','at':business_time(s)})
             s['recommendation_fingerprint']=fingerprint(s)
         elif action=='feedback':
             item=next((x for x in s['recommendations'] if x['node_id']==a['node_id']),None)

@@ -82,7 +82,7 @@ class Discovery:
         if len(raw)<3:raw+=self.maps.nearby(s['position']['location'],sorted(cats),1500)
         byid={r['poi_id']:r for r in raw};rows=[];rejections=[]
         for row in byid.values():
-            if row.get('open_status')!='closed':row['open_status']=resolve_open_status(row.get('opentime_today')).value.lower() if row.get('opentime_today') else 'unknown'
+            if row.get('open_status')!='closed':row['open_status']=resolve_open_status(row.get('opentime_today'),datetime.fromtimestamp(clock,timezone.utc)).value.lower() if row.get('opentime_today') else 'unknown'
             reason=filter_candidate(row,s,clock)
             if reason:rejections.append({'poi_id':row['poi_id'],'reason':reason});continue
             existing=next((n for n in s['nodes'].values() if n.get('provider_id')==row['poi_id']),None)
@@ -90,7 +90,7 @@ class Discovery:
             else:
                 eid=evidence(s,json.dumps(row,ensure_ascii=False),'amap','objective')
                 n=add_mention(s,row['name'],'point',eid,row['name']);n['provider_id']=row['poi_id'];n['candidates']=[row]
-                for key in ('name','address','rating','cost','opening_hours','category','typecode','tags','open_status'):
+                for key in ('name','address','rating','cost','opening_hours','category','typecode','tags','open_status','photo','opentime_today'):
                     val=row.get(key);n['attributes'][key]=attribute(s,val,eid,status='known' if val is not None and val!='unknown' else 'unknown')
                 n['spatial']={'map_location':row['location']}
             row={**row,'node_id':n['node_id'],'evidence_refs':n['source_refs']};rows.append(row)
@@ -101,7 +101,7 @@ class Discovery:
             first=next((r for r in rows if r['category']==cat),None)
             if first:diverse.append(first)
         rows=(diverse+[r for r in rows if r not in diverse])[:12]
-        s['last_discovery']={'at':clock,'location':s['position']['location']}
+        s['last_discovery']={'at':clock,'location':deepcopy(s['position']['location'])}
         return {'status':'ok','rows':rows,'rejections':rejections,'manual':manual,'captured_at':now()}
     def autonomous(self,s,rows):
         """Same Agent, fixed candidate set. Extra detail reads are separately accounted."""

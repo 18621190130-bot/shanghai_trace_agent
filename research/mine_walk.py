@@ -48,6 +48,13 @@ def update_progress(s):
     if s['visit_state'] in ('walking','segment'):s['visit_state']='segment' if current.get('kind')=='segment' else 'walking'
 
 class WalkDiscovery(Discovery):
+    def collect(self,s,manual=False):
+        result=super().collect(s,manual)
+        known={s['nodes'][r['node_id']].get('provider_id') for r in s.get('roles',[]) if r['role']=='optional_experience'}
+        if result.get('status')=='ok':
+            result['rejections'] += [{'poi_id':r['poi_id'],'reason':'already_known_from_imported_guide'} for r in result['rows'] if r['poi_id'] in known]
+            result['rows']=[r for r in result['rows'] if r['poi_id'] not in known]
+        return result
     def ready(self,s,manual,clock):
         view=deepcopy(s)
         if view['visit_state']=='segment':view['visit_state']='walking'
@@ -58,6 +65,10 @@ class WalkDiscovery(Discovery):
         pts,_=geometry(s);p=project(s['position']['location'],pts)
         if not p:return {'status':'route_geometry_unknown'}
         origin=s['position']['location'];reentry=p['location']
+        candidate=project(row['location'],pts)
+        on_spine=bool(candidate and candidate['gap']<15 and candidate['along']>=p['along'])
+        # Compare paths to the same forward re-entry when already on the spine.
+        if on_spine:reentry=candidate['location']
         base=self.validator.walk(s,origin,reentry);a=self.validator.walk(s,origin,row['location']);b=self.validator.walk(s,row['location'],reentry)
         if any(x.get('status')!='verified' for x in (base,a,b)):return {'status':'walking_unknown'}
         if not a.get('polyline') or distance({'lng':a['polyline'][-1][0],'lat':a['polyline'][-1][1]},row['location'])>50:return {'status':'entry_unverified'}
@@ -68,7 +79,7 @@ class WalkDiscovery(Discovery):
         if not target:return {'status':'walk_finished'}
         return {'status':'verified','extra_minutes':max(0,round(a['minutes']+b['minutes']-base['minutes'],2)),
             'baseline_minutes':base['minutes'],'inserted_minutes':a['minutes']+b['minutes'],'origin':origin,'reentry':reentry,
-            'reentry_node_id':target,'legs':[a,b],'relation':'on_spine' if (project(row['location'],pts) or {}).get('gap',999)<15 else 'optional_branch'}
+            'reentry_node_id':target,'legs':[a,b],'relation':'on_spine' if on_spine else 'optional_branch'}
     def rank(self,s,snapshot,mode='hybrid'):
         # The shared ranker remains evidence-bound; these are branches, never spine edits.
         result=super().rank(s,snapshot,mode)
