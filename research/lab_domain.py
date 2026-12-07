@@ -107,6 +107,8 @@ def apply_operations(s,operations):
 class Validator:
     def __init__(self,maps):self.maps=maps
     def walk(self,s,a,b):
+        if a and b and a.get('coordinate_system')==b.get('coordinate_system') and abs(a['lat']-b['lat'])<1e-7 and abs(a['lng']-b['lng'])<1e-7:
+            return {'status':'verified','minutes':0.,'distance_m':0.,'polyline':[[a['lng'],a['lat']],[b['lng'],b['lat']]],'roads':[],'basis':'identical_coordinates','retrieved_at':now()}
         key=digest([a,b]);cached=s['walking_cache'].get(key)
         if cached and datetime.now(timezone.utc).timestamp()-cached['cached_at']<1800:return cached['result']
         result=self.maps.walk(a,b)

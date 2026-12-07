@@ -8,7 +8,7 @@ export function siteNavigation({state,t}){
   ${item('explore',t('explore'),zh?'探索':'Explore','compass',state.screen==='curated'?'mobile-active':'')}
   ${item('curated',zh?'精选漫游':'Curated walks','','route')}
   ${item('plan',t('plan'),zh?'规划':'Plan','sparkles')}
-  ${item('route',t('yourWalk'),zh?'漫游':'Walk','route',state.trip?'':'nav-empty-walk')}
+  ${item('route',t('yourWalk'),zh?'漫游':'Walk','route',state.trip||state.minePresent?'':'nav-empty-walk')}
   ${item('me',zh?'我的':'My',zh?'我的':'My','user')}
  </nav>`;
 }

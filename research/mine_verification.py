@@ -78,7 +78,18 @@ class AutoVerifier:
             try:
                 verify_segment(s,n['node_id'],left['node_id'],right['node_id'],[],self.maps)
                 n['spatial']['scope']='context_derived_local_walk';n['spatial']['scope_note']='按攻略顺序及相邻街道推导的局部漫步范围'
-            except ValueError:pass
+            except ValueError:
+                # A final POI may sit off the street. Derive a bounded local street walk
+                # to a real named junction, then let the validator connect to the POI.
+                if right['kind']=='point' and i+1==len(spine)-1:
+                    rows=self.maps.search(n['name']+' 路口')
+                    rows=[r for r in rows if n['name'] in r['name'] and ('交叉口' in r['name'] or '路口' in r['name']) and distance(left['spatial']['entry'],r['location'])>40]
+                    rows.sort(key=lambda r:distance(r['location'],right['spatial']['entry']))
+                    for r in rows[:3]:
+                        eid=evidence(s,json.dumps(r,ensure_ascii=False),'amap','objective');end=add_mention(s,r['name'],'point',eid,r['name']);grounded_point(s,end,r,'provider_named_street_junction')
+                        try:verify_segment(s,n['node_id'],left['node_id'],end['node_id'],[],self.maps)
+                        except ValueError:continue
+                        n['spatial']['scope']='context_derived_local_walk';n['spatial']['scope_note']='按相邻主线推导至真实路口的局部漫步，之后步行前往终点';break
         for role in s.get('roles',[]):
             if role['role']!='optional_experience':continue
             n=s['nodes'][role['node_id']];anchor=s['nodes'].get(role.get('anchor_id'),{})
@@ -86,6 +97,9 @@ class AutoVerifier:
             if n['status']!='verified':self.point(s,n,center)
             if n['status']=='verified' and center:
                 role['association']={'status':'map_proximity','distance_m':round(distance(center,n['spatial']['entry']))}
+        # Low-confidence text on unrelated decorative photos must not force a review
+        # of a spine extracted from the note's original text and verified by maps.
+        s['extraction_review']=any(s['evidence'].get(n['source_refs'][0],{}).get('source')=='ocr' and s['evidence'][n['source_refs'][0]].get('needs_review') for n in spine)
         return Validator(self.maps).propose(s,s['original'],'automatic_import_review')
 
 def initialize_mine(s,ai):
@@ -95,8 +109,11 @@ def initialize_mine(s,ai):
         stop['extra_stay_minutes']=0
         s['roles'].append({'node_id':stop['node_id'],'role':'route_anchor','anchor_id':None,'association':None})
     payload=[{'id':e['id'],'text':e['text'][:20000]} for e in s['evidence'].values() if e['source'] in ('justoneapi','user_text','ocr')]
-    out=ai.structured(s,'optional_experiences',Experiences,{'sources':payload,'spine':[s['nodes'][x['node_id']]['name'] for x in s['original']]},
-        '忠实提取原攻略沿途推荐而非必须停靠的店铺和体验。不得把它们加入主线。名称及引用逐字存在。anchor_name仅引用已有主线名称；没有明确关系返回null。不得从店名编造特色。')
+    try:
+        out=ai.structured(s,'optional_experiences',Experiences,{'sources':payload,'spine':[s['nodes'][x['node_id']]['name'] for x in s['original']]},
+            '忠实提取原攻略沿途推荐而非必须停靠的店铺和体验。不得把它们加入主线。名称及引用逐字存在。anchor_name仅引用已有主线名称；没有明确关系返回null。不得从店名编造特色。')
+    except (RuntimeError,ValueError):
+        s['notices'].append('沿途体验提取暂不可用，继续核验原攻略主线。');return
     for item in out.items:
         if item.evidence_ref not in s['evidence'] or item.quote not in s['evidence'][item.evidence_ref]['text'] or item.name not in item.quote:continue
         if any(n['name']==item.name for n in s['nodes'].values()):continue

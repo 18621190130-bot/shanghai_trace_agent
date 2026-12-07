@@ -97,7 +97,7 @@ class PipelineTests(unittest.TestCase):
         a=node(self.s);b=node(self.s,'乙');p=self.v.propose(self.s,[{'node_id':a['node_id']},{'node_id':b['node_id']}]);self.v.confirm(self.s,p['id'])
         self.s['position']={'location':row()['location'],'accuracy':0};n=node(self.s,'候选');r={**row(), 'node_id':n['node_id']}
         before=active_stops(self.s);result=self.d.detour(self.s,r)
-        self.assertEqual(result['extra_minutes'],5);self.assertEqual(result['reentry_node_id'],a['node_id']);self.assertEqual(before,active_stops(self.s))
+        self.assertEqual(result['extra_minutes'],0);self.assertEqual(result['reentry_node_id'],a['node_id']);self.assertEqual(before,active_stops(self.s))
     def test_no_map_no_recommendation(self):
         a=node(self.s);p=self.v.propose(self.s,[{'node_id':a['node_id']}]);self.v.confirm(self.s,p['id'])
         self.s['position']={'location':row()['location'],'accuracy':0};n=node(self.s,'候选');r={**row(),'node_id':n['node_id'],'evidence_refs':n['source_refs']}

@@ -96,6 +96,8 @@ def create_app(business=None, map_service=None, *, db_path=None):
             openapi_extra={'requestBody':{'required':True,'content':{'application/json':{'schema':APIBody.model_json_schema()}}}})
     router.add_api_route('/api/account/{action}',post_endpoint,methods=['POST'])
     app.include_router(router)
+    from .mine_api import mount_mine
+    mount_mine(app)
 
     @app.get('/openapi.json',include_in_schema=False)
     def schema(request: Request):

@@ -8,6 +8,9 @@ from .lab_domain import evidence,attribute,add_mention,update_node,active_stops,
 from .lab_maps import CATEGORY_TYPES,ADJACENT,distance
 from src.services.opening_hours import resolve_open_status
 
+def business_time(s):
+    return s.get('clock',{}).get('now') if s.get('clock',{}).get('mode')=='simulation' else time.time()
+
 WEIGHTS={'relevance':.40,'novelty':.25,'quality':.20,'detour':.15}
 
 
@@ -69,7 +72,7 @@ class Discovery:
             if last and (clock-last['at']<300 or distance(last['location'],s['position']['location'])<300):return 'throttled'
         return None
     def collect(self,s,manual=False):
-        clock=time.time();reason=self.ready(s,manual,clock)
+        clock=business_time(s);reason=self.ready(s,manual,clock)
         if reason:return {'status':reason,'items':[]}
         cats=set(s['preferences']['include'])
         if s['preferences'].get('adjacent'):cats|={x for c in list(cats) for x in ADJACENT.get(c,[])}
@@ -190,7 +193,7 @@ class Discovery:
             if base_remaining is not None:
                 total_remaining=base_remaining+d['baseline_minutes']+extra+extra_stay
             else:total_remaining=None
-            elapsed=max(0,(time.time()-s.get('walk_started_at',time.time()))/60)
+            elapsed=max(0,(business_time(s)-s.get('walk_started_at',business_time(s)))/60)
             if hard is not None and (total_remaining is None or elapsed+total_remaining>hard):reason='hard_remaining_budget_unverified_or_exceeded'
             if reason:rejections.append({'poi_id':row['poi_id'],'reason':reason});continue
             # One proposed insertion before the same remaining node, never skips route items.
@@ -211,7 +214,7 @@ class Discovery:
         if other:selected.append(other)
         if not selected:selected=results[:1]
         if mode=='distance':selected=results[:2]
-        if s['minutes']-max(0,(time.time()-s.get('walk_started_at',time.time()))/60)<30:selected=selected[:1]
+        if not s.get('free_roam') and s['minutes']-max(0,(business_time(s)-s.get('walk_started_at',business_time(s)))/60)<30:selected=selected[:1]
         return {'mode':mode,'items':selected,'all_scores':results,'rejections':rejections,'degraded':error,
                 'seconds':round(time.monotonic()-started,2),'map_calls':self.maps.calls-before,'model_calls':len(s['usage'])-before_usage,
                 'model_usage':deepcopy(s['usage'][before_usage:]),'monetary_cost':{'status':'unknown_plan_dependent','justoneapi_fen':0},

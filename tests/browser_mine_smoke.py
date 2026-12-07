@@ -1,0 +1,54 @@
+"""Integrated main-site browser acceptance with isolated synthetic provider fixtures."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from src.asgi_server import ASGIServer
+from src.fastapi_app import create_app
+from src.web_app import WebApplication
+from research.mine_service import MineLab
+from research.lab_service import Store
+from research.lab_import import Importer
+from research.lab_ai import AI
+from tests.test_mine_verification import World
+from tests.test_mine_walk import seed
+ROOT=Path(__file__).resolve().parents[1]
+class Reply:
+    def complete(self,messages,tools):
+        name='finish' if messages[-1]['role']=='tool' else 'walk_state'
+        return {'role':'assistant','content':None,'tool_calls':[{'id':name,'type':'function','function':{'name':name,'arguments':'{}'}}]},{}
+SCRIPT=r'''
+const {chromium}=require('./research/node_modules/playwright');const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.locator('[data-action="mode"][data-value="make_it_mine"]').click();await page.locator('.mine-page').waitFor();
+await page.locator('[data-action="mode"][data-value="places_in_mind"]').click();await page.locator('#setup-form').waitFor();await page.locator('[data-action="mode"][data-value="plan_for_me"]').click();assert.equal(await page.locator('#setup-form').count(),1);
+// The private fixture owner is established by the normal session cookie.
+const tid=await page.evaluate(async()=>{const r=await fetch('/api/mine/tasks');const d=await r.json();return d.tasks[0].id});
+await page.evaluate(id=>{localStorage.setItem('tracemate-mine-task',id);localStorage.setItem('tracemate-active-walk','mine')},tid);await page.goto(process.env.MINE_TEST_URL+'/#route');await page.reload();await page.locator('#mine-map').waitFor();
+for(const width of [1440,440,320]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`overflow ${width}`);await page.screenshot({path:`.runtime/research/mine-${width}.png`,fullPage:true});}
+await page.setViewportSize({width:1440,height:1000});await page.locator('[data-mine="start"]').click();await page.waitForFunction(()=>document.querySelector('.mine-heading h1').textContent.includes('跟着主线'));
+await page.locator('[data-mine="chat-toggle"]').first().click();await page.locator('#mine-chat-text').fill('接下来还有多远');await page.locator('#mine-chat-form button').click();await page.waitForFunction(()=>document.querySelectorAll('.mine-chat-history .assistant').length>0);await page.locator('.mine-chat [data-mine="chat-toggle"]').click();
+await page.locator('.mine-debug summary').click();await page.locator('[data-mine="simulation"]').click();await page.locator('#mine-play').waitFor();await page.locator('#mine-speed').selectOption('20');await page.locator('#mine-play').click();await page.waitForTimeout(2500);await page.locator('#mine-play').click();
+const simId=await page.evaluate(()=>localStorage.getItem('tracemate-mine-task'));assert.notEqual(simId,tid);const sim=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),simId);assert.equal(sim.clock.mode,'simulation');assert.ok(sim.position);assert.ok(sim.clock.now>sim.walk_started_at);
+const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position,null);
+await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card').count(),0);assert.deepEqual(errors,[]);await browser.close();console.log('main-site Make it mine: 3 modes, 1440/440/320, free walk, contextual assistant, continuous simulation, isolation, restore passed');
+})().catch(e=>{console.error(e);process.exit(1)});
+'''
+if __name__=='__main__':
+    (ROOT/'.runtime/research').mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'AMAP_API_KEY':'','AMAP_WEB_SERVICE_KEY':'','AMAP_JS_API_KEY':'','DEEPSEEK_API_KEY':'','TRACEMATE_PUBLIC_HOST':'','TRACEMATE_PUBLIC_HOST_FILE':'','RENDER_EXTERNAL_HOSTNAME':''}):
+        business=WebApplication();token,session=business.session();import hashlib
+        owner=hashlib.sha256(token.encode()).hexdigest();lab=MineLab(Store(Path(tmp)/'t.db'),World(),ai=AI(Reply()),importer=Importer(Path(tmp)/'imports'));seed(lab,owner)
+        app=create_app(business);app.state.mine=lab
+        # Bootstrap fixture session, retaining regular request ownership checks.
+        original_session=business.session
+        business.session=lambda supplied=None:original_session(supplied or token)
+        server=ASGIServer(('127.0.0.1',0),app);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        try:
+            result=subprocess.run(['node','-e',SCRIPT],cwd=ROOT,env={**os.environ,'MINE_TEST_URL':f'http://127.0.0.1:{server.server_port}'},timeout=110)
+            if result.returncode:raise SystemExit(result.returncode)
+        finally:server.shutdown();server.server_close();thread.join(5);lab.executor.shutdown()

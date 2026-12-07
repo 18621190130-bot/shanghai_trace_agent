@@ -14,8 +14,8 @@ class Mention(Strict):
 class Extraction(Strict):
     nodes:list[Mention]=Field(max_length=25)
 class Preferences(Strict):
-    include:list[Literal['restaurant','cafe','dessert','bookshop','craft','fashion']]=Field(max_length=6)
-    exclude:list[Literal['restaurant','cafe','dessert','bookshop','craft','fashion']]=Field(max_length=6)
+    include:list[Literal['restaurant','cafe','dessert','bookshop','craft','fashion','art','architecture','photography']]=Field(max_length=9)
+    exclude:list[Literal['restaurant','cafe','dessert','bookshop','craft','fashion','art','architecture','photography']]=Field(max_length=9)
     hard_minutes:int|None=Field(default=None,ge=15,le=600)
     avoid_terms:list[str]=Field(default_factory=list,max_length=10)
     unresolved_constraints:list[str]=Field(default_factory=list,max_length=10)
@@ -24,7 +24,7 @@ class SemanticItem(Strict):
     node_id:str
     poi_id:str
     relevance:float=Field(ge=0,le=1)
-    matched_interests:list[str]=Field(max_length=6)
+    matched_interests:list[str]=Field(max_length=9)
     evidence_refs:list[str]=Field(max_length=8)
     uncertainty:list[str]=Field(default_factory=list,max_length=5)
 class Semantics(Strict):

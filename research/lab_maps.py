@@ -2,6 +2,7 @@
 import os
 import math
 import re
+from urllib.parse import urlsplit
 from dataclasses import asdict
 from datetime import datetime,timezone,timedelta
 from src.providers.amap.client import AmapClient
@@ -14,9 +15,11 @@ from .lab_domain import evidence,attribute,update_node,pool_node,now,digest
 # Amap_poicode V1.06, downloaded from the official taxonomy on 2026-12-07.
 CATEGORY_TYPES={'restaurant':['050100','050200','050300','050400'], 'cafe':['050500'],
  'dessert':['050600','050700','050800'], 'bookshop':['061205'],
- 'craft':['061202'], 'fashion':['061100']}
+ 'craft':['061202'], 'fashion':['061100'],'art':['140200','140400'],
+ 'architecture':['140100','110204','110205','110206','110207'],'photography':['110209','110105']}
 ADJACENT={'restaurant':['cafe','dessert'],'cafe':['dessert','bookshop'],'dessert':['cafe'],
-          'bookshop':['craft','cafe'],'craft':['bookshop','fashion'],'fashion':['craft']}
+          'bookshop':['craft','cafe','art'],'craft':['bookshop','fashion'],'fashion':['craft'],
+          'art':['bookshop','architecture'],'architecture':['art','photography'],'photography':['architecture','cafe']}
 
 
 def classify(code):
@@ -40,6 +43,7 @@ def location(raw):
 
 
 class Maps:
+    fields='business'
     def __init__(self):
         if not os.getenv('AMAP_WEB_SERVICE_KEY') and os.getenv('AMAP_API_KEY'):os.environ['AMAP_WEB_SERVICE_KEY']=os.environ['AMAP_API_KEY']
         self.client=AmapClient(timeout_s=8);self.poi=AmapPoiProvider(self.client);self.walking=AmapWalkingProvider(self.client)
@@ -47,7 +51,7 @@ class Maps:
     def search(self,name):
         self.calls+=1
         try:
-            data=self.client.get('/v5/place/text',{'keywords':name,'region':'上海','city_limit':'true','page_size':10,'page_num':1,'show_fields':'business'})
+            data=self.client.get('/v5/place/text',{'keywords':name,'region':'上海','city_limit':'true','page_size':10,'page_num':1,'show_fields':self.fields})
             return [self.normalize(x) for x in data.get('pois',[]) if self.normalize(x)]
         except Exception:return []
     def normalize(self,x):
@@ -58,24 +62,26 @@ class Maps:
             try:
                 v=float(b.get(key));return v if math.isfinite(v) and 0<=v<=max_ else None
             except (ValueError,TypeError):return None
-        return dict(poi_id=x['id'],name=x['name'],location=loc,address=x.get('address') if isinstance(x.get('address'),str) else None,
+        photos=[p.get('url') for p in x.get('photos',[]) if isinstance(p,dict)] if isinstance(x.get('photos'),list) else []
+        photo=next((u for u in photos if isinstance(u,str) and urlsplit(u).scheme in ('http','https') and any((urlsplit(u).hostname or '').endswith('.'+h) for h in ('amap.com','autonavi.com'))),None)
+        return dict(poi_id=x['id'],name=x['name'],location=loc,address=x.get('address') if isinstance(x.get('address'),str) else None,photo=photo.replace('http:','https:',1) if photo else None,
                     typecode=x.get('typecode'),type=x.get('type'),category=classify(x.get('typecode')),
                     rating=num('rating',5),cost=num('cost'),opening_hours=b.get('opentime_week') or b.get('opentime_today') or None,
                     open_status='closed' if re.search(r'[（(](暂停营业|已关闭|已停业|已歇业)[）)]$',x['name']) else 'unknown',
-                    opentime_today=b.get('opentime_today'),tags=b.get('tag') if isinstance(b.get('tag'),str) else '',entry=location(x.get('entr_location')),
+                    opentime_today=b.get('opentime_today'),tags=b.get('tag') if isinstance(b.get('tag'),str) else '',entry=location(x.get('entr_location') or (x.get('navi') or {}).get('entr_location')),
                     retrieved_at=now())
     def nearby(self,origin,categories,radius=800):
         types=[v for c in categories for v in CATEGORY_TYPES.get(c,[])]
         if not types:return []
         self.calls+=1
         try:
-            d=self.client.get('/v5/place/around',{'location':Location(**origin).amap_value(),'types':'|'.join(types),'radius':radius,'show_fields':'business','page_size':25,'page_num':1,'sortrule':'distance'})
+            d=self.client.get('/v5/place/around',{'location':Location(**origin).amap_value(),'types':'|'.join(types),'radius':radius,'show_fields':self.fields,'page_size':25,'page_num':1,'sortrule':'distance'})
             return [self.normalize(x) for x in d.get('pois',[]) if self.normalize(x)]
         except Exception:return []
     def detail(self,pid):
         self.calls+=1
         try:
-            d=self.client.get('/v5/place/detail',{'id':pid,'show_fields':'business'})
+            d=self.client.get('/v5/place/detail',{'id':pid,'show_fields':self.fields})
             return next((self.normalize(x) for x in d.get('pois',[]) if x.get('id')==pid),None)
         except Exception:return None
     def walk(self,a,b):

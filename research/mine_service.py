@@ -1,0 +1,155 @@
+"""Make it mine adapter: shared research services, independent task persistence."""
+from copy import deepcopy
+import hashlib
+import json
+import time
+from urllib.parse import urlsplit
+from .lab_service import Lab,Store
+from .lab_maps import Maps
+from .lab_domain import evidence,active_stops
+from .mine_verification import AutoVerifier,initialize_mine
+from .providers import ROOT
+from .mine_walk import WalkDiscovery,update_progress,business_time,geometry
+from .lab_server import Command,Position
+from pydantic import Field
+from typing import Literal
+
+class WalkStart(Command):
+    manual:bool=False
+class BranchCommand(Command):
+    node_id:str
+class WalkPosition(Position):
+    elapsed:float=Field(default=0,ge=0,le=120,allow_inf_nan=False)
+class Simulate(Command):
+    operation:Literal['fork','reset']='fork'
+class WalkChat(Command):
+    text:str=Field(min_length=1,max_length=1500)
+
+class CachedMaps(Maps):
+    fields='business,photos,navi'
+    def __init__(self,store):super().__init__();self.store=store
+    def cached(self,kind,args,fn,ttl=86400):
+        key=hashlib.sha256(json.dumps([kind,args],sort_keys=True).encode()).hexdigest()
+        with self.store.db() as c:
+            c.execute('CREATE TABLE IF NOT EXISTS mine_map_cache(key TEXT PRIMARY KEY,payload TEXT,at REAL)')
+            row=c.execute('SELECT payload,at FROM mine_map_cache WHERE key=?',(key,)).fetchone()
+        if row and time.time()-row[1]<ttl:return json.loads(row[0])
+        result=fn()
+        if result and (not isinstance(result,dict) or result.get('status')!='unknown'):
+            with self.store.db() as c:c.execute('INSERT OR REPLACE INTO mine_map_cache VALUES(?,?,?)',(key,json.dumps(result,ensure_ascii=False),time.time()))
+        return result
+    def search(self,name):return self.cached('search',name,lambda:super(CachedMaps,self).search(name))
+    def walk(self,a,b):return self.cached('walk',[a,b],lambda:super(CachedMaps,self).walk(a,b),1800)
+    def detail(self,pid):return self.cached('detail',pid,lambda:super(CachedMaps,self).detail(pid))
+    def nearby(self,*args):return self.cached('nearby',args,lambda:super(CachedMaps,self).nearby(*args),300)
+    def services(self,origin,category):
+        def request():
+            self.calls+=1
+            data=self.client.get('/v5/place/around',{'location':f"{origin['lng']},{origin['lat']}",'types':{'toilet':'200300','convenience':'060200'}[category],'radius':1000,'page_size':10,'sortrule':'distance','show_fields':self.fields})
+            return [r for x in data.get('pois',[]) if (r:=self.normalize(x))]
+        return self.cached('services',[origin,category],request,300)
+
+class MineLab(Lab):
+    def __init__(self,store=None,maps=None,**kw):
+        store=store or Store(ROOT/'data/private/make_it_mine.sqlite3')
+        super().__init__(store,maps or CachedMaps(store),**kw)
+        self.discovery=WalkDiscovery(self.maps,self.ai,self.validator)
+        self.schemas={'start':WalkStart,'access':Command,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat}
+        with store.db() as c:c.execute('CREATE TABLE IF NOT EXISTS mine_owners(task_id TEXT PRIMARY KEY,owner TEXT NOT NULL)')
+    def owned_new(self,owner):
+        s=self.new();s.update(mode='make_it_mine',free_roam=True,mine_status='importing',roles=[],chat=[],branch=None,clock={'mode':'real','now':None},spine_progress_m=0)
+        self.store.save(s,s['revision'])
+        with self.store.db() as c:c.execute('INSERT INTO mine_owners VALUES(?,?)',(s['id'],owner))
+        return s
+    def check_owner(self,owner,tid):
+        with self.store.db() as c:r=c.execute('SELECT 1 FROM mine_owners WHERE owner=? AND task_id=?',(owner,tid)).fetchone()
+        if not r:raise KeyError('task_not_found')
+    def owned_recent(self,owner):
+        with self.store.db() as c:rows=c.execute('SELECT t.id FROM lab_tasks t JOIN mine_owners o ON o.task_id=t.id WHERE o.owner=? ORDER BY t.updated DESC LIMIT 20',(owner,)).fetchall()
+        return [{'id':r[0],'status':self.store.get(r[0]).get('mine_status','review')} for r in rows]
+    def dispatch(self,s,action,a):
+        if action=='import':
+            super().dispatch(s,action,a);initialize_mine(s,self.ai);AutoVerifier(self.maps).run(s);s['mine_status']='review';return
+        if action=='verify':AutoVerifier(self.maps).run(s);return
+        if action=='preferences':
+            # Experience preferences never mutate the spine.
+            before=deepcopy(s['original']);super().dispatch(s,action,a)
+            assert s['original']==before
+            include=s['preferences']['include'];exclude=s['preferences']['exclude']
+            for role in s.get('roles',[]):
+                if role['role']=='optional_experience':
+                    category=s['nodes'][role['node_id']]['attributes'].get('category',{}).get('value')
+                    role['preference_score']=1 if category in include else 0;role['excluded']=category in exclude
+            s['active_discovery']=a.get('enabled',True);return
+        if action=='confirm':
+            walking=s.get('mine_status')=='walking';super().dispatch(s,action,a);s['mine_status']='walking' if walking else 'ready';return
+        if action=='access':
+            if not s.get('position') or not active_stops(s):raise ValueError('请先定位并确认路线')
+            dest=s['nodes'][active_stops(s)[0]['node_id']]['spatial']['entry'];origin=s['position']['location'];path=self.validator.walk(s,origin,dest)
+            if path['status']!='verified':raise ValueError('接入路线暂不可用')
+            s['branch']={'kind':'start_access','origin':origin,'destination':dest,'segments':[path],'availability':'AVAILABLE','phase':'outbound'};return
+        if action=='start':
+            r=self.validator.validate(s,active_stops(s))
+            if not r['passed']:raise ValueError('路线已变化，请重新核验')
+            from .lab_maps import distance
+            first=s['nodes'][active_stops(s)[0]['node_id']]['spatial']['entry']
+            if not a['manual'] and (not s.get('position') or distance(s['position']['location'],first)>100):raise ValueError('请先前往起点，或主动确认从这里开始')
+            s.update(mine_status='walking',walk_started_at=business_time(s),branch=None);return
+        if action=='position':
+            if s['clock']['mode']=='simulation':
+                if a['mode']!='simulation':raise ValueError('模拟与真实会话隔离')
+                s['clock']['now']+=a.get('elapsed',0)
+            elif a['mode']!='gps':raise ValueError('请先创建模拟会话')
+            super().dispatch(s,action,a);update_progress(s)
+            if s['mine_status']=='walking' and not s.get('branch') and time.monotonic()-s.get('last_api_trigger_real',0)>20:
+                s['last_api_trigger_real']=time.monotonic()
+                super().dispatch(s,'discover',{'manual':False,'mode':'hybrid'})
+            return
+        if action=='state':
+            # The business start time must not be replaced by wall time during simulation.
+            start=s.get('walk_started_at');super().dispatch(s,action,a)
+            if start is not None:s['walk_started_at']=start
+            return
+        if action=='branch':
+            n=s['nodes'].get(a['node_id'])
+            if not n or n['status']!='verified':raise ValueError('此地点尚未核验')
+            row=next((x['row'] for x in s['recommendations'] if x['node_id']==n['node_id']),None)
+            if row is None:row={'node_id':n['node_id'],'poi_id':n.get('provider_id'),'location':n['spatial']['entry'],'name':n['name']}
+            d=self.discovery.detour(s,row)
+            if d['status']!='verified':raise ValueError('支线路径暂不可用')
+            s['branch']={'kind':'nearby_detour','node_id':n['node_id'],'origin':d['origin'],'destination':row['location'],'segments':[d['legs'][0]],'return_path':d['legs'][1], 'reentry':d['reentry'],'availability':'AVAILABLE','phase':'outbound','extra_minutes':d['extra_minutes']}
+            s['visit_state']='heading_to_discovery';s['history'].append({'node_id':n['node_id'],'poi_id':n.get('provider_id'),'category':n['attributes'].get('category',{}).get('value'),'tags':'','action':'accept','at':business_time(s)})
+            return
+        if action=='return':
+            b=s.get('branch')
+            if not b or not b.get('reentry') or not s.get('position'):raise ValueError('没有可返回的探索支线')
+            p=self.validator.walk(s,s['position']['location'],b['reentry'])
+            if p['status']!='verified':raise ValueError('返回路径暂不可用，保留当前支线')
+            b.update(kind='return_to_route',phase='returning',origin=s['position']['location'],destination=b['reentry'],segments=[p]);return
+        if action=='cancel_branch':s['branch']=None;s['visit_state']='walking';return
+        if action=='end':s['mine_status']='ended';s['branch']=None;s['active_discovery']=False;return
+        if action=='feedback':
+            if a['feedback']=='accept':return self.dispatch(s,'branch',a)
+            super().dispatch(s,action,a)
+            s['history'][-1]['at']=business_time(s)
+            if a['feedback']=='reject':s['cooldown_until']=business_time(s)+600
+            return
+        if action=='chat':
+            from .mine_assistant import converse
+            return converse(self,s,a['text'])
+        return super().dispatch(s,action,a)
+    def fork_simulation(self,s,owner):
+        out=self.owned_new(owner);identity={k:out[k] for k in ('id','revision')};out=deepcopy(s);out.update(identity)
+        for n in out['nodes'].values():n['task_id']=out['id']
+        out.update(simulation_of=s.get('simulation_of') or s['id'],clock={'mode':'simulation','now':time.time()},progress=[],spine_progress_m=0.,history=[],recommendations=[],branch=None,last_discovery=None,cooldown_until=0,job=None,proposals={},last_api_trigger_real=0)
+        out['walk_started_at']=out['clock']['now'];out['mine_status']='walking';self.store.save(out,out['revision']);return out
+
+def public_task(s,debug=False):
+    out=deepcopy(s)
+    if not debug:
+        for key in ('walking_cache','trace','usage','evidence','last_snapshot','comparisons'):out.pop(key,None)
+        for n in out['nodes'].values():
+            n.pop('quote',None)
+            # Expose attributable facts, not raw third-party responses.
+        out.pop('import_result',None)
+    return out
