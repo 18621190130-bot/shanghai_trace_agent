@@ -51,9 +51,17 @@ for(const lang of ['en','zh']){
   }
  }
 }
-// The private fixture owner is established by the normal session cookie.
-const tid=await page.evaluate(async()=>{const r=await fetch('/api/mine/tasks');const d=await r.json();return d.tasks[0].id});
-await page.evaluate(id=>{localStorage.setItem('tracemate-mine-task',id);localStorage.setItem('tracemate-active-walk','mine')},tid);await page.goto(process.env.MINE_TEST_URL+'/#route');await page.reload();await page.locator('#mine-map').waitFor();
+// A historical ready guide must never take over either entry point.
+await page.locator('#mine-share').waitFor();await page.goto(process.env.MINE_TEST_URL+'/#route');
+assert.equal(await page.locator('#mine-map').count(),0);
+await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.locator('#mine-share').waitFor();
+// Supply the verified offline fixture as the response to this explicit import.
+const tid=await page.evaluate(async()=>(await(await fetch('/api/mine/tasks')).json()).tasks[0].id);
+await page.route('**/api/mine/tasks/*/import',async route=>{
+ const response=await page.request.get(process.env.MINE_TEST_URL+'/api/mine/tasks/'+tid);
+ await route.fulfill({json:await response.json()});
+});
+await page.locator('#mine-share').fill('offline fixture');await page.locator('[data-mine=import]').click();await page.locator('#mine-map').waitFor();
 for(const width of [1440,440,320]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`overflow ${width}`);await page.screenshot({path:`.runtime/research/mine-${width}.png`,fullPage:true});}
 await page.setViewportSize({width:1440,height:1000});
 const map=await page.locator('.mine-map-shell').boundingBox(),panel=await page.locator('.mine-panel').boundingBox();assert.ok(panel.x+panel.width<=map.x+1);
@@ -79,7 +87,9 @@ await page.locator('.mine-debug summary').click();await page.locator('[data-mine
 const simId=await page.evaluate(()=>localStorage.getItem('tracemate-mine-task'));assert.notEqual(simId,tid);const sim=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),simId);assert.equal(sim.clock.mode,'simulation');assert.ok(sim.position);assert.ok(sim.clock.now-sim.walk_started_at>=300);console.log('Automatic discovery',JSON.stringify({elapsed:sim.clock.now-sim.walk_started_at,metres:sim.spine_progress_m,count:sim.recommendations.length}));
 await page.locator('.mine-discovery [data-mine="branch"]').first().waitFor();await page.locator('.mine-discovery [data-mine="branch"]').first().click();await page.locator('[data-mine="return"]').waitFor();await page.locator('[data-mine="return"]').click();await page.waitForFunction(()=>document.querySelector('.mine-branch strong')?.textContent.match(/返回主线|Returning/));await page.locator('[data-mine="cancel_branch"]').click();await page.waitForFunction(()=>!document.querySelector('[data-mine="return"]'));
 const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position.mode,'gps');
-await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card').count(),0);assert.deepEqual(errors,[]);await browser.close();console.log('main-site Make it mine: 3 modes, 1440/440/320, free walk, contextual assistant, continuous simulation, discovery branch/return/cancel, isolation, restore passed');
+await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');
+await page.goto(process.env.MINE_TEST_URL+'/#route');await page.locator('#mine-map').waitFor();assert.equal(await page.locator('#mine-share').count(),0);
+assert.deepEqual(errors,[]);await browser.close();console.log('main-site Make it mine: 3 modes, 1440/440/320, free walk, contextual assistant, continuous simulation, discovery branch/return/cancel, isolation, restore passed');
 })().catch(e=>{console.error(e);process.exit(1)});
 '''
 if __name__=='__main__':
