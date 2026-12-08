@@ -56,25 +56,42 @@ class WalkDiscovery(Discovery):
         known={s['nodes'][r['node_id']].get('provider_id') for r in s.get('roles',[]) if r['role']=='optional_experience'}
         if result.get('status')=='ok':
             result['rejections'] += [{'poi_id':r['poi_id'],'reason':'already_known_from_imported_guide'} for r in result['rows'] if r['poi_id'] in known]
-            result['rows']=[r for r in result['rows'] if r['poi_id'] not in known]
+            logged=s.get('discovery_log',{})
+            result['rows']=[r for r in result['rows'] if r['poi_id'] not in known
+                            and logged.get(r['node_id'],{}).get('status') not in ('passed','no_longer_on_route')]
         return result
     def ready(self,s,manual,clock):
         view=deepcopy(s)
         if view['visit_state']=='segment':view['visit_state']='walking'
         if s.get('branch') and not manual:return 'branch_active'
         return super().ready(view,manual,clock)
-    def detour(self,s,row):
+    def opportunity(self,s,row):
+        fix=s.get('position')
+        if not fix or fix['accuracy']>50:return None
+        pts,_=geometry(s);p=project(fix['location'],pts);candidate=project(row['location'],pts)
+        if not p or not candidate or p['gap']>60 or candidate['gap']>180:return None
+        front=max(p['along'],s.get('spine_progress_m',0))
+        if p['along']<front-max(25,fix['accuracy']) or candidate['along']<=front+max(10,fix['accuracy']):return None
+        return pts,p,candidate,front
+
+    def detour(self,s,row,forward_only=True):
         if not s.get('position'):return {'status':'location_required'}
         pts,_=geometry(s);p=project(s['position']['location'],pts)
         if not p:return {'status':'route_geometry_unknown'}
         origin=s['position']['location'];reentry=p['location']
         candidate=project(row['location'],pts)
+        opportunity=self.opportunity(s,row) if forward_only else None
+        if forward_only and not opportunity:return {'status':'not_ahead'}
         on_spine=bool(candidate and candidate['gap']<15 and candidate['along']>=p['along'])
         # Compare paths to the same forward re-entry when already on the spine.
-        if on_spine:reentry=candidate['location']
+        if opportunity or on_spine:reentry=candidate['location']
         base=self.validator.walk(s,origin,reentry);a=self.validator.walk(s,origin,row['location']);b=self.validator.walk(s,row['location'],reentry)
         if any(x.get('status')!='verified' for x in (base,a,b)):return {'status':'walking_unknown'}
         if not a.get('polyline') or distance({'lng':a['polyline'][-1][0],'lat':a['polyline'][-1][1]},row['location'])>50:return {'status':'entry_unverified'}
+        if opportunity:
+            for lng,lat in a['polyline']+b.get('polyline',[]):
+                q=project({'lng':lng,'lat':lat},pts)
+                if q['gap']<25 and q['along']<opportunity[3]-20:return {'status':'path_backtracks'}
         n=pool_node(s,row['node_id']);n['spatial'].update(entry=row['location'],entry_basis='amap_walking_endpoint')
         n['source_refs'].append(evidence(s,json.dumps({'outbound':a,'return':b,'reentry':reentry}),'amap_walking','objective'))
         n['valid_until']=(datetime.now(timezone.utc)+timedelta(minutes=30)).isoformat();update_node(s,n,'verified')

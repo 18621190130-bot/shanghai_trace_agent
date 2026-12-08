@@ -28,6 +28,7 @@ def converse(lab,s,text):
             except ValueError:responses.append('步行路径暂不可用。')
             return finish(s,responses)
     definitions=[('walk_state',Empty,'读取当前位置、所在街段、剩余主线、已走进度与用户偏好'),
+        ('discovery_history',Empty,'用户询问之前的沿途发现时列出本次漫游记录'),
         ('find_nearby',Search,'响应用户明确需求，查附近真实地点，不包装成偶遇'),
         ('discover',Empty,'用户主动询问探索时执行混合推荐'),
         ('preview_branch',Place,'预览去指定已核验节点的支线，不能自动接受'),
@@ -57,6 +58,9 @@ def converse(lab,s,text):
                 if name=='walk_state':
                     value=state(s);responses.append(f"主线剩余约 {round(s.get('remaining_distance_m',0))} 米。" if 'remaining_distance_m' in s else '还没有足够的定位信息计算剩余路程。')
                     if s.get('remaining_minutes_estimate') is not None:responses.append(f"按已核验主线与进度估算，还需约 {s['remaining_minutes_estimate']} 分钟纯步行，停留时间另计。")
+                elif name=='discovery_history':
+                    value=[{**item,'name':s['nodes'][item['node_id']]['name']} for item in s.get('discovery_log',{}).values()]
+                    responses.append('本次沿途发现：'+'、'.join(item['name'] for item in value) if value else '本次还没有沿途发现记录。')
                 elif name=='find_nearby':
                     if not s.get('position'):raise ValueError('请先定位，或使用模拟会话')
                     rows=lab.maps.services(s['position']['location'],args.category) if args.category in ('toilet','convenience') else lab.maps.nearby(s['position']['location'],[args.category],800)
@@ -66,7 +70,7 @@ def converse(lab,s,text):
                         from .mine_verification import AutoVerifier
                         # Search identity is provider-issued; still verify the walk endpoint before navigation.
                         grounded_point(s,n,r,'provider_search_location_only');n['status']='pending'
-                        d=lab.discovery.detour(s,{**r,'node_id':n['node_id']})
+                        d=lab.discovery.detour(s,{**r,'node_id':n['node_id']},forward_only=False)
                         if d['status']=='verified':items.append({'node_id':n['node_id'],'name':r['name'],'row':r,'detour':d})
                     items.sort(key=lambda item:item['detour']['legs'][0]['minutes'])
                     distinct=[]
@@ -80,7 +84,7 @@ def converse(lab,s,text):
                 elif name=='preview_branch':
                     n=s['nodes'].get(args.node_id)
                     if not n or n['status']!='verified':raise ValueError('请先核验这个地点')
-                    value=lab.discovery.detour(s,{'node_id':n['node_id'],'location':n['spatial']['entry']})
+                    value=lab.discovery.detour(s,{'node_id':n['node_id'],'location':n['spatial']['entry']},forward_only=False)
                     if value['status']!='verified':raise ValueError('步行路径暂不可用')
                     s['branch_preview']={'node_id':n['node_id'],**value};responses.append(f"去{n['name']}并返回主线，额外步行约{value['extra_minutes']}分钟。请确认是否前往。")
                 elif name=='propose_route':
@@ -112,6 +116,8 @@ def finish(s,responses):
         elif '纯步行' in message:english.append(f"Estimated walking time: {s.get('remaining_minutes_estimate')} minutes, excluding stops.")
         elif '足够的定位' in message:english.append('Location is needed to estimate the remaining walk.')
         elif '找到' in message and s.get('assistant_places'):english.append('Nearby options are shown on the map, ordered by walking time.')
+        elif message.startswith('本次沿途发现') or message=='本次还没有沿途发现记录。':
+            english.append('Open “Discoveries from this walk” to see earlier suggestions.' if s.get('discovery_log') else 'No discoveries have been shown on this walk yet.')
         elif '沿途体验' in message:english.append(f"{len(s['recommendations'])} suggestions are available along your walk.")
         elif '额外步行' in message and s.get('branch_preview'):english.append(f"The preview adds about {s['branch_preview']['extra_minutes']} minutes. Confirm to start the detour.")
         elif '方案' in message:english.append('Review the proposed changes before confirming.' if s['proposals'] else 'No verified change is available.')

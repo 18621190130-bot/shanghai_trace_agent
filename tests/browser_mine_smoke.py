@@ -20,7 +20,7 @@ ROOT=Path(__file__).resolve().parents[1]
 class NearbyWorld(World):
     def nearby(self,*args):
         from tests.test_lab_pipeline import row
-        r=row();r['location']={'lat':31.205,'lng':121.404,'coordinate_system':'GCJ02'};return [r]
+        r=row();r['location']={'lat':31.2005,'lng':121.409,'coordinate_system':'GCJ02'};return [r]
     def services(self,origin,category):
         from tests.test_lab_pipeline import row
         return [{**row(),'name':'公共厕所','poi_id':str(i),'location':{'lng':121.404,'lat':31.202,'coordinate_system':'GCJ02'}} for i in range(3)]
@@ -73,10 +73,13 @@ for(const width of [1440,440,320]){await page.setViewportSize({width,height:900}
 await page.setViewportSize({width:1440,height:1000});
 const map=await page.locator('.mine-map-shell').boundingBox(),panel=await page.locator('.mine-panel').boundingBox();assert.ok(panel.x+panel.width<=map.x+1);
 assert.equal(await page.locator('[data-mine=access]').count(),0);
+await page.evaluate(()=>{window.originalWatch=navigator.geolocation.watchPosition.bind(navigator.geolocation);
+ navigator.geolocation.watchPosition=(ok,err)=>{setTimeout(()=>err({code:1}),5);return 0;};});
 await page.locator('[data-mine=start]').click();await page.locator('[data-mine=access]').waitFor();
+await page.locator('.smart-start [role=status]').waitFor();
 await page.locator('[data-mine=back-preview]').click();await page.locator('#mine-adjust').waitFor();
 await page.locator('[data-mine=start]').click();
-await page.evaluate(()=>{window.originalWatch=navigator.geolocation.watchPosition.bind(navigator.geolocation);});
+
 for(const code of [1,3]){
  await page.evaluate(code=>{navigator.geolocation.watchPosition=(ok,err)=>{setTimeout(()=>err({code}),5);return 0;};},code);
  await page.locator('[data-mine="access"]').click();
@@ -85,7 +88,7 @@ for(const code of [1,3]){
 }
 await page.evaluate(()=>navigator.geolocation.watchPosition=window.originalWatch);
 await page.context().grantPermissions(['geolocation']);await page.context().setGeolocation({latitude:31.2,longitude:121.4,accuracy:8});
-await page.locator('[data-mine="access"]').click();await page.locator('.mine-branch').waitFor();
+await page.locator('[data-mine="access"]').click();await page.waitForFunction(async id=>(await(await fetch('/api/mine/tasks/'+id)).json()).branch?.kind==='start_access',tid);
 await page.locator('[data-mine="arrive"]').click();await page.locator('[data-mine=end]').waitFor();
 await page.locator('[data-mine="chat-toggle"]').first().click();for(const [i,query] of ['附近厕所在哪里','怎么走','接下来还有多远'].entries()){
  await page.locator('#mine-chat-text').fill(query);await page.locator('#mine-chat-form button').click();
@@ -96,6 +99,11 @@ await page.locator('[data-mine="chat-toggle"]').first().click();for(const [i,que
 await page.locator('.mine-chat [data-mine="chat-toggle"]').click();
 await page.locator('.mine-debug summary').click();await page.locator('[data-mine="simulation"]').click();await page.locator('#mine-play').waitFor();await page.locator('#mine-speed').selectOption('20');await page.locator('#mine-play').click();await page.locator('#mine-kmh').fill('7');await page.locator('#mine-kmh').press('Tab');await page.waitForFunction(()=>document.querySelector('.mine-discovery [data-mine="branch"]'),{},{timeout:110000});await page.locator('#mine-play').click();
 const simId=await page.evaluate(()=>localStorage.getItem('tracemate-mine-task'));assert.notEqual(simId,tid);const sim=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),simId);assert.equal(sim.clock.mode,'simulation');assert.ok(sim.position);assert.ok(sim.clock.now-sim.walk_started_at>=300);console.log('Automatic discovery',JSON.stringify({elapsed:sim.clock.now-sim.walk_started_at,metres:sim.spine_progress_m,count:sim.recommendations.length}));
+const card=page.locator('.mine-discovery');assert.equal(await card.count(),1);
+await card.scrollIntoViewIfNeeded();
+await page.mouse.move(4,4);await page.evaluate(()=>document.activeElement?.blur());
+await page.locator('[data-mine=expand-discovery]').waitFor({timeout:22000});
+await page.locator('[data-mine=expand-discovery]').click();await card.waitFor();
 await page.locator('.mine-discovery [data-mine="branch"]').first().waitFor();await page.locator('.mine-discovery [data-mine="branch"]').first().click();await page.locator('[data-mine="return"]').waitFor();await page.locator('[data-mine="return"]').click();await page.waitForFunction(()=>document.querySelector('.mine-branch strong')?.textContent.match(/返回主线|Returning/));await page.locator('[data-mine="cancel_branch"]').click();await page.waitForFunction(()=>!document.querySelector('[data-mine="return"]'));
 const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position.mode,'gps');
 await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');

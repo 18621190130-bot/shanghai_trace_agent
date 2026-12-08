@@ -70,7 +70,7 @@ class AcceptanceTests(unittest.TestCase):
 
     def test_access_fix_rejects_imprecise_location(self):
         with self.assertRaisesRegex(ValueError,'gpsLowQuality'):
-            self.lab.dispatch(self.s,'access_fix',{'accuracy':100})
+            self.lab.dispatch(self.s,'access_fix',{'accuracy':5001})
         self.assertIsNone(self.s['position'])
 
     def test_no_preferences_still_queries_nearby(self):

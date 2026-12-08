@@ -17,3 +17,17 @@ test('place names use verified official English when available and the map name 
  n.attributes.official_name_en={status:'known',value:'Official Store'};
  assert.equal(placeName(n,'en'),'Official Store');assert.equal(placeName(n,'zh'),'店家中文名');
 });
+
+test('guide preview presents its sequence and confirmation once',()=>{
+ const n={node_id:'a',name:'武康路',kind:'segment',status:'verified',attributes:{}};
+ const stops=[{node_id:'a'}];
+ const task={mine_status:'review',versions:[],proposals:{test:{id:'test',stops,validation:{passed:true,distance_m:1400,walking_minutes:20}}},original:stops,roles:[],nodes:{a:n},preferences:{include:[]}};
+ const html=mineView({task,state:{screen:'plan',lang:'en'}});
+ assert.match(html,/<header class="mine-heading"><h1>Your guide<\/h1><p>Wukang Road/);
+ assert.equal((html.match(/data-mine="confirm"/g)||[]).length,1);
+ assert.match(html,/<div class="mine-start"><button[^>]+data-mine="confirm"/);
+ assert.doesNotMatch(html,/<h2>Route preview/);
+ const empty=mineView({state:{screen:'plan',lang:'en'}});
+ assert.match(empty,/Choose files/);
+ assert.doesNotMatch(empty,/选择文件/);
+});

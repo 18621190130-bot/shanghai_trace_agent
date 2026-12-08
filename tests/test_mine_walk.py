@@ -44,6 +44,24 @@ class WalkTests(unittest.TestCase):
         e=evidence(s,'支线店铺');n=add_mention(s,'支线店铺','point',e,'支线店铺');n['spatial']={'entry':{'lat':31.205,'lng':121.405,'coordinate_system':'GCJ02'},'entry_basis':'synthetic_fixture'};update_node(s,n,'verified')
         self.lab.dispatch(s,'branch',{'node_id':n['node_id']});self.assertEqual(active_stops(s),before);self.assertIsNotNone(s['branch']['reentry'])
         self.lab.dispatch(s,'return',{});self.assertEqual(s['branch']['phase'],'returning');self.lab.dispatch(s,'cancel_branch',{});self.assertEqual(active_stops(s),before)
+    def test_discovery_requires_forward_route_and_archives_after_passing(self):
+        s=self.s
+        s['mine_status']='walking'
+        pos=lambda lng:{'lng':lng,'lat':31.2,'coordinate_system':'GCJ02'}
+        s['position']={'location':pos(121.405),'accuracy':8}
+        update_progress(s)
+        self.assertIsNone(self.lab.discovery.opportunity(s,{'location':pos(121.402)}))
+        row={'location':pos(121.408)}
+        self.assertIsNotNone(self.lab.discovery.opportunity(s,row))
+        node_id=s['original'][1]['node_id']
+        s['recommendations']=[{'node_id':node_id,'row':row,'detour':{'origin':pos(121.405),'extra_minutes':2}}]
+        s['position']['location']=pos(121.409)
+        update_progress(s)
+        self.lab.refresh_discoveries(s)
+        self.assertEqual(s['recommendations'],[])
+        self.assertEqual(s['discovery_log'][node_id]['status'],'passed')
+        self.assertEqual(s['history'],[])
+
     def test_no_position_smart_start_is_safe(self):
         with self.assertRaises(ValueError):self.lab.dispatch(self.s,'access',{})
         self.lab.dispatch(self.s,'start',{'manual':True});self.assertEqual(self.s['mine_status'],'walking')

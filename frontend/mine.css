@@ -19,3 +19,26 @@
 .mine-itinerary .mine-node~.mine-node,.mine-itinerary .mine-node~details{margin-inline-start:18px}
 .mine-panel-body>.eyebrow{color:var(--muted)}
 #mine-map .route-marker.selected .marker-label{display:block;visibility:visible;opacity:1}
+
+.mine-walk-layout.mine-page{max-width:none;padding:0}
+.mine-walk-layout .mine-workspace{height:calc(100dvh - var(--header-height,72px));border:0;border-radius:0;grid-template-columns:minmax(345px,40%) minmax(0,1fr)}
+.mine-walk-layout .mine-panel-body{padding:0}
+.mine-walk-layout .mine-panel-body>section:not(.smart-start),.mine-walk-layout .mine-panel-body>details,.mine-walk-layout .mine-panel-body>.mine-start,.mine-walk-layout .mine-panel-body>label{margin-inline:32px}
+.mine-walk-layout .route-heading{border-bottom:1px solid var(--line)}
+.mine-walk-layout .smart-start h2{margin:0}
+.mine-heading p{font-size:clamp(1rem,1.6vw,1.35rem);font-weight:600;color:var(--ink)}
+.smart-origin-actions,.smart-arrival-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.smart-origin-actions button{flex:0 1 auto}
+.smart-arrival-actions{margin-top:10px}
+.smart-arrival-actions p{width:100%;margin:0}
+.mine-page .mine-file-input{position:absolute;width:1px!important;height:1px;opacity:0;padding:0!important}
+.mine-file-button{cursor:pointer}
+label:focus-within .mine-file-button{outline:2px solid currentColor}
+.mine-chat .mine-discovery-log{max-height:25%;overflow:auto}
+.mine-discovery a{font-size:.875rem}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse){
+ .mine-walk-layout .mine-workspace{height:calc(100dvh - 145px);min-height:380px}
+ .mine-walk-layout .mine-panel-body>section:not(.smart-start),.mine-walk-layout .mine-panel-body>details,.mine-walk-layout .mine-panel-body>.mine-start,.mine-walk-layout .mine-panel-body>label{margin-inline:16px}
+ .smart-origin-actions{display:grid;grid-template-columns:1fr 1fr}
+ .smart-origin-actions button{margin:0}
+}
