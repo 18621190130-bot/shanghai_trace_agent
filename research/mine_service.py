@@ -14,6 +14,9 @@ from .lab_server import Command,Position,Compare
 from pydantic import Field
 from typing import Literal
 
+class AccessFix(Position):
+    mode:Literal['gps']='gps'
+
 class WalkStart(Command):
     manual:bool=False
 class BranchCommand(Command):
@@ -23,6 +26,8 @@ class WalkPosition(Position):
 class Simulate(Command):
     operation:Literal['fork','reset']='fork'
 class WalkChat(Command):
+    language:Literal['en','zh']='zh'
+    request_id:str|None=Field(default=None,max_length=80)
     text:str=Field(min_length=1,max_length=1500)
 
 class CachedMaps(Maps):
@@ -55,7 +60,7 @@ class MineLab(Lab):
         store=store or Store(ROOT/'data/private/make_it_mine.sqlite3')
         super().__init__(store,maps or CachedMaps(store),**kw)
         self.discovery=WalkDiscovery(self.maps,self.ai,self.validator)
-        self.schemas={'start':WalkStart,'access':Command,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare}
+        self.schemas={'start':WalkStart,'access':Command,'access_fix':AccessFix,'preview':BranchCommand,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare}
         with store.db() as c:c.execute('CREATE TABLE IF NOT EXISTS mine_owners(task_id TEXT PRIMARY KEY,owner TEXT NOT NULL)')
     def owned_new(self,owner):
         s=self.new();s.update(mode='make_it_mine',free_roam=True,mine_status='importing',roles=[],chat=[],branch=None,clock={'mode':'real','now':None},spine_progress_m=0)
@@ -91,6 +96,10 @@ class MineLab(Lab):
             s['branch_preview']=None;s['branch']=None;s['on_spine_experience']=None
             if walking:s['spine_progress_m']=0;update_progress(s)
             return
+        if action=='access_fix':
+            if s['clock']['mode']=='simulation' or a['accuracy']>50:raise ValueError('gpsLowQuality')
+            super().dispatch(s,'position',a)
+            return self.dispatch(s,'access',{})
         if action=='access':
             if not s.get('position') or not active_stops(s):raise ValueError('请先定位并确认路线')
             # Smart Start connects to the confirmed first stop; never rotate or sort the imported spine.
@@ -119,13 +128,23 @@ class MineLab(Lab):
             super().dispatch(s,action,a);update_progress(s)
             if s['mine_status']=='walking' and s.get('last_discovery') is None:s['last_discovery']={'at':business_time(s),'location':deepcopy(s['position']['location'])}
             if s['mine_status']=='walking' and not s.get('branch') and time.monotonic()-s.get('last_api_trigger_real',0)>20:
-                s['last_api_trigger_real']=time.monotonic()
-                super().dispatch(s,'discover',{'manual':False,'mode':'hybrid'})
+                reason=self.discovery.ready(s,False,business_time(s))
+                if reason:s['discovery_status']=reason
+                else:
+                    s['last_api_trigger_real']=time.monotonic()
+                    super().dispatch(s,'discover',{'manual':False,'mode':'hybrid'})
             return
         if action=='state':
             # The business start time must not be replaced by wall time during simulation.
             start=s.get('walk_started_at');super().dispatch(s,action,a)
             if start is not None:s['walk_started_at']=start
+            return
+        if action=='preview':
+            n=pool_node(s,a['node_id'])
+            if n['status']!='verified':raise ValueError('place_unavailable')
+            path=self.discovery.detour(s,{'location':n['spatial']['entry'],'node_id':n['node_id']})
+            if path['status']!='verified':raise ValueError('walking_unavailable')
+            s['branch_preview']={'node_id':n['node_id'],**path}
             return
         if action=='branch':
             n=pool_node(s,a['node_id'])
@@ -170,7 +189,14 @@ class MineLab(Lab):
             return
         if action=='chat':
             from .mine_assistant import converse
-            return converse(self,s,a['text'])
+            s['chat_language']=a.get('language','zh')
+            request_id=a.get('request_id')
+            if request_id and any(m.get('request_id')==request_id and m['role']=='assistant' for m in s['chat']):return
+            if request_id:s['chat']=[m for m in s['chat'] if m.get('request_id')!=request_id]
+            start=len(s['chat'])
+            try:return converse(self,s,a['text'])
+            finally:
+                for m in s['chat'][start:]:m['request_id']=request_id
         return super().dispatch(s,action,a)
     def fork_simulation(self,s,owner):
         if not self.validator.validate(s,active_stops(s))['passed']:raise ValueError('请先确认已核验的主线再创建模拟会话')

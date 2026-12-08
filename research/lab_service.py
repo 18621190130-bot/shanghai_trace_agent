@@ -127,7 +127,10 @@ class Lab:
             p=self.validator.propose(s,prev['stops'],'undo_review');self.validator.confirm(s,p['id']);s['visit_state']='walking'
         elif action in ('discover','compare'):
             snapshot=self.discovery.collect(s,a['manual']);s['last_snapshot']=snapshot
-            if snapshot['status']!='ok':s['discovery_status']=snapshot['status'];s['recommendations']=[];return
+            if snapshot['status']!='ok':
+                s['discovery_status']=snapshot['status']
+                if not s.get('free_roam'):s['recommendations']=[]
+                return
             if action=='compare':
                 # Rank all arms from independent copies of the identical initial pool/history.
                 base=deepcopy(s);results=[];warmup_calls=0

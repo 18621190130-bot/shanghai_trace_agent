@@ -49,7 +49,10 @@ def update_progress(s):
 
 class WalkDiscovery(Discovery):
     def collect(self,s,manual=False):
-        result=super().collect(s,manual)
+        original=s['preferences']
+        if not original['include']:s['preferences']={**original,'include':['cafe','bookshop','restaurant']}
+        try:result=super().collect(s,manual)
+        finally:s['preferences']=original
         known={s['nodes'][r['node_id']].get('provider_id') for r in s.get('roles',[]) if r['role']=='optional_experience'}
         if result.get('status')=='ok':
             result['rejections'] += [{'poi_id':r['poi_id'],'reason':'already_known_from_imported_guide'} for r in result['rows'] if r['poi_id'] in known]

@@ -19,6 +19,8 @@ def canonical(name):
     return re.sub(r'[\s·（）()\-]','',name).replace('地铁站','站').replace('站站','站').casefold()
 
 def same_place(name,row):
+    branch=re.search(r'[（(]([^（）()]*店)[）)]',name)
+    if branch and branch.group(1) not in row['name']:return False
     a,b=canonical(name),canonical(row['name'])
     return a==b or (name.endswith('站') and a.removesuffix('站')==b.removesuffix('站'))
 
@@ -42,6 +44,16 @@ class AutoVerifier:
         if anchor and anchor['status']=='verified' and anchor['kind']=='segment':
             from .mine_walk import project
             line=anchor.get('spatial',{}).get('route',{}).get('polyline',[])
+            # A map name may add a bilingual name or a venue descriptor. Require a
+            # matching street address as independent evidence and exclude ancillary facilities.
+            key=canonical(n['name'])
+            if not exact and len(key)>=2 and n['kind']=='point':
+                for r in rows:
+                    label=canonical(r['name'])
+                    ancillary=any(x in label and x not in key for x in ('停车','售票','游客中心','门卫','出入口'))
+                    alias=(label.startswith(key) and label[len(key):] in ('循环商店','商店','上海旗舰店','纪念馆',canonical(anchor['name'])+'店'))
+                    bilingual=not key.isascii() and ((label.endswith(key) and label[:-len(key)].isascii()) or (label.startswith(key) and label[len(key):].isascii()))
+                    if not ancillary and (alias or bilingual) and anchor['name'] in (r.get('address') or '') and r.get('location'):exact.append(r)
             exact=[r for r in exact if (project(r['location'],line) or {}).get('gap',9999)<=200]
         if len(exact)!=1:update_node(s,n,'ambiguous' if rows else 'unresolved');return False
         r=exact[0]
@@ -98,6 +110,12 @@ class AutoVerifier:
                         try:verify_segment(s,n['node_id'],left['node_id'],end['node_id'],[],self.maps)
                         except ValueError:continue
                         n['spatial']['scope']='context_derived_local_walk';n['spatial']['scope_note']='按相邻主线推导至真实路口的局部漫步，之后步行前往终点';break
+        for n in spine:
+            if n['kind']!='segment' or n['status']!='verified':continue
+            sources=[r for r in n['candidates'] if r.get('photo') and r['name']==n['name'] and r.get('location') and distance(r['location'],n['spatial']['entry'])<2500]
+            if len(sources)==1:
+                row=sources[0];eid=evidence(s,json.dumps(row,ensure_ascii=False),'amap','objective')
+                n['attributes']['photo']=attribute(s,row['photo'],eid)
         for role in s.get('roles',[]):
             if role['role']!='optional_experience':continue
             n=s['nodes'][role['node_id']];anchor=s['nodes'].get(role.get('anchor_id'),{})
