@@ -40,7 +40,7 @@ const arrivals=new ArrivalController({state,t,name,getPoi,photo,render,loadNearb
 const navigation=new NavigationController({state,t,name,getPoi,arrivals,render,distance,refreshReality:()=>loadReality(true),refreshMap:()=>{if(map)map.update(mapOptions());},fit:()=>map?.fit()});
 const walkLocation=new WalkLocationController({state,navigation,arrivals,render,focus:()=>map?.focus('__user__'),t});
 navigation.startReady=()=>walkLocation.ready();navigation.startStatus=()=>walkLocation.status();navigation.requestLocation=()=>{const p=state.userLocation;if(p&&Date.now()-p.timestamp<=30000)return navigation.setOrigin(p,{kind:'gps'});navigation.origin=null;walkLocation.retry();};
-const mine=new MineController({state,render,t,navigate});
+const mine=new MineController({state,render,t,navigate,placePhoto:photo});
 function photo(id,cls=''){return imageSlot(resolvePoiImage(id,{manifest:state.imageManifest,curated:state.content?.pois,poi:getPoi(id),lang:state.lang}),name(id),cls,`poi-${id}`);}
 function announce(text){document.querySelector('#announcement').textContent=text;}
 function navigate(screen){state.error=null;state.entry=null;state.detail=null;if(location.hash===`#${screen}`){state.screen=screen;render();}else location.hash=screen;window.scrollTo({top:0});}

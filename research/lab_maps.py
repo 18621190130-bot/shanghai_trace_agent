@@ -64,7 +64,7 @@ class Maps:
             except (ValueError,TypeError):return None
         photos=[p.get('url') for p in x.get('photos',[]) if isinstance(p,dict)] if isinstance(x.get('photos'),list) else []
         photo=next((u for u in photos if isinstance(u,str) and urlsplit(u).scheme in ('http','https') and any((urlsplit(u).hostname or '').endswith('.'+h) for h in ('amap.com','autonavi.com'))),None)
-        return dict(poi_id=x['id'],name=x['name'],location=loc,address=x.get('address') if isinstance(x.get('address'),str) else None,photo=photo.replace('http:','https:',1) if photo else None,
+        return dict(poi_id=x['id'],name=x['name'],official_name_en=x.get('official_name_en'),location=loc,address=x.get('address') if isinstance(x.get('address'),str) else None,photo=photo.replace('http:','https:',1) if photo else None,
                     typecode=x.get('typecode'),type=x.get('type'),category=classify(x.get('typecode')),
                     rating=num('rating',5),cost=num('cost'),opening_hours=b.get('opentime_week') or b.get('opentime_today') or None,
                     open_status='closed' if re.search(r'[（(](暂停营业|已关闭|已停业|已歇业)[）)]$',x['name']) else 'unknown',
@@ -77,7 +77,9 @@ class Maps:
         try:
             d=self.client.get('/v5/place/around',{'location':Location(**origin).amap_value(),'types':'|'.join(types),'radius':radius,'show_fields':self.fields,'page_size':25,'page_num':1,'sortrule':'distance'})
             return [self.normalize(x) for x in d.get('pois',[]) if self.normalize(x)]
-        except Exception:return []
+        except Exception:
+            if getattr(self,'report_nearby_errors',False):raise ValueError('nearby_unavailable') from None
+            return []
     def detail(self,pid):
         self.calls+=1
         try:

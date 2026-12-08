@@ -67,3 +67,15 @@ class AcceptanceTests(unittest.TestCase):
         self.assertEqual(n['attributes']['event_dates']['status'],'unknown')
         view=deepcopy(s);view['active_version']=None;view['progress']=[]
         self.assertFalse(self.lab.validator.validate(view,[{'node_id':n['node_id'],'extra_stay_minutes':0}])['passed'])
+
+    def test_access_fix_rejects_imprecise_location(self):
+        with self.assertRaisesRegex(ValueError,'gpsLowQuality'):
+            self.lab.dispatch(self.s,'access_fix',{'accuracy':100})
+        self.assertIsNone(self.s['position'])
+
+    def test_no_preferences_still_queries_nearby(self):
+        self.position();self.s['preferences']['include']=[]
+        with patch.object(self.lab.maps,'nearby',return_value=[]) as nearby:
+            self.lab.discovery.collect(self.s,True)
+            self.assertIn('cafe',nearby.call_args.args[1])
+        self.assertEqual(self.s['preferences']['include'],[])

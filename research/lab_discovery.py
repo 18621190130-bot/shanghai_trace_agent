@@ -90,7 +90,7 @@ class Discovery:
             else:
                 eid=evidence(s,json.dumps(row,ensure_ascii=False),'amap','objective')
                 n=add_mention(s,row['name'],'point',eid,row['name']);n['provider_id']=row['poi_id'];n['candidates']=[row]
-                for key in ('name','address','rating','cost','opening_hours','category','typecode','tags','open_status','photo','opentime_today'):
+                for key in ('name','address','rating','cost','opening_hours','category','typecode','tags','open_status','photo','opentime_today','official_name_en'):
                     val=row.get(key);n['attributes'][key]=attribute(s,val,eid,status='known' if val is not None and val!='unknown' else 'unknown')
                 n['spatial']={'map_location':row['location']}
             row={**row,'node_id':n['node_id'],'evidence_refs':n['source_refs']};rows.append(row)

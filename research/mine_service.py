@@ -31,6 +31,7 @@ class WalkChat(Command):
     text:str=Field(min_length=1,max_length=1500)
 
 class CachedMaps(Maps):
+    report_nearby_errors=True
     fields='business,photos,navi'
     def __init__(self,store):super().__init__();self.store=store
     def cached(self,kind,args,fn,ttl=86400):
@@ -132,8 +133,14 @@ class MineLab(Lab):
                 if reason:s['discovery_status']=reason
                 else:
                     s['last_api_trigger_real']=time.monotonic()
-                    super().dispatch(s,'discover',{'manual':False,'mode':'hybrid'})
+                    self.dispatch(s,'discover',{'manual':False,'mode':'hybrid'})
             return
+        if action=='discover':
+            try:return super().dispatch(s,action,a)
+            except ValueError as error:
+                if str(error)!='nearby_unavailable':raise
+                s['discovery_status']='service_error'
+                return
         if action=='state':
             # The business start time must not be replaced by wall time during simulation.
             start=s.get('walk_started_at');super().dispatch(s,action,a)

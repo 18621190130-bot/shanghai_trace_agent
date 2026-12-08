@@ -30,6 +30,8 @@ def grounded_point(s,n,row,basis):
     n['source_refs'].append(e);n['provider_id']=row['poi_id']
     for key in ('name','address','rating','cost','opening_hours','category','typecode','tags','open_status','photo','opentime_today'):
         val=row.get(key);n['attributes'][key]=attribute(s,val,e,status='unknown' if val is None or val=='unknown' else 'known')
+    if isinstance(row.get('official_name_en'),str) and row['official_name_en'].strip():
+        n['attributes']['official_name_en']=attribute(s,row['official_name_en'].strip(),e)
     n['spatial']={'entry':row.get('entry') or row['location'],'entry_basis':basis,'map_location':row['location'],'boundary_status':'unknown'}
     if n['kind']=='area' and any(word in n['name'] for word in ('市集','圣诞','艺术节','音乐节','汉堡节')) and 'event_dates' not in n['attributes']:
         n['attributes']['event_dates']=attribute(s,None,n['source_refs'][0],status='unknown',nature='reported')

@@ -18,6 +18,15 @@ def converse(lab,s,text):
     previous_places=s.pop('assistant_places',[])
     previous_preview=s.pop('branch_preview',None)
     s['chat'].append({'role':'user','text':text,'at':now()});responses=[]
+    if previous_places or previous_preview:
+        query=text.strip().casefold().rstrip('？?。.!')
+        if query in ('怎么走','怎么去','带我过去','怎么去那里','how do i get there','directions','show directions'):
+            nid=(previous_preview or {}).get('node_id') or previous_places[0]['node_id']
+            try:
+                lab.dispatch(s,'preview',{'node_id':nid})
+                d=s['branch_preview'];responses.append(f"去{s['nodes'][nid]['name']}并返回主线，额外步行约{d['extra_minutes']}分钟。请确认是否前往。")
+            except ValueError:responses.append('步行路径暂不可用。')
+            return finish(s,responses)
     definitions=[('walk_state',Empty,'读取当前位置、所在街段、剩余主线、已走进度与用户偏好'),
         ('find_nearby',Search,'响应用户明确需求，查附近真实地点，不包装成偶遇'),
         ('discover',Empty,'用户主动询问探索时执行混合推荐'),
@@ -65,7 +74,7 @@ def converse(lab,s,text):
                         if any(other['name']==item['name'] or other['row']['poi_id']==item['row']['poi_id'] for other in distinct):continue
                         distinct.append(item)
                     items=distinct[:2]
-                    s['assistant_places']=items;value={'items':items};responses.append(f'找到 {len(items)} 个可核验的地点，已在地图展示。点击“去看看”后再开始支线。' if items else '暂时没有找到可核验的地点，当前主线保持不变。')
+                    s['assistant_places']=items;value={'items':items};responses.append(f'找到 {len(items)} 个可核验的地点，已在地图展示。可先预览步行路线。' if items else '暂时没有找到可核验的地点，当前主线保持不变。')
                 elif name=='discover':
                     lab.dispatch(s,'discover',{'manual':True,'mode':'hybrid'});value={'items':s['recommendations']};responses.append(f"找到 {len(s['recommendations'])} 个沿途体验，已在探索区展示。这次是响应你的主动询问。")
                 elif name=='preview_branch':
