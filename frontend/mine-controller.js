@@ -4,45 +4,58 @@ import {MapController} from './map-controller.js';
 import {bindMobileSheet} from './mobile-sheet.js';
 import {HeadingTracker} from './location-heading.js';
 import {WalkSimulator,samplePath,meters} from './walk-simulator.js';
+function markerCategory(n){
+ const code=String(n.attributes.typecode?.value||'');
+ if(/^0611/.test(code)&&!code.includes('|'))return 'FASHION';
+ if(/^0612/.test(code)&&!n.attributes.category?.value)return 'BOUTIQUE';
+ if(/^05(03|04)/.test(code)&&!code.includes('|'))return 'SNACK';
+ const category=n.attributes.category?.value;
+ if(category)return category.toUpperCase();
+ if(/^06/.test(code))return 'MALL';
+ return 'PLACE';
+}
 export class MineController{
  constructor({state,render,t,navigate,placePhoto}){Object.assign(this,{state,renderApp:render,t,navigate,placePhoto});this.draft=null;this.walk=null;this.message='';this.screen='plan';this.sheet={lang:'zh',sheetStop:52};this.watch=null;this.heading=null;this.headingTracker=new HeadingTracker(h=>{this.heading=h;this.updateMap()});this.sim=new WalkSimulator(p=>this.action('position',p).catch(e=>this.showError(e)),()=>!this.busy()&&!this.pendingChat&&this.visible);this.restoreId=localStorage.getItem('tracemate-mine-task');this.active=localStorage.getItem('tracemate-active-walk')==='mine';setInterval(()=>this.poll(),1200);}
- async request(path,body){const r=await fetch('/api/mine'+path,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||'暂时无法完成，请稍后重试');return data;}
+ async request(path,body){const r=await fetch('/api/mine'+path,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||data.detail||'暂时无法完成，请稍后重试');return data;}
  get task(){return this.state.screen==='route'?this.walk:this.draft;}
  set task(value){if(this.state.screen==='route')this.walk=value;else this.draft=value;}
  async restore(){
   try{
-   const recent=await this.request('/tasks');
-   const ids=[this.restoreId,...recent.tasks.filter(t=>t.status==='walking').map(t=>t.id)].filter(Boolean);
-   for(const id of new Set(ids)){
-    let saved;try{saved=await this.request('/tasks/'+id);}catch{continue;}
-    if(saved.mine_status!=='walking')continue;
-    this.walk=saved;this.state.minePresent=true;
-    if(localStorage.getItem('tracemate-active-walk')===null)this.active=true;
-    break;
-   }
+   this.draft=null;this.prefEdit=null;this.walk=null;this.pendingChat=null;this.chatOpen=false;this.state.mineHistory=[];
+   const id=this.state.data?.mine_task;
+   if(!id){this.useClassic();return;}
+   const saved=await this.request('/tasks/'+id);
+   this.walk=saved;this.state.mineCurrent=saved;this.active=true;this.state.minePresent=true;
   }catch{/* The planner remains available offline. */}
  }
- isActive(){return (this.state.screen==='plan'&&this.state.form.mode==='make_it_mine')||(this.state.screen==='route'&&this.active&&this.walk?.mine_status==='walking');}
+ isActive(){return (this.state.screen==='plan'&&this.state.form.mode==='make_it_mine')||(this.state.screen==='route'&&this.active&&['ready','walking','ended'].includes(this.walk?.mine_status));}
  activateWalk(task){
-  this.walk=task;this.draft=null;this.active=true;this.state.minePresent=true;
+  this.walk=task;if(!task.simulation_of){this.draft=task;this.state.mineCurrent=task;}this.message='';this.active=true;this.state.minePresent=true;
   localStorage.setItem('tracemate-active-walk','mine');localStorage.setItem('tracemate-mine-task',task.id);
  }
- useClassic(){this.active=false;localStorage.setItem('tracemate-active-walk','classic');}
+ useClassic(){this.walk=null;this.state.mineCurrent=null;this.active=false;this.state.minePresent=false;if(this.state.data)this.state.data.mine_task=null;if(typeof localStorage!=='undefined')localStorage.setItem('tracemate-active-walk','classic');}
  label(zh,en){return this.state.lang==='en'?en:zh;}
  busy(){return this.sending||['running','queued'].includes(this.task?.job?.status);}
  showError(e){this.message=e.message;this.refresh();}
  refresh(){if(this.visible)this.renderApp();}
  persist(){
   if(this.state.screen!=='route')return;
-  this.state.minePresent=this.walk?.mine_status==='walking';
+  this.state.minePresent=!!this.walk;
+  if(this.walk&&!this.walk.simulation_of)this.state.mineCurrent=this.walk;if(this.draft?.id===this.walk?.id)this.draft=this.walk;
   if(this.state.minePresent)localStorage.setItem('tracemate-mine-task',this.walk.id);
  }
- async poll(){if(!this.task||this.sending||!this.visible)return;this.decorateMap();const id=this.task.id;try{const fresh=await this.request('/tasks/'+id);if(this.task?.id!==id||fresh.revision<=this.task.revision)return;this.task=fresh;this.persist();if(fresh.job?.status==='partial')this.message=this.state.lang==='en'&&/[\u3400-\u9fff]/.test(fresh.job.error)?'This action could not be completed. Check the route and try again.':fresh.job.error;else if(fresh.job?.status==='done')this.message='';if(fresh.job?.action==='chat'&&['partial','done'].includes(fresh.job.status)){this.failedChat=fresh.job.status==='partial'?this.pendingChat:null;this.pendingChat=null;}if(fresh.job?.action==='position'&&this.visible&&this.task.clock?.mode==='simulation'){this.positionFrame();return;}this.refresh();}catch{/* Keep saved route visible offline. */}}
+ async poll(){if(!this.task||this.sending||!this.visible)return;this.decorateMap();const id=this.task.id;try{const fresh=await this.request('/tasks/'+id);if(this.task?.id!==id)return;
+ if(this.state.screen==='route'&&Object.hasOwn(fresh,'current_mine_task')&&fresh.current_mine_task!==(fresh.simulation_of||id)){
+  const response=await fetch('/api/bootstrap');if(!response.ok)return;
+  const data=await response.json();if(this.task?.id!==id)return;
+  this.state.data=data;this.state.trip=data.trip;this.state.account=data.account;await this.restore();this.refresh();return;
+ }
+ if(fresh.revision<=this.task.revision)return;this.task=fresh;if(this.state.screen==='plan'&&this.walk?.id===id)this.walk=fresh;this.persist();if(fresh.job?.status==='partial')this.message=this.state.lang==='en'&&/[\u3400-\u9fff]/.test(fresh.job.error)?'This action could not be completed. Check the route and try again.':fresh.job.error;else if(fresh.job?.status==='done')this.message='';if(fresh.job?.action==='chat'&&['partial','done'].includes(fresh.job.status)){this.failedChat=fresh.job.status==='partial'?this.pendingChat:null;this.pendingChat=null;}if(fresh.job?.action==='position'&&this.visible&&this.task.clock?.mode==='simulation'){this.positionFrame();return;}this.refresh();}catch{/* Keep saved route visible offline. */}}
  async action(action,args={}){if(!this.task||this.busy())return;
   const slot=this.state.screen==='route'?'walk':'draft',source=this[slot];
   this.sending=true;try{const task=await this.request(`/tasks/${source.id}/${action}`,{revision:source.revision,...args});
   if(this[slot]?.id!==source.id)return;
-  this[slot]=task;if(slot==='walk')this.persist();if(action==='simulation'){if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();this.sim.reset();this.sim.setPath(this.path());this.active=true;localStorage.setItem('tracemate-active-walk','mine');}this.message=action!=='position'&&['running','queued'].includes(task.job?.status)?this.label('正在处理…','Working…'):'';}finally{this.sending=false;}if(action!=='position')this.refresh();}
+  this[slot]=task;if(slot==='walk')this.persist();if(action==='simulation'){if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();this.sim.reset();this.sim.setPath(this.path());this.active=true;localStorage.setItem('tracemate-active-walk','mine');}this.message=action!=='position'&&['running','queued'].includes(task.job?.status)?this.label('正在处理…','Working…'):'';}finally{this.sending=false;}if(!['position','preferences'].includes(action))this.refresh();}
  suspend(){this.visible=false;this.sim.pause();if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();this.map?.host.remove();}
  mount(root,header,modes){this.visible=true;this.screen=this.state.screen;const saved=this.map?.host;const scroll=root.querySelector('.mine-panel')?.scrollTop||0;const focused=document.activeElement;const focus=focused?.id,selection=focused?.selectionStart;const drafts={};root.querySelectorAll('.mine-page textarea,.mine-page input:not([type=file]),.mine-page select').forEach(el=>{if(el.id)drafts[el.id]={value:el.value,checked:el.checked};});
  const open=[...root.querySelectorAll('.mine-page details[open]')].map(x=>x.querySelector('summary')?.textContent);
@@ -51,16 +64,43 @@ export class MineController{
  document.documentElement.lang=this.state.lang==='en'?'en':'zh-CN';
  root.innerHTML=header+(plan?`<div class="setup-page"><div class="setup-heading"><span class="eyebrow">${this.t('setupEyebrow')}</span><h1>${this.t('setupTitle')}</h1></div>${modes}${mineView(this)}</div>`:mineView(this));
  root.querySelectorAll('.mine-page details').forEach(x=>{if(open.includes(x.querySelector('summary')?.textContent))x.open=true;});
- for(const [id,d]of Object.entries(drafts)){const el=document.getElementById(id);if(el&&id!=='mine-state'){el.value=d.value;if(el.type==='checkbox')el.checked=d.checked;}}
+ for(const [id,d]of Object.entries(drafts)){const el=document.getElementById(id);if(el&&id!=='mine-state'&&id!=='mine-active'){el.value=d.value;if(el.type==='checkbox')el.checked=d.checked;}}
  const host=root.querySelector('#mine-map');if(host){if(saved){host.replaceWith(saved);this.updateMap();}else this.map=new MapController(host,this.options());}
- const panel=root.querySelector('.mine-panel');if(panel)panel.scrollTop=scroll;bindMobileSheet({state:this.sheet,onResize:()=>this.map?.map?.resize?.()});
+ const panel=root.querySelector('.mine-panel');if(panel)panel.scrollTop=scroll;this.sheet.lang=this.state.lang;bindMobileSheet({state:this.sheet,onResize:()=>this.map?.map?.resize?.()});
  root.querySelectorAll('[data-mine]').forEach(el=>{el.disabled=this.busy()&&!['focus','fit','chat-toggle'].includes(el.dataset.mine);el.onclick=()=>this.click(el.dataset.mine,el.dataset.id).catch(e=>this.showError(e));});
+ const inputs=root.querySelectorAll('[name=mine-interest],#mine-active');
+ for(const el of inputs)el.onchange=()=>{
+  const include=[...root.querySelectorAll('[name=mine-interest]:checked')].map(x=>x.value);
+  this.prefEdit={id:this.task.id,include,enabled:root.querySelector('#mine-active').checked};
+  this.saveInterests().catch(err=>this.showError(err));
+ };
+ if(this.prefEdit?.id===this.task?.id&&this.prefEdit)for(const el of inputs)el.checked=el.id==='mine-active'?this.prefEdit.enabled:this.prefEdit.include.includes(el.value);
  root.querySelector('#mine-chat-form')?.addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('mine-chat-text');const text=input.value.trim();if(text&&!this.pendingChat){input.value='';this.sendChat(text);}});
  root.querySelector('#mine-click-mode')?.addEventListener('change',e=>{this.clickMode=e.target.checked;this.updateMap()});this.simControls(root);const history=root.querySelector('.mine-chat-history');if(history)history.scrollTop=history.scrollHeight;if(focus){const el=document.getElementById(focus);el?.focus({preventScroll:true});if(selection!=null)try{el.setSelectionRange(selection,selection)}catch{}}
  }
+ async saveInterests(){
+  if(this.savingInterests)return;
+  this.savingInterests=true;
+  try{while(this.prefEdit){
+   const edit=this.prefEdit;
+   if(this.task?.id!==edit.id){this.prefEdit=null;break;}
+   if(this.busy()){await new Promise(r=>setTimeout(r,150));continue;}
+   await this.action('preferences',{text:'',include:edit.include,exclude:this.task.preferences.exclude||[],adjacent:true,willing_detour:false,enabled:edit.enabled});
+   while(this.task?.id===edit.id&&this.busy()){
+    await new Promise(r=>setTimeout(r,160));
+    const fresh=await this.request('/tasks/'+edit.id);
+    if(this.task?.id===edit.id&&fresh.revision>=this.task.revision)this.task=fresh;
+   }
+   if(this.prefEdit===edit)this.prefEdit=null;
+   if(this.task?.id===edit.id){
+    this.message=this.task.job?.status==='partial'?this.task.job.error:'';
+    this.refresh();
+   }
+  }}finally{this.savingInterests=false;}
+ }
  path(){const v=this.task?.versions.find(v=>v.id===this.task.active_version);return (v?.validation.legs||[]).flatMap(x=>x.polyline||[]);}
- options(){const s=this.task;if(!s)return {};const v=Object.values(s.proposals).at(-1)||s.versions.find(x=>x.id===s.active_version);const stops=(v?.stops||s.original).map(x=>{const n=s.nodes[x.node_id],p=n.spatial[x.direction==='reverse'&&n.kind==='segment'?'exit':'entry'];return {poi_id:x.node_id,estimated_coordinates:p?[p.lat,p.lng]:null}});const catalogue=Object.values(s.nodes).map(n=>({id:n.node_id,name_zh:placeName(n,'zh'),name_en:placeName(n,'en'),coordinates:n.spatial.entry?[n.spatial.entry.lat,n.spatial.entry.lng]:null}));const extras=[...(s.roles||[]).filter(r=>r.role==='optional_experience'),...(s.recommendations||[]),...(this.pendingChat?[]:(s.assistant_places||[]))].map(r=>s.nodes[r.node_id]).filter(n=>n?.status==='verified'&&n.spatial.entry).map(n=>({service_poi_id:n.node_id,name:placeName(n,this.state.lang),location:n.spatial.entry,primary_category:(n.attributes.category?.value||'shop').toUpperCase()}));
- return {stops,catalogue,legs:(v?.validation?.legs||[]).filter(x=>x.status==='verified').map(x=>({...x,status:'AVAILABLE',to_poi_id:x.to_node})),nearby:extras,lang:this.state.lang,t:this.t,live:this.state.data?.capabilities.live_world,jsKey:this.state.data?.capabilities.map_js_key,userLocation:s.position?{...s.position.location,accuracy:s.position.accuracy}:null,heading:this.heading,guidance:s.branch||(!this.pendingChat&&s.branch_preview?{kind:'nearby_detour',availability:'AVAILABLE',origin:s.branch_preview.origin,destination:s.nodes[s.branch_preview.node_id]?.spatial.entry,segments:s.branch_preview.legs}:null),pickPoint:this.clickMode&&s.clock?.mode==='simulation',onPoint:p=>this.action('position',{location:p,accuracy:8,mode:'simulation',elapsed:0}),onSelect:id=>{this.selected=id;this.map?.focus(id);},onLocate:()=>this.gps(),selected:this.selected};}
+ options(){const s=this.task;if(!s)return {};const v=Object.values(s.proposals).at(-1)||s.versions.find(x=>x.id===s.active_version);const stops=(v?.stops||s.original).map(x=>{const n=s.nodes[x.node_id],p=n.spatial[x.direction==='reverse'&&n.kind==='segment'?'exit':'entry'];const line=n.spatial.route?.polyline,mid=n.kind==='segment'&&line?.length?samplePath(line,line.slice(1).reduce((d,pt,i)=>d+meters(line[i],pt),0)/2):null;return {poi_id:x.node_id,estimated_coordinates:mid?[mid[1],mid[0]]:p?[p.lat,p.lng]:null}});const catalogue=Object.values(s.nodes).map(n=>({id:n.node_id,name_zh:placeName(n,'zh'),name_en:placeName(n,'en'),coordinates:n.spatial.entry?[n.spatial.entry.lat,n.spatial.entry.lng]:null}));const extras=[...(s.roles||[]).filter(r=>r.role==='optional_experience'),...(s.recommendations||[]),...(this.pendingChat?[]:(s.assistant_places||[]))].map(r=>s.nodes[r.node_id]).filter(n=>n?.status==='verified'&&n.spatial.entry).map(n=>({service_poi_id:n.node_id,name:placeName(n,this.state.lang),location:n.spatial.entry,primary_category:markerCategory(n)}));
+ return {stops,catalogue,legs:(v?.validation?.legs||[]).filter(x=>x.status==='verified').map(x=>({...x,status:'AVAILABLE',to_poi_id:x.to_node})),nearby:extras,lang:this.state.lang,t:this.t,live:this.state.data?.capabilities.live_world,jsKey:this.state.data?.capabilities.map_js_key,userLocation:s.position?{...s.position.location,accuracy:s.position.accuracy}:null,heading:this.heading,guidance:s.branch||(!this.pendingChat&&s.branch_preview?{kind:'nearby_detour',availability:'AVAILABLE',origin:s.branch_preview.origin,destination:s.nodes[s.branch_preview.node_id]?.spatial.entry,segments:s.branch_preview.legs}:null),pickPoint:this.clickMode&&s.clock?.mode==='simulation',onPoint:p=>this.action('position',{location:p,accuracy:8,mode:'simulation',elapsed:0}),onSelect:id=>{this.selected=id;this.updateMap();this.map?.focus(id);},onLocate:()=>this.gps(),selected:this.selected};}
  updateMap(){if(this.map&&this.task){this.map.update(this.options());this.decorateMap();}}
  decorateMap(){if(!this.map||!this.task||!this.visible)return;const mobile=matchMedia('(max-width:760px)').matches;if(this.map.host.dataset.mapReady==='true'&&this.lastMapMobile!==mobile){this.lastMapMobile=mobile;this.map.fit();}const roles=new Map((this.task.roles||[]).map(r=>[r.node_id,r.role]));for(const d of this.task.recommendations||[])roles.set(d.node_id,'discovery');this.map.host.querySelectorAll('[data-marker]').forEach(x=>{x.classList.toggle('mine-optional-marker',roles.get(x.dataset.marker)==='optional_experience');x.classList.toggle('mine-discovery-marker',roles.get(x.dataset.marker)==='discovery');});
  const full=this.path(),path=[];let length=0;for(let i=0;i<full.length;i++){if(i)length+=meters(full[i-1],full[i]);if(length>(this.task.spine_progress_m||0)){const end=samplePath(full,this.task.spine_progress_m||0);if(end)path.push(end);break;}path.push(full[i]);}const sdk=this.map;if(sdk.layers&&sdk.AMap)sdk.layers.replace('mine-progress',JSON.stringify(path),()=>path.length>1?[new sdk.AMap.Polyline({path:path.map(p=>[...p]),strokeColor:'#A99CAE',strokeWeight:7,zIndex:47})]:[]);
@@ -102,25 +142,31 @@ export class MineController{
   }finally{this.locating=false;}
   return;
  }
-if(action==='focus'){this.selected=id;this.map?.focus(id);return;}if(action==='fit')return this.map?.fit();if(action==='chat-toggle'){this.chatOpen=!this.chatOpen;return this.refresh();}if(action==='gps')return this.gps();if(action==='new'){this.sim.pause();this.draft=null;this.state.form.mode='make_it_mine';this.navigate('plan');return this.refresh();}
+if(action==='focus'){this.selected=id;this.updateMap();this.map?.focus(id);return;}if(action==='fit')return this.map?.fit();if(action==='chat-toggle'){this.chatOpen=!this.chatOpen;return this.refresh();}if(action==='gps')return this.gps();if(action==='new'){this.sim.pause();this.draft=null;this.state.form.mode='make_it_mine';this.navigate('plan');return this.refresh();}
  if(action==='debug'||action==='ocr-view'){const data=await this.request('/tasks/'+this.task.id+'?debug=1');const target=document.getElementById('mine-debug-output');target.textContent=JSON.stringify(action==='ocr-view'?Object.values(data.evidence).filter(x=>x.source==='ocr'):data,null,2);target.closest('details').open=true;return;}
- if(action==='real'){this.sim.pause();this.task=await this.request('/tasks/'+this.task.simulation_of);this.persist();return this.refresh();}
+ if(action==='real'){this.sim.pause();this.task=await this.request('/tasks/'+this.task.simulation_of);this.message='';this.persist();return this.refresh();}
  if(action==='import'){if(this.sending)return;const files=[...document.getElementById('mine-files').files];if(files.length>9||files.reduce((n,f)=>n+f.size,0)>12000000)throw Error('截图最多9张，总计12MB');const share=document.getElementById('mine-share').value,text=document.getElementById('mine-text').value;if(!share.trim()&&!text.trim()&&!files.length)throw Error('请提供攻略内容');const images=await Promise.all(files.map(f=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(f)})));this.task=await this.request('/tasks',{});await this.action('import',{share,text,images});return;}
- if(action==='preferences')return this.action('preferences',{text:document.getElementById('mine-preferences').value,include:[...document.querySelectorAll('[name=mine-interest]:checked')].map(x=>x.value),exclude:[],adjacent:true,willing_detour:false,enabled:document.getElementById('mine-active').checked});
  if(action==='match')return this.action('select_point',{node_id:id,poi_id:document.getElementById('mine-match-'+id).value,entry_confirmed:document.getElementById('mine-entry-'+id).checked});
  if(action==='confirm')return this.action('confirm',{proposal_id:id});if(action==='ocr')return this.action('review_ocr',{text:''});if(action==='improve')return this.action('improve',{text:document.getElementById('mine-adjust').value});
- if(action==='start'){if(!confirm(this.label('从当前位置开始自由漫游？','Start your walk from here?')))return;await this.action('start',{manual:true});const id=this.draft?.id;
-  while(this.draft?.id===id&&this.busy()){
-   await new Promise(resolve=>setTimeout(resolve,250));
-   const fresh=await this.request('/tasks/'+id);if(this.draft?.id!==id)return;this.draft=fresh;
+ if(action==='back-preview'){this.draft=this.walk.simulation_of?await this.request('/tasks/'+this.walk.simulation_of):this.walk;this.state.form.mode='make_it_mine';return this.navigate('plan');}
+ if(action==='start'){
+  if(this.savingInterests||this.busy())return;
+  const task=this.draft;
+  if(this.state.trip||this.state.data.mine_task&&this.state.data.mine_task!==task.id){
+   if(!confirm(this.label('切换到这条漫游路线？','Switch your current walk to this route?')))return;
   }
-  if(this.draft?.mine_status==='walking'){this.activateWalk(this.draft);this.navigate('route');}
-  else this.refresh();return;}
+  await this.request('/tasks/'+task.id+'/activate',{classic:this.state.trip?.trip_id||null,mine:this.state.data.mine_task||null});
+  this.state.trip=null;this.state.data.mine_task=task.id;this.activateWalk(task);this.navigate('route');return;
+ }
+ if(action==='start_search')return this.action('start_search',{query:document.querySelector('#mine-origin').value.trim()});
+ if(action==='start_place')return this.action('start_place',{poi_id:id});
+ if(action==='arrive')return this.action('start',{manual:true});
  if(action==='branch'){await this.action('branch',{node_id:id});return;}
  if(action.startsWith('compare-'))return this.action('compare',{manual:true,mode:'hybrid',cache_mode:action.endsWith('cold')?'cold':'warm'});
  if(action==='state')return this.action('state',{state:document.getElementById('mine-state').value,enabled:this.task.active_discovery});if(action==='toggle-discovery')return this.action('state',{state:this.task.visit_state,enabled:!this.task.active_discovery});
  if(action==='reject'||action==='later')return this.action('feedback',{node_id:id,feedback:action});if(action==='discover')return this.action('discover',{manual:true,mode:'hybrid'});if(action==='simulation'){this.sim.pause();await this.action('simulation',{operation:'fork'});if(this.task?.simulation_of){this.activateWalk(this.task);this.navigate('route');}return;}
- if(action==='end'){if(!confirm(this.label('结束本次自由漫游？','End this walk?')))return;this.sim.pause();}
+ if(action==='end'){if(!confirm(this.label('结束本次自由漫游？','End this walk?')))return;this.sim.pause();
+  if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();}
  return this.action(action);
  }
  simControls(root){const host=root.querySelector('#mine-simulator');if(!host||this.task?.clock?.mode!=='simulation')return;host.innerHTML=`<div class="mine-simulator"><p>${this.label('虚拟时间','Simulated time')} ${Math.round(this.sim.elapsed)}${this.label(' 秒 · ',' s · ')}${Math.round(this.sim.at)} / ${Math.round(this.sim.total||0)} m</p><progress aria-label="${this.label('模拟路线进度','Walk progress')}" max="${this.sim.total||1}" value="${this.sim.at}"></progress><button id="mine-play" class="button secondary">${this.sim.running?this.label('暂停','Pause'):this.label('播放／继续','Play / resume')}</button><button id="mine-reset" class="button secondary">${this.label('重置为新模拟会话','Reset simulation')}</button><label>${this.label('倍速','Playback speed')}<select id="mine-speed">${[1,5,10,20].map(x=>`<option ${x===this.sim.speed?'selected':''}>${x}</option>`).join('')}</select></label><label>${this.label('步速 km/h','Walking speed (km/h)')}<input id="mine-kmh" type="number" min=".5" max="8" step=".5" value="${this.sim.kmh}"></label><label>${this.label('漂移／偏离 米','GPS drift (m)')}<input id="mine-drift" type="number" min="0" max="300" value="${this.sim.drift}"></label><label>${this.label('GPS精度 米','GPS accuracy (m)')}<input id="mine-accuracy" type="number" min="1" max="200" value="${this.sim.accuracy}"></label><label><input id="mine-hold" type="checkbox" ${this.sim.hold?'checked':''}>${this.label('停留（虚拟时间继续）','Hold position')}</label></div>`;

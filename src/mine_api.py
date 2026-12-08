@@ -45,7 +45,43 @@ def mount_mine(app,lab=None):
         ctx,token,owner=identity(request)
         try:service().check_owner(owner,tid)
         except KeyError:raise HTTPException(404,'not_found')
-        return ctx.send(200,public_task(service().store.get(tid),debug=request.query_params.get('debug')=='1'),cookie=token)
+        result=public_task(service().store.get(tid),debug=request.query_params.get('debug')=='1')
+        _,session=ctx.session()
+        result['current_mine_task']=session.get('mine_task')
+        return ctx.send(200,result,cookie=token)
+    @router.post('/tasks/{tid}/activate')
+    async def activate(tid:str,request:Request):
+        ctx,token,owner=identity(request);svc=service()
+        try:svc.check_owner(owner,tid)
+        except KeyError:raise HTTPException(404,'not_found')
+        s=svc.store.get(tid);data=await body(request)
+        if s.get('simulation_of') or s['mine_status'] not in ('ready','walking'):
+            raise HTTPException(409,'route_not_ready')
+        _,session=ctx.session()
+        def claim():
+            if session.get('mine_task')==tid:return
+            if session.get('trip_id')!=data.get('classic') or session.get('mine_task')!=data.get('mine'):
+                raise ValueError('stale_state_conflict')
+            current=ctx.app.current_trip(session)
+            if current and current['status']=='ACTIVE':
+                ctx.app.trips.abandon_trip(current['trip_id'],expected_revision=current['state_revision'])
+            if ctx.app.accounts:
+                ctx.app.database.conn.execute('UPDATE people SET current_trip=NULL,mine_task=? WHERE id=?',(tid,owner))
+            session.update(trip_id=None,mine_task=tid,pending=None)
+        try:ctx.app.request(session,claim)
+        except ValueError:raise HTTPException(409,'stale_state_conflict')
+        return ctx.send(200,{'active':tid},cookie=token)
+
+    @router.get('/history')
+    def mine_history(request:Request):
+        ctx,token,owner=identity(request)
+        with service().store.db() as c:
+            rows=c.execute('''SELECT json_extract(t.data,'$.summary') FROM lab_tasks t JOIN mine_owners o
+                ON o.task_id=t.id WHERE o.owner=? AND json_extract(t.data,'$.mine_status')='ended'
+                AND json_extract(t.data,'$.simulation_of') IS NULL AND json_extract(t.data,'$.summary') IS NOT NULL
+                ORDER BY t.updated DESC LIMIT 200''',(owner,)).fetchall()
+        return ctx.send(200,{'walks':[json.loads(r[0]) for r in rows]},cookie=token)
+
     @router.post('/tasks/{tid}/{action}')
     async def command(tid:str,action:str,request:Request):
         ctx,token,owner=identity(request);svc=service()
@@ -62,6 +98,10 @@ def mount_mine(app,lab=None):
                 if s['revision']!=revision or tid in svc.busy:raise ValueError('stale_task_revision')
                 result=svc.fork_simulation(s,owner)
                 return ctx.send(200,public_task(result),cookie=token)
+            s=svc.store.get(tid)
+            if action in ('start','end','access_fix','start_search','start_place','discover','branch','position','chat','state','return','cancel_branch') and not s.get('simulation_of') and (action in ('start','end','access_fix','start_search','start_place') or s.get('mine_status')=='walking'):
+                _,session=ctx.session()
+                if session.get('mine_task')!=tid:raise ValueError('inactive_walk')
             result=svc.submit(tid,revision,action,data)
             return ctx.send(200,public_task(result),cookie=token)
         except ValidationError:raise HTTPException(400,'invalid_input')

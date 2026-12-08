@@ -13,11 +13,11 @@ from src.poi_repository import POIRepository
 from .lab_domain import evidence,attribute,update_node,pool_node,now,digest
 
 # Amap_poicode V1.06, downloaded from the official taxonomy on 2026-12-07.
-CATEGORY_TYPES={'restaurant':['050100','050200','050300','050400'], 'cafe':['050500'],
- 'dessert':['050600','050700','050800'], 'bookshop':['061205'],
+CATEGORY_TYPES={'restaurant':['050100','050200'], 'cafe':['050500'],
+ 'snack':['050300','050400'], 'dessert':['050600','050700','050800','050900'], 'bookshop':['061205'],
  'craft':['061202'], 'fashion':['061100'],'art':['140200','140400'],
  'architecture':['140100','110204','110205','110206','110207'],'photography':['110209','110105']}
-ADJACENT={'restaurant':['cafe','dessert'],'cafe':['dessert','bookshop'],'dessert':['cafe'],
+ADJACENT={'snack':['restaurant','dessert'],'restaurant':['cafe','dessert'],'cafe':['dessert','bookshop'],'dessert':['cafe'],
           'bookshop':['craft','cafe','art'],'craft':['bookshop','fashion'],'fashion':['craft'],
           'art':['bookshop','architecture'],'architecture':['art','photography'],'photography':['architecture','cafe']}
 

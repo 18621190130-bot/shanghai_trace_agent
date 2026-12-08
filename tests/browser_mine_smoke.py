@@ -62,9 +62,20 @@ await page.route('**/api/mine/tasks/*/import',async route=>{
  await route.fulfill({json:await response.json()});
 });
 await page.locator('#mine-share').fill('offline fixture');await page.locator('[data-mine=import]').click();await page.locator('#mine-map').waitFor();
+await page.locator('[name=mine-interest][value=snack]').click();
+await page.waitForFunction(()=>!document.querySelector('[data-mine=start]').disabled);
+await page.waitForFunction(async tid=>(await(await fetch('/api/mine/tasks/'+tid)).json()).preferences.include.includes('snack'),tid);
+await page.waitForFunction(()=>document.querySelector('[value=snack]').checked);
+assert.equal(await page.locator('#mine-preferences').count(),0);
+assert.equal(await page.locator('.mine-itinerary').locator('..').getAttribute('open'),null);
+assert.ok(await page.locator('.mine-metrics b').first().textContent()!=='0 m');
 for(const width of [1440,440,320]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`overflow ${width}`);await page.screenshot({path:`.runtime/research/mine-${width}.png`,fullPage:true});}
 await page.setViewportSize({width:1440,height:1000});
 const map=await page.locator('.mine-map-shell').boundingBox(),panel=await page.locator('.mine-panel').boundingBox();assert.ok(panel.x+panel.width<=map.x+1);
+assert.equal(await page.locator('[data-mine=access]').count(),0);
+await page.locator('[data-mine=start]').click();await page.locator('[data-mine=access]').waitFor();
+await page.locator('[data-mine=back-preview]').click();await page.locator('#mine-adjust').waitFor();
+await page.locator('[data-mine=start]').click();
 await page.evaluate(()=>{window.originalWatch=navigator.geolocation.watchPosition.bind(navigator.geolocation);});
 for(const code of [1,3]){
  await page.evaluate(code=>{navigator.geolocation.watchPosition=(ok,err)=>{setTimeout(()=>err({code}),5);return 0;};},code);
@@ -75,7 +86,7 @@ for(const code of [1,3]){
 await page.evaluate(()=>navigator.geolocation.watchPosition=window.originalWatch);
 await page.context().grantPermissions(['geolocation']);await page.context().setGeolocation({latitude:31.2,longitude:121.4,accuracy:8});
 await page.locator('[data-mine="access"]').click();await page.locator('.mine-branch').waitFor();
-await page.locator('[data-mine="start"]').click();await page.locator('[data-mine=end]').waitFor();
+await page.locator('[data-mine="arrive"]').click();await page.locator('[data-mine=end]').waitFor();
 await page.locator('[data-mine="chat-toggle"]').first().click();for(const [i,query] of ['附近厕所在哪里','怎么走','接下来还有多远'].entries()){
  await page.locator('#mine-chat-text').fill(query);await page.locator('#mine-chat-form button').click();
  assert.equal(await page.locator('.mine-chat-history .user').last().textContent(),query);
@@ -89,6 +100,9 @@ await page.locator('.mine-discovery [data-mine="branch"]').first().waitFor();awa
 const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position.mode,'gps');
 await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');
 await page.goto(process.env.MINE_TEST_URL+'/#route');await page.locator('#mine-map').waitFor();assert.equal(await page.locator('#mine-share').count(),0);
+await page.locator('[data-mine=end]').click();await page.locator('.mine-page a[href="#me"]').waitFor();
+const journal=await page.evaluate(async()=>(await(await fetch('/api/mine/history')).json()).walks);
+assert.equal(journal.length,1);assert.equal(journal[0].stops.length,2);
 assert.deepEqual(errors,[]);await browser.close();console.log('main-site Make it mine: 3 modes, 1440/440/320, free walk, contextual assistant, continuous simulation, discovery branch/return/cancel, isolation, restore passed');
 })().catch(e=>{console.error(e);process.exit(1)});
 '''

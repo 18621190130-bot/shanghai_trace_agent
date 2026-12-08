@@ -85,7 +85,7 @@ class WebApplication:
 
     def bootstrap(self, session):
         return dict(pois=copy.deepcopy(self.catalogue),zones=self.repo.get_raw_data()['metadata']['walk_zones'],
-            account=self.accounts.view(session) if self.accounts else None,
+            mine_task=session.get('mine_task'),account=self.accounts.view(session) if self.accounts else None,
             taxonomy=self.repo.taxonomy,trip=self.current_trip(session),
             capabilities=dict(natural_language=self.entry.parser is not None,
                               live_world=bool(os.environ.get('AMAP_WEB_SERVICE_KEY')),
@@ -117,6 +117,7 @@ class WebApplication:
             old=session['trip_id'];session['trip_id']=trip.trip_id
             session['curated_walk_id']=curated_walk_id
             if self.accounts:self.accounts.attach(session,trip.trip_id,curated_walk_id)
+            else:session.pop('mine_task',None)
             session['change_history']=[]
             if old and not self.accounts:self.store.delete(old)
         if session['pending'] is None:session.pop('replacement',None)
@@ -172,7 +173,7 @@ class WebApplication:
                 owner=session['owner']
                 self._route_epochs[owner]=self._route_epochs.get(owner,0)+1
             else:raise AccountError('not_found')
-            return dict(account=self.accounts.view(session),trip=self.current_trip(session))
+            return dict(mine_task=session.get('mine_task'),account=self.accounts.view(session),trip=self.current_trip(session))
         return self.request(session,operation)
 
     def generate(self, session, body):

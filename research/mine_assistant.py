@@ -9,7 +9,7 @@ from .mine_verification import grounded_point
 
 class Empty(Strict):pass
 class Search(Strict):
-    category:Literal['toilet','convenience','restaurant','cafe','dessert','bookshop','craft','fashion','art','architecture','photography']
+    category:Literal['toilet','convenience','restaurant','snack','cafe','dessert','bookshop','craft','fashion','art','architecture','photography']
 class Place(Strict):node_id:str
 class PreferenceChange(Strict):
     text:str=Field(min_length=1,max_length=1500)

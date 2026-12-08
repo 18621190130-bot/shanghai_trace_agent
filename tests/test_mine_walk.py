@@ -47,6 +47,47 @@ class WalkTests(unittest.TestCase):
     def test_no_position_smart_start_is_safe(self):
         with self.assertRaises(ValueError):self.lab.dispatch(self.s,'access',{})
         self.lab.dispatch(self.s,'start',{'manual':True});self.assertEqual(self.s['mine_status'],'walking')
+    def test_account_switch_and_completed_guide_history(self):
+        import time
+        from tests.test_accounts import Mailbox
+        mail=Mailbox()
+        business=WebApplication(db_path=':memory:',mailer=mail)
+        self.addCleanup(business.database.conn.close)
+        token,guest=business.session()
+        email='walker@example.com'
+        business.account_action(guest,'request-code',{'email':email})
+        login=business.account_action(guest,'verify',{'email':email,'code':mail.messages[-1][1]})
+        token,session=business.session(login['_cookie'])
+        guide=seed(self.lab,session['owner'])
+        app=create_app(business);app.state.mine=self.lab
+        with TestClient(app,base_url='http://localhost:8765') as client:
+            client.cookies.set('tm_session',token)
+            base='/api/mine/tasks/'+guide['id']
+            classic=business.request_route(session,'generate',{'curated_walk_id':'city-keeps-stories'})['trip']
+            self.assertEqual(client.post(base+'/activate',json={}).status_code,409)
+            self.assertEqual(client.post(base+'/activate',json={'classic':classic['trip_id']}).status_code,200)
+            boot=client.get('/api/bootstrap').json()
+            self.assertIsNone(boot['trip']);self.assertEqual(boot['mine_task'],guide['id'])
+            def command(action,extra):
+                task=client.get(base).json()
+                response=client.post(base+'/'+action,json={'revision':task['revision'],**extra})
+                self.assertEqual(response.status_code,200,response.text)
+                deadline=time.monotonic()+5
+                while time.monotonic()<deadline:
+                    task=client.get(base).json()
+                    if task['job']['status']=='done':return task
+                    if task['job']['status']=='partial':self.fail(task['job']['error'])
+                    time.sleep(.01)
+                self.fail('job did not finish')
+            command('start',{'manual':True})
+            summary=command('end',{})['summary']
+            self.assertIsNone(summary['progress_m'])
+            self.assertEqual(client.get('/api/mine/history').json()['walks'],[summary])
+            business.account_action(session,'restore',{'trip_id':classic['trip_id']})
+            self.assertIsNone(client.get('/api/bootstrap').json()['mine_task'])
+            result=client.post(base+'/start',json={'revision':client.get(base).json()['revision'],'manual':True})
+            self.assertEqual(result.status_code,409)
+
     def test_user_scope_api(self):
         with patch.dict('os.environ',{'AMAP_API_KEY':'','AMAP_WEB_SERVICE_KEY':'','DEEPSEEK_API_KEY':''}):
             app=create_app(WebApplication());app.state.mine=self.lab

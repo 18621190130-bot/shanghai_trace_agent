@@ -17,6 +17,11 @@ from typing import Literal
 class AccessFix(Position):
     mode:Literal['gps']='gps'
 
+class StartSearch(Command):
+    query:str=Field(min_length=1,max_length=100)
+class StartPlace(Command):
+    poi_id:str=Field(min_length=1,max_length=100)
+
 class WalkStart(Command):
     manual:bool=False
 class BranchCommand(Command):
@@ -61,7 +66,7 @@ class MineLab(Lab):
         store=store or Store(ROOT/'data/private/make_it_mine.sqlite3')
         super().__init__(store,maps or CachedMaps(store),**kw)
         self.discovery=WalkDiscovery(self.maps,self.ai,self.validator)
-        self.schemas={'start':WalkStart,'access':Command,'access_fix':AccessFix,'preview':BranchCommand,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare}
+        self.schemas={'start':WalkStart,'access':Command,'access_fix':AccessFix,'start_search':StartSearch,'start_place':StartPlace,'preview':BranchCommand,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare}
         with store.db() as c:c.execute('CREATE TABLE IF NOT EXISTS mine_owners(task_id TEXT PRIMARY KEY,owner TEXT NOT NULL)')
     def owned_new(self,owner):
         s=self.new();s.update(mode='make_it_mine',free_roam=True,mine_status='importing',roles=[],chat=[],branch=None,clock={'mode':'real','now':None},spine_progress_m=0)
@@ -91,27 +96,42 @@ class MineLab(Lab):
                 if role['role']=='optional_experience':
                     category=s['nodes'][role['node_id']]['attributes'].get('category',{}).get('value')
                     role['preference_score']=1 if category in include else 0;role['excluded']=category in exclude
-            s['active_discovery']=a.get('enabled',True);return
+            s['active_discovery']=a.get('enabled',True)
+            if s['proposals']:
+                previous=list(s['proposals'].values())[-1]
+                s['proposals']={}
+                self.validator.propose(s,previous['stops'],previous['origin'])
+            return
         if action=='confirm':
-            walking=s.get('mine_status')=='walking';super().dispatch(s,action,a);s['mine_status']='walking' if walking else 'ready'
+            before=active_stops(s) or s['original'];walking=s.get('mine_status')=='walking';super().dispatch(s,action,a);s['mine_status']='walking' if walking else 'ready'
+            s['removed_names']=[s['nodes'][x['node_id']]['name'] for x in before if x['node_id'] not in {y['node_id'] for y in active_stops(s)}]
             s['branch_preview']=None;s['branch']=None;s['on_spine_experience']=None
             if walking:s['spine_progress_m']=0;update_progress(s)
             return
+        if action=='start_search':
+            s['start_choices']=[{k:r.get(k) for k in ('poi_id','name','address','location')}
+                                for r in self.maps.search(a['query']) if r.get('poi_id') and r.get('location')][:5]
+            return
+        if action=='start_place':
+            choice=next((r for r in s.get('start_choices',[]) if r['poi_id']==a['poi_id']),None)
+            if not choice:raise ValueError('unknown_starting_point')
+            return self.dispatch(s,'access',{'origin':choice['location']})
         if action=='access_fix':
             if s['clock']['mode']=='simulation' or a['accuracy']>50:raise ValueError('gpsLowQuality')
             super().dispatch(s,'position',a)
             return self.dispatch(s,'access',{})
         if action=='access':
-            if not s.get('position') or not active_stops(s):raise ValueError('请先定位并确认路线')
+            if not (a.get('origin') or s.get('position')) or not active_stops(s):raise ValueError('请先定位并确认路线')
             # Smart Start connects to the confirmed first stop; never rotate or sort the imported spine.
             stops=active_stops(s)
             if not self.validator.validate(s,stops)['passed']:raise ValueError('路线已变化，请重新核验')
             first=stops[0];node=s['nodes'][first['node_id']]
             dest=node['spatial']['exit' if node['kind']=='segment' and first.get('direction')=='reverse' else 'entry']
-            origin=s['position']['location'];path=self.validator.walk(s,origin,dest)
+            origin=a.get('origin') or s['position']['location'];path=self.validator.walk(s,origin,dest)
             if path['status']!='verified':raise ValueError('接入路线暂不可用')
             s['branch']={'kind':'start_access','origin':origin,'destination':dest,'segments':[path],'availability':'AVAILABLE','phase':'outbound'};return
         if action=='start':
+            if s['mine_status']!='ready':raise ValueError('route_not_ready')
             r=self.validator.validate(s,active_stops(s))
             if not r['passed']:raise ValueError('路线已变化，请重新核验')
             from .lab_maps import distance
@@ -187,7 +207,15 @@ class MineLab(Lab):
             if p['status']!='verified':raise ValueError('返回路径暂不可用，保留当前支线')
             b.update(kind='return_to_route',phase='returning',origin=s['position']['location'],destination=b['reentry'],segments=[p]);return
         if action=='cancel_branch':s['branch']=None;s['visit_state']='walking';return
-        if action=='end':s['mine_status']='ended';s['branch']=None;s['active_discovery']=False;return
+        if action=='end':
+            if s['mine_status']!='walking':raise ValueError('walk_not_started')
+            ended=business_time(s)
+            s['summary']={'ended_at':ended,'elapsed_minutes':round(max(0,ended-s['walk_started_at'])/60),
+                          'progress_m':round(s['spine_progress_m']) if s.get('position') else None,
+                          'discoveries':len({h['node_id'] for h in s['history'] if h.get('action')=='accept'}),
+                          'stops':[s['nodes'][x['node_id']]['name'] for x in active_stops(s)]}
+            s.update(mine_status='ended',branch=None,active_discovery=False)
+            return
         if action=='feedback':
             if a['feedback']=='accept':return self.dispatch(s,'branch',a)
             super().dispatch(s,action,a)

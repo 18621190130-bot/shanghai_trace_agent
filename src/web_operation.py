@@ -41,7 +41,7 @@ def route_operation(app,session,method,body,expected_trip_id=...):
         with app.database.transaction():
             current={'owner':session['owner'],'token_hash':session['token_hash']}
             app.accounts.sync(current)  # Recheck authentication, including logout/guest merge.
-            if (current['trip_id']!=trip_id or session.get('_route_epoch',0)!=epoch
+            if (current.get('mine_task')!=local.get('mine_task') or current['trip_id']!=trip_id or session.get('_route_epoch',0)!=epoch
                     or app._route_epochs.get(session['owner'],0)!=owner_epoch):
                 raise StaleStateConflict('stale_state_conflict')
             if current.get('change_history',[])!=history:

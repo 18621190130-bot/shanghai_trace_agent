@@ -41,6 +41,6 @@ export function bindMobileSheet({state, onResize}) {
   };
   // Focused fields must remain reachable above the software keyboard.
   panel.addEventListener('focusin',event=>{
-    if(matchMedia('(max-width:760px), (max-width:1024px) and (pointer:coarse)').matches&&event.target.matches('input,textarea,select'))settle(88);
+    if(matchMedia('(max-width:760px), (max-width:1024px) and (pointer:coarse)').matches&&event.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,select'))settle(88);
   });
 }

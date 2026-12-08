@@ -43,6 +43,8 @@ class Database:
         CREATE TABLE IF NOT EXISTS sends(email TEXT NOT NULL,session_hash TEXT NOT NULL,ip TEXT NOT NULL,created REAL NOT NULL);
         CREATE INDEX IF NOT EXISTS sends_time ON sends(created);
         ''')
+        if 'mine_task' not in {r['name'] for r in self.conn.execute('PRAGMA table_info(people)')}:
+            self.conn.execute('ALTER TABLE people ADD COLUMN mine_task TEXT')
         if 'signature' not in {r['name'] for r in self.conn.execute('PRAGMA table_info(people)')}:
             self.conn.execute("ALTER TABLE people ADD COLUMN signature TEXT NOT NULL DEFAULT ''")
         self.conn.execute("UPDATE people SET avatar='default' WHERE avatar IN ('walk','leaf','river','book','art','sun','coffee','city')")
@@ -163,8 +165,8 @@ class Accounts:
         c=self.db.conn;owner=session['owner']
         if not c.execute('SELECT 1 FROM sessions WHERE token_hash=? AND owner=? AND expires>?',
                          (session['token_hash'],owner,self.clock())).fetchone():raise AccountError('session_expired')
-        row=c.execute('SELECT current_trip FROM people WHERE id=?',(owner,)).fetchone()
-        session['trip_id']=row['current_trip']
+        row=c.execute('SELECT current_trip,mine_task FROM people WHERE id=?',(owner,)).fetchone()
+        session['trip_id']=row['current_trip'];session['mine_task']=row['mine_task']
         session['curated_walk_id']=None;session['change_history']=[]
         if session['trip_id']:
             trip=c.execute('SELECT curated_id,extras FROM trips WHERE id=? AND owner=?',(session['trip_id'],owner)).fetchone()
@@ -176,7 +178,7 @@ class Accounts:
                 (json.dumps({'change_history':session.get('change_history',[])},ensure_ascii=False),session['trip_id'],session['owner']))
     def attach(self,session,trip_id,curated_id):
         c=self.db.conn;c.execute('UPDATE trips SET owner=?,curated_id=? WHERE id=?',(session['owner'],curated_id,trip_id))
-        c.execute('UPDATE people SET current_trip=? WHERE id=?',(trip_id,session['owner']))
+        c.execute('UPDATE people SET current_trip=?,mine_task=NULL WHERE id=?',(trip_id,session['owner']))
     def request_code(self,session,body,ip):
         email=self.email(body.get('email'));key=session['token_hash'];now=self.clock()
         if not self.mailer.available:raise AccountError('mail_unavailable')
@@ -220,7 +222,7 @@ class Accounts:
                     c.execute('UPDATE trips SET owner=? WHERE owner=?',(owner,session['owner']))
                     c.execute('INSERT OR IGNORE INTO favorites SELECT ?,kind,target,created FROM favorites WHERE owner=?',(owner,session['owner']))
                     c.execute('DELETE FROM favorites WHERE owner=?',(session['owner'],))
-                    if guest['current_trip']:c.execute('UPDATE people SET current_trip=? WHERE id=?',(guest['current_trip'],owner))
+                    if guest['current_trip']:c.execute('UPDATE people SET current_trip=?,mine_task=NULL WHERE id=?',(guest['current_trip'],owner))
                     # Retire every session belonging to the transferred guest identity.
                     c.execute('DELETE FROM sessions WHERE owner=?',(session['owner'],))
                     c.execute('UPDATE people SET current_trip=NULL WHERE id=?',(session['owner'],))
@@ -265,5 +267,5 @@ class Accounts:
     def restore(self,session,body):
         trip_id=body.get('trip_id')
         if not isinstance(trip_id,str) or not self.db.conn.execute('SELECT 1 FROM trips WHERE id=? AND owner=?',(trip_id,session['owner'])).fetchone():raise AccountError('not_found')
-        self.db.conn.execute('UPDATE people SET current_trip=? WHERE id=?',(trip_id,session['owner']))
+        self.db.conn.execute('UPDATE people SET current_trip=?,mine_task=NULL WHERE id=?',(trip_id,session['owner']))
         session['pending']=None;session['setup_questions']=[];self.sync(session)

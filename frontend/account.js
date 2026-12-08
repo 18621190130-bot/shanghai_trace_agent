@@ -3,7 +3,7 @@ import {request} from './api.js';
 export {accountView,favoriteButton} from './account-view.js';
 
 export class AccountController{
- constructor({state,render,navigate,bootstrap}){Object.assign(this,{state,render,navigate,bootstrap});}
+ constructor({state,render,navigate,bootstrap,onRestore}){Object.assign(this,{state,render,navigate,bootstrap,onRestore});}
  text(en,zh){return this.state.lang==='zh'?zh:en;}
  async call(action,body={}){
   const s=this.state;if(s.accountBusy)return;s.accountBusy=true;s.accountMessage=null;
@@ -15,7 +15,7 @@ export class AccountController{
    if(action==='verify'||action==='logout'){this.avatarEpoch=(this.avatarEpoch||0)+1;s.avatarBusy=false;const editor=document.querySelector('.account-editor');if(editor)editor.open=false;s.auth={};s.profileDraft=null;s.detail=null;s.selected=null;s.entry=null;await this.bootstrap();}
    if(action==='request-code')s.accountMessage=['Code sent. Check your inbox; you can request another in 60 seconds.','验证码已发送，请检查收件箱；60 秒后可重新发送。'];
    if(action==='profile'){s.profileDraft=null;const editor=document.querySelector('.account-editor');if(editor)editor.open=false;s.accountMessage=['Profile updated.','资料已更新。'];}
-   if(action==='restore'){s.trip=result.trip;s.detail=null;s.selected=null;s.realityKey=null;this.navigate('route');}
+   if(action==='restore'){this.onRestore?.();s.trip=result.trip;s.detail=null;s.selected=null;s.realityKey=null;this.navigate('route');}
   }catch(error){
    const messages={invalid_email:['Enter a valid email.','请输入有效邮箱。'],invalid_code:['The code is incorrect, expired or used. Request a new one if needed.','验证码错误、过期或已使用，请重新获取。'],code_rate_limited:['Please wait before requesting another code.','发送过于频繁，请稍后重试。'],mail_unavailable:['Email is temporarily unavailable. Your guest walks remain saved.','邮件暂时无法发送，游客行程仍已保存。'],account_unavailable:['Account storage is not enabled on this server.','此服务尚未启用账号存储。'],invalid_avatar:['Choose a JPG, PNG or WebP image under 10 MB.','请选择 10 MB 以内的 JPG、PNG 或 WebP 图片。'],invalid_signature:['Keep your signature to 120 characters on one line.','个性签名请控制在 120 字以内，使用一行文字。'],invalid_profile:['Use a nickname of 1–40 characters.','昵称需为 1–40 个字符。'],not_found:['This item is not available in your account.','当前账号无法访问此记录。'],session_expired:['Your session changed. Refresh this page.','会话已变更，请刷新页面。']};
    s.accountMessage=messages[error.code]||['Could not save this change. Please try again.','本次修改未能保存，请重试。'];
