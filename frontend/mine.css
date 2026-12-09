@@ -21,7 +21,7 @@
 #mine-map .route-marker.selected .marker-label{display:block;visibility:visible;opacity:1}
 
 .mine-walk-layout.mine-page{max-width:none;padding:0}
-.mine-walk-layout .mine-workspace{height:calc(100dvh - var(--header-height,72px));border:0;border-radius:0;grid-template-columns:minmax(345px,40%) minmax(0,1fr)}
+.mine-walk-layout .mine-workspace{height:calc(100dvh - var(--header-height,72px));border:0;border-radius:0}
 .mine-walk-layout .mine-panel-body{padding:0}
 .mine-walk-layout .mine-panel-body>section:not(.smart-start),.mine-walk-layout .mine-panel-body>details,.mine-walk-layout .mine-panel-body>.mine-start,.mine-walk-layout .mine-panel-body>label{margin-inline:32px}
 .mine-walk-layout .route-heading{border-bottom:1px solid var(--line)}
@@ -42,3 +42,43 @@ label:focus-within .mine-file-button{outline:2px solid currentColor}
  .smart-origin-actions{display:grid;grid-template-columns:1fr 1fr}
  .smart-origin-actions button{margin:0}
 }
+
+.mine-walk-layout .stop-body{min-width:0;overflow-wrap:anywhere}
+.mine-walk-layout .stop-thumbnail .image-slot{display:block}
+@media(min-width:761px){
+ .mine-walk-layout .mine-workspace{grid-template-columns:minmax(320px,min(var(--panel-ratio,40%),calc(100% - 230px))) 10px minmax(220px,1fr)}
+ .mine-walk-layout .workspace-divider{grid-column:2;grid-row:1}
+ .mine-walk-layout .mine-map-shell{grid-column:3}
+ .mine-walk-layout .mine-map-tools{bottom:44px}
+ .mine-walk-layout .resizing .mine-map-shell{pointer-events:none}
+}
+@media(max-width:1024px) and (pointer:coarse){
+ .mine-walk-layout .workspace-divider{display:none}
+ .mine-walk-layout .mine-map-tools{bottom:auto}
+}
+
+.mine-chat-launcher{
+ position:absolute;right:18px;bottom:24px;z-index:15;display:flex;align-items:center;gap:8px;
+ min-height:46px;padding:0 15px;border:1px solid #d1b3e2;border-radius:24px;
+ color:white;background:#694388;line-height:1.2;font-family:inherit;font-size:.875rem;font-weight:600;
+ box-shadow:0 2px 10px #47325f55;cursor:pointer;
+ animation:mine-assistant-glow 2.8s ease-out 3;
+}
+.mine-chat-launcher span{font-size:1.15rem}
+.mine-chat-launcher:hover,.mine-chat-launcher:focus-visible{background:#56336e;outline:2px solid white;outline-offset:2px}
+@keyframes mine-assistant-glow{50%{box-shadow:0 0 0 5px #b582d53d,0 0 18px #a572c4a6}}
+.mine-chat-grip{
+ flex:1;align-self:stretch;display:flex;align-items:center;gap:8px;padding:0 8px;
+ border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:grab;touch-action:none;user-select:none
+}
+.mine-chat-grip:active{cursor:grabbing}
+.mine-chat-grip span{font-size:1.3rem;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.mine-chat-launcher{animation:none}}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse){
+ .mine-chat-launcher{right:10px;top:104px;bottom:auto;max-width:calc(100% - 20px)}
+}
+
+.classic-chat-content{min-height:0;overflow:auto;padding-top:8px}
+.classic-chat-content #walk-chat{display:block}
+.classic-chat-content textarea{box-sizing:border-box;width:100%;resize:vertical}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse){#route-map .mine-chat-launcher{top:104px;bottom:auto}}

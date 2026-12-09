@@ -1,3 +1,4 @@
+import {bindChatWindow} from './walk-layout.js';
 import {DiscoveryCard} from './discovery-card.js';
 import {acquirePlanningLocation} from './planning-location.js';
 import {mineView,mineInterests,placeName} from './mine-view.js';
@@ -70,11 +71,11 @@ export class MineController{
  document.documentElement.lang=this.state.lang==='en'?'en':'zh-CN';
  root.innerHTML=header+(plan?`<div class="setup-page"><div class="setup-heading"><span class="eyebrow">${this.t('setupEyebrow')}</span><h1>${this.t('setupTitle')}</h1></div>${modes}${mineView(this)}</div>`:mineView(this));
  root.querySelectorAll('.mine-page details').forEach(x=>{if(open.includes(x.querySelector('summary')?.textContent))x.open=true;});
- for(const [id,d]of Object.entries(drafts)){const el=document.getElementById(id);if(el&&id!=='mine-state'&&id!=='mine-active'){el.value=d.value;if(el.type==='checkbox')el.checked=d.checked;}}
+ for(const [id,d]of Object.entries(drafts)){const el=document.getElementById(id);if(el&&id!=='mine-active'){el.value=d.value;if(el.type==='checkbox')el.checked=d.checked;}}
  const host=root.querySelector('#mine-map');if(host){if(saved){host.replaceWith(saved);this.updateMap();}else this.map=new MapController(host,this.options());}
  const panel=root.querySelector('.mine-panel');if(panel)panel.scrollTop=sameSurface?scroll:0;this.sheet.lang=this.state.lang;bindMobileSheet({state:this.sheet,onResize:()=>this.map?.map?.resize?.()});
  root.querySelectorAll('[data-mine]').forEach(el=>{el.disabled=this.busy()&&!['focus','fit','chat-toggle'].includes(el.dataset.mine);el.onclick=()=>this.click(el.dataset.mine,el.dataset.id).catch(e=>this.showError(e));});
- this.bindDiscovery();
+ this.bindDiscovery();bindChatWindow(root,this,()=>this.click('chat-toggle'));
  if(this.screen==='route'&&this.walk?.mine_status==='walking'&&!this.walk.simulation_of&&this.autoWatch!==this.walk.id){
   this.autoWatch=this.walk.id;queueMicrotask(()=>{if(this.visible&&this.state.screen==='route')this.gps().catch(err=>this.showError(err));});
  }
@@ -170,7 +171,7 @@ export class MineController{
   }finally{this.locating=false;}
   return;
  }
-if(action==='focus'){this.selected=id;this.updateMap();this.map?.focus(id);return;}if(action==='fit')return this.map?.fit();if(action==='chat-toggle'){this.chatOpen=!this.chatOpen;return this.refresh();}if(action==='gps')return this.task?.mine_status==='ready'?this.click('access'):this.gps();if(action==='new'){this.sim.pause();this.draft=null;this.state.form.mode='make_it_mine';this.navigate('plan');return this.refresh();}
+if(action==='focus'){this.selected=id;this.updateMap();this.map?.focus(id);return;}if(action==='fit')return this.map?.fit();if(action==='chat-toggle'){this.chatOpen=!this.chatOpen;this.refresh();document.querySelector(this.chatOpen?'.mine-chat-grip':'.mine-chat-launcher')?.focus({preventScroll:true});return;}if(action==='gps')return this.task?.mine_status==='ready'?this.click('access'):this.gps();if(action==='new'){this.sim.pause();this.draft=null;this.state.form.mode='make_it_mine';this.navigate('plan');return this.refresh();}
  if(action==='debug'||action==='ocr-view'){const data=await this.request('/tasks/'+this.task.id+'?debug=1');const target=document.getElementById('mine-debug-output');target.textContent=JSON.stringify(action==='ocr-view'?Object.values(data.evidence).filter(x=>x.source==='ocr'):data,null,2);target.closest('details').open=true;return;}
  if(action==='real'){this.sim.pause();this.task=await this.request('/tasks/'+this.task.simulation_of);this.message='';this.persist();return this.refresh();}
  if(action==='import'){if(this.sending)return;const files=[...document.getElementById('mine-files').files];if(files.length>9||files.reduce((n,f)=>n+f.size,0)>12000000)throw Error('截图最多9张，总计12MB');const share=document.getElementById('mine-share').value,text=document.getElementById('mine-text').value;if(!share.trim()&&!text.trim()&&!files.length)throw Error('请提供攻略内容');const images=await Promise.all(files.map(f=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(f)})));this.task=await this.request('/tasks',{});await this.action('import',{share,text,images});return;}
@@ -192,7 +193,7 @@ if(action==='focus'){this.selected=id;this.updateMap();this.map?.focus(id);retur
 
  if(action==='branch'){await this.action('branch',{node_id:id});return;}
  if(action.startsWith('compare-'))return this.action('compare',{manual:true,mode:'hybrid',cache_mode:action.endsWith('cold')?'cold':'warm'});
- if(action==='state')return this.action('state',{state:document.getElementById('mine-state').value,enabled:this.task.active_discovery});if(action==='toggle-discovery')return this.action('state',{state:this.task.visit_state,enabled:!this.task.active_discovery});
+ if(action==='toggle-discovery')return this.action('state',{state:this.task.visit_state,enabled:!this.task.active_discovery});
  if(action==='reject'||action==='later')return this.action('feedback',{node_id:id,feedback:action});if(action==='discover')return this.action('discover',{manual:true,mode:'hybrid'});if(action==='simulation'){this.sim.pause();await this.action('simulation',{operation:'fork'});if(this.task?.simulation_of){this.activateWalk(this.task);this.navigate('route');}return;}
  if(action==='end'){if(!confirm(this.label('结束本次自由漫游？','End this walk?')))return;this.sim.pause();
   if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();

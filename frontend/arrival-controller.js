@@ -5,7 +5,7 @@ import {button,iconButton,openingStatus,culturalBridge,imageSlot} from './compon
 export class ArrivalController {
  constructor(host){Object.assign(this,host);this.history=new ArrivalHistory(localStorage);this.browser=new BrowserLocationProvider();this.demo=new DemoLocationProvider();this.mode='GPS';this.context=null;this.contextKey=null;this.content={};this.live={};this.openId=null;this.pendingId=null;this.nearbyOpen=false;this.epoch=0;this.position=null;this.observation=null;this.error=null;this.visitBusy=false;this.lastPositionAt=0;}
  get record(){return this.history.records.find(r=>r.event_id===this.openId);}
- blocked(){return !!(this.state.modal||this.state.busy||this.state.detail||document.activeElement?.closest('#walk-chat,#edit-route-form,#replan-form'));}
+ blocked(){return !!(this.state.modal||this.state.busy||this.state.detail||document.activeElement?.closest('#walk-chat,#replan-form'));}
  notify(){if(!this.blocked())this.render();}
  sync(){const trip=this.state.trip;if(!trip){this.browser.stop();this.epoch++;this.openId=null;this.pendingId=null;this.entranceMarker=null;this.context=null;this.contextKey=null;this.position=null;this.observation=null;this.nearbyOpen=false;this.error=null;this.history=new ArrivalHistory(localStorage);return;}if(this.history.tripId!==trip.trip_id){this.epoch++;this.openId=null;this.pendingId=null;this.entranceMarker=null;this.position=null;this.mode='GPS';this.contextKey=null;}
  this.history.sync(trip);const key=trip.trip_id+':'+trip.state_revision;

@@ -9,7 +9,7 @@ from .lab_maps import Maps
 from .lab_domain import evidence,active_stops,pool_node,now
 from .mine_verification import AutoVerifier,initialize_mine
 from .providers import ROOT
-from .mine_walk import WalkDiscovery,update_progress,business_time,geometry
+from .mine_walk import WalkDiscovery,update_progress,update_motion,business_time,geometry
 from .lab_server import Command,Position,Compare
 from pydantic import Field
 from typing import Literal
@@ -149,6 +149,7 @@ class MineLab(Lab):
                 s['clock']['now']+=a.get('elapsed',0)
             elif a['mode']!='gps':raise ValueError('请先创建模拟会话')
             super().dispatch(s,action,a);update_progress(s)
+            if s['mine_status']=='walking':update_motion(s)
             if s['mine_status']=='walking' and not s.get('branch') and s['position']['accuracy']<=50:
                 self.refresh_discoveries(s)
             if s['mine_status']=='walking' and s.get('last_discovery') is None:s['last_discovery']={'at':business_time(s),'location':deepcopy(s['position']['location'])}
@@ -275,7 +276,7 @@ class MineLab(Lab):
         if not self.validator.validate(s,active_stops(s))['passed']:raise ValueError('请先确认已核验的主线再创建模拟会话')
         out=self.owned_new(owner);identity={k:out[k] for k in ('id','revision')};out=deepcopy(s);out.update(identity)
         for n in out['nodes'].values():n['task_id']=out['id']
-        out.update(simulation_of=s.get('simulation_of') or s['id'],clock={'mode':'simulation','now':time.time()},progress=[],spine_progress_m=0.,history=[],discovery_log={},recommendations=[],branch=None,last_discovery=None,cooldown_until=0,job=None,proposals={},last_api_trigger_real=0)
+        out.update(simulation_of=s.get('simulation_of') or s['id'],clock={'mode':'simulation','now':time.time()},progress=[],spine_progress_m=0.,history=[],motion={},discovery_log={},recommendations=[],branch=None,last_discovery=None,cooldown_until=0,job=None,proposals={},last_api_trigger_real=0)
         out['walk_started_at']=out['clock']['now'];out['mine_status']='walking';self.store.save(out,out['revision']);return out
 
 def public_task(s,debug=False):

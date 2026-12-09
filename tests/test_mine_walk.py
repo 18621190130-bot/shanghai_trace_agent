@@ -34,6 +34,22 @@ class WalkTests(unittest.TestCase):
         sim['last_discovery']={'at':business_time(sim),'location':deepcopy(sim['position']['location'])};self.assertEqual(self.lab.discovery.ready(sim,False,business_time(sim)),'throttled')
         sim['clock']['now']+=301;sim['position']['location']['lng']+=.004
         self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))
+    def test_discovery_pauses_for_stationary_motion_and_resumes_on_real_displacement(self):
+        from research.mine_walk import update_motion
+        sim=self.lab.fork_simulation(self.s,'test')
+        sim['position']={'location':{'lat':31.2,'lng':121.403,'coordinate_system':'GCJ02'},'accuracy':8}
+        update_motion(sim)
+        self.assertEqual(self.lab.discovery.ready(sim,False,business_time(sim)),'motion_uncertain')
+        sim['clock']['now']+=31
+        sim['position']={**sim['position'],'location':{**sim['position']['location'],'lng':121.40304}}
+        update_motion(sim)
+        self.assertEqual(self.lab.discovery.ready(sim,False,business_time(sim)),'stationary')
+        self.assertIsNone(self.lab.discovery.ready(sim,True,business_time(sim)))
+        sim['clock']['now']+=20
+        sim['position']={**sim['position'],'location':{**sim['position']['location'],'lng':121.4033}}
+        update_motion(sim)
+        self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))
+
     def test_progress_without_checkin(self):
         s=self.s;s['mine_status']='walking';s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':8}
         update_progress(s);self.assertGreater(s['spine_progress_m'],400);self.assertIn(s['original'][0]['node_id'],s['progress'])

@@ -77,8 +77,32 @@ await page.evaluate(()=>{window.originalWatch=navigator.geolocation.watchPositio
  navigator.geolocation.watchPosition=(ok,err)=>{setTimeout(()=>err({code:1}),5);return 0;};});
 await page.locator('[data-mine=start]').click();await page.locator('[data-mine=access]').waitFor();
 await page.locator('.smart-start [role=status]').waitFor();
+const divider=page.locator('.mine-walk-layout .workspace-divider');
+const sidebar=page.locator('.mine-panel');
+const mapShell=page.locator('.mine-map-shell');
+const thumb=page.locator('.stop-thumbnail img').first();
+await thumb.scrollIntoViewIfNeeded();
+await page.waitForFunction(()=>document.querySelector('.stop-thumbnail img')?.naturalHeight>1000);
+assert.ok((await thumb.boundingBox()).height<=67);
+assert.ok((await page.locator('.itinerary-stop').first().boundingBox()).height<140);
+const bar=await divider.boundingBox(),sidebarBefore=await sidebar.boundingBox(),mapBefore=await mapShell.boundingBox();
+await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2);
+await page.mouse.down();
+await page.mouse.move(bar.x+bar.width/2+100,bar.y+bar.height/2,{steps:5});
+assert.ok((await sidebar.boundingBox()).width>sidebarBefore.width+85);
+assert.ok((await mapShell.boundingBox()).width<mapBefore.width-85);
+await page.mouse.up();
+await divider.focus();await divider.press('Home');assert.equal(await divider.getAttribute('aria-valuenow'),'25');
+await divider.press('ArrowRight');assert.equal(await divider.getAttribute('aria-valuenow'),'27');
+await page.setViewportSize({width:390,height:844});
+assert.equal(await divider.isVisible(),false);
+assert.equal(await page.locator('.sheet-handle').isVisible(),true);
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+await page.setViewportSize({width:1440,height:1000});
+
 await page.locator('[data-mine=back-preview]').click();await page.locator('#mine-adjust').waitFor();
 await page.locator('[data-mine=start]').click();
+await page.waitForFunction(()=>document.querySelector('.workspace-divider')?.getAttribute('aria-valuenow')==='27');
 
 for(const code of [1,3]){
  await page.evaluate(code=>{navigator.geolocation.watchPosition=(ok,err)=>{setTimeout(()=>err({code}),5);return 0;};},code);
@@ -89,8 +113,22 @@ for(const code of [1,3]){
 await page.evaluate(()=>navigator.geolocation.watchPosition=window.originalWatch);
 await page.context().grantPermissions(['geolocation']);await page.context().setGeolocation({latitude:31.2,longitude:121.4,accuracy:8});
 await page.locator('[data-mine="access"]').click();await page.waitForFunction(async id=>(await(await fetch('/api/mine/tasks/'+id)).json()).branch?.kind==='start_access',tid);
-await page.locator('[data-mine="arrive"]').click();await page.locator('[data-mine=end]').waitFor();
-await page.locator('[data-mine="chat-toggle"]').first().click();for(const [i,query] of ['附近厕所在哪里','怎么走','接下来还有多远'].entries()){
+await page.locator('[data-mine="arrive"]').click();await page.locator('[data-mine=end]').waitFor();assert.equal(await page.locator('#mine-state').count(),0);
+await page.locator('.mine-chat-launcher').click();
+const chat=page.locator('#mine-chat'),grip=page.locator('.mine-chat-grip');
+const beforeChat=await chat.boundingBox(),handle=await grip.boundingBox();
+await page.mouse.move(handle.x+32,handle.y+handle.height/2);
+await page.mouse.down();
+await page.mouse.move(handle.x-68,handle.y+handle.height/2-48,{steps:5});
+await page.mouse.up();
+const afterChat=await chat.boundingBox();
+assert.ok(afterChat.x<beforeChat.x-80 && afterChat.y<beforeChat.y-35);
+await grip.press('ArrowRight');
+assert.ok((await chat.boundingBox()).x>afterChat.x+15);
+await grip.press('Escape');assert.equal(await chat.count(),0);
+await page.locator('.mine-chat-launcher').click();
+assert.ok((await chat.boundingBox()).x>afterChat.x+15);
+for(const [i,query] of ['附近厕所在哪里','怎么走','接下来还有多远'].entries()){
  await page.locator('#mine-chat-text').fill(query);await page.locator('#mine-chat-form button').click();
  assert.equal(await page.locator('.mine-chat-history .user').last().textContent(),query);
  await page.waitForFunction(n=>document.querySelectorAll('.mine-chat-history .assistant').length===n,i+1);
@@ -118,7 +156,10 @@ if __name__=='__main__':
     (ROOT/'.runtime/research').mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'AMAP_API_KEY':'','AMAP_WEB_SERVICE_KEY':'','AMAP_JS_API_KEY':'','DEEPSEEK_API_KEY':'','TRACEMATE_PUBLIC_HOST':'','TRACEMATE_PUBLIC_HOST_FILE':'','RENDER_EXTERNAL_HOSTNAME':''}):
         business=WebApplication();token,session=business.session();import hashlib
-        owner=hashlib.sha256(token.encode()).hexdigest();lab=MineLab(Store(Path(tmp)/'t.db'),NearbyWorld(),ai=AI(Reply()),importer=Importer(Path(tmp)/'imports'));fixture=seed(lab,owner);fixture['preferences']['include']=['cafe'];lab.store.save(fixture,fixture['revision'])
+        owner=hashlib.sha256(token.encode()).hexdigest();lab=MineLab(Store(Path(tmp)/'t.db'),NearbyWorld(),ai=AI(Reply()),importer=Importer(Path(tmp)/'imports'));fixture=seed(lab,owner);fixture['preferences']['include']=['cafe']
+        tall='data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22300%22%20height=%223000%22/%3E'
+        fixture['nodes'][fixture['original'][0]['node_id']]['attributes']['photo']={'value':tall}
+        lab.store.save(fixture,fixture['revision'])
         app=create_app(business);app.state.mine=lab
         # Bootstrap fixture session, retaining regular request ownership checks.
         original_session=business.session

@@ -47,6 +47,28 @@ def update_progress(s):
     current=s['nodes'].get(s.get('current_node'),{})
     if s['visit_state'] in ('walking','segment'):s['visit_state']='segment' if current.get('kind')=='segment' else 'walking'
 
+def update_motion(s):
+    """Use displacement beyond GPS uncertainty to open the automatic discovery gate."""
+    fix=s['position']
+    clock=business_time(s)
+    if fix['accuracy']>50:
+        s['motion']={'status':'uncertain'}
+        return
+    motion=s.get('motion') or {}
+    anchor=motion.get('anchor')
+    if not anchor or clock-motion['last_sample_at']>60:
+        s['motion']={'status':'observing','anchor':fix,'anchor_at':clock,'last_sample_at':clock}
+        return
+    motion['last_sample_at']=clock
+    dt=clock-motion['anchor_at']
+    moved=distance(anchor['location'],fix['location'])
+    uncertainty=max(15,math.hypot(anchor['accuracy'],fix['accuracy']))
+    if dt>=2 and moved>=uncertainty:
+        motion.update(status='moving' if moved/dt<=3.5 else 'uncertain',anchor=fix,anchor_at=clock)
+    elif dt>=30:
+        motion.update(status='stationary',anchor=fix,anchor_at=clock)
+
+
 class WalkDiscovery(Discovery):
     def collect(self,s,manual=False):
         original=s['preferences']
@@ -62,9 +84,14 @@ class WalkDiscovery(Discovery):
         return result
     def ready(self,s,manual,clock):
         view=deepcopy(s)
-        if view['visit_state']=='segment':view['visit_state']='walking'
+        if s.get('free_roam') and not s.get('branch'):view['visit_state']='walking'
+        elif view['visit_state']=='segment':view['visit_state']='walking'
         if s.get('branch') and not manual:return 'branch_active'
-        return super().ready(view,manual,clock)
+        reason=super().ready(view,manual,clock)
+        status=s.get('motion',{}).get('status')
+        if not manual and status and status!='moving' and reason in (None,'throttled'):
+            return 'stationary' if status=='stationary' else 'motion_uncertain'
+        return reason
     def opportunity(self,s,row):
         fix=s.get('position')
         if not fix or fix['accuracy']>50:return None
