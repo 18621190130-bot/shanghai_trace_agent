@@ -200,9 +200,11 @@ class MineLab(Lab):
             row=next((x['row'] for x in s['recommendations'] if x['node_id']==n['node_id']),None)
             if row is None:row={'node_id':n['node_id'],'poi_id':n.get('provider_id'),'location':n['spatial']['entry'],'name':n['name']}
             recommendation=any(x['node_id']==n['node_id'] for x in s['recommendations'])
-            if not recommendation and s.get('discovery_log',{}).get(n['node_id'],{}).get('status') in ('passed','no_longer_on_route'):
+            preview=s.get('branch_preview') or {}
+            before_next=preview.get('node_id')==n['node_id'] and preview.get('before_next',False)
+            if not recommendation and not before_next and s.get('discovery_log',{}).get(n['node_id'],{}).get('status') in ('passed','no_longer_on_route'):
                 raise ValueError('discovery_passed')
-            d=self.discovery.detour(s,row,forward_only=recommendation)
+            d=self.discovery.detour(s,row,forward_only=recommendation and not before_next,before_next=before_next)
             if d['status']!='verified':raise ValueError('支线路径暂不可用')
             hard=s['preferences'].get('hard_minutes')
             if hard is not None:
@@ -276,7 +278,7 @@ class MineLab(Lab):
         if not self.validator.validate(s,active_stops(s))['passed']:raise ValueError('请先确认已核验的主线再创建模拟会话')
         out=self.owned_new(owner);identity={k:out[k] for k in ('id','revision')};out=deepcopy(s);out.update(identity)
         for n in out['nodes'].values():n['task_id']=out['id']
-        out.update(simulation_of=s.get('simulation_of') or s['id'],clock={'mode':'simulation','now':time.time()},progress=[],spine_progress_m=0.,history=[],motion={},discovery_log={},recommendations=[],branch=None,last_discovery=None,cooldown_until=0,job=None,proposals={},last_api_trigger_real=0)
+        out.update(simulation_of=s.get('simulation_of') or s['id'],clock={'mode':'simulation','now':time.time()},progress=[],spine_progress_m=0.,history=[],motion={},discovery_log={},recommendations=[],branch=None,branch_preview=None,assistant_places=[],last_discovery=None,cooldown_until=0,job=None,proposals={},last_api_trigger_real=0)
         out['walk_started_at']=out['clock']['now'];out['mine_status']='walking';self.store.save(out,out['revision']);return out
 
 def public_task(s,debug=False):

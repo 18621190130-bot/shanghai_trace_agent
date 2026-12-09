@@ -1,4 +1,5 @@
-import {walkHeading,walkDivider,chatLauncher,chatWindow,bindChatWindow} from './walk-layout.js';
+import {WalkVoice} from './walk-voice.js';
+import {walkHeading,walkWorkspace,walkCurrentStop,walkItinerary,walkSheet,chatLauncher,chatWindow,bindChatWindow} from './walk-layout.js';
 import {MineController} from './mine-controller.js';
 import {siteNavigation,exploreSwitcher} from './navigation-view.js';
 import {emptyWalk} from './account-view.js';
@@ -8,7 +9,7 @@ import {newSetup,markExplicit,setupError} from './setup-state.js';
 import {setupView,pickerView} from './setup-view.js';
 import {bindMobileSheet} from './mobile-sheet.js';
 import {WalkLocationController} from './walk-location.js';
-import {NavigationController} from './navigation-controller.js';
+import {NavigationController,namedNavigation} from './navigation-controller.js';
 import {ArrivalController} from './arrival-controller.js';
 import {resolvePoiImage,bindImageFallbacks} from './poi-images.js';
 import {walkAssistant,settlementPage} from './walk-controls.js';
@@ -41,6 +42,7 @@ const arrivals=new ArrivalController({state,t,name,getPoi,photo,render,loadNearb
 const navigation=new NavigationController({state,t,name,getPoi,arrivals,render,distance,refreshReality:()=>loadReality(true),refreshMap:()=>{if(map)map.update(mapOptions());},fit:()=>map?.fit()});
 const walkLocation=new WalkLocationController({state,navigation,arrivals,render,focus:()=>map?.focus('__user__'),t});
 navigation.startReady=()=>walkLocation.ready();navigation.startStatus=()=>walkLocation.status();navigation.requestLocation=()=>{const p=state.userLocation;if(p&&Date.now()-p.timestamp<=30000)return navigation.setOrigin(p,{kind:'gps'});navigation.origin=null;walkLocation.retry();};
+const walkVoice=new WalkVoice();
 const mine=new MineController({state,render,t,navigate,placePhoto:photo});
 function photo(id,cls=''){return imageSlot(resolvePoiImage(id,{manifest:state.imageManifest,curated:state.content?.pois,poi:getPoi(id),lang:state.lang}),name(id),cls,`poi-${id}`);}
 function announce(text){document.querySelector('#announcement').textContent=text;}
@@ -86,13 +88,28 @@ function gallery(){const filtered=pois().filter(p=>!state.galleryZone||p.zone_id
 
 function weatherContext(){const weather=state.reality?.weather;if(state.realityBusy)return `<span class="weather-context">${icon('sun')}${e(t('contextLoading'))}</span>`;if(!weather||weather.data_status==='UNAVAILABLE')return `<span class="weather-context muted">${icon('sun')}${e(t('weatherUnavailable'))}</span>`;let text=weather.weather_text||'';if(state.lang==='en'){text=text.includes('雪')?t('snow'):text.includes('雨')?t('rain'):text==='晴'?t('sunny'):text.includes('云')||text==='阴'?t('cloudy'):hasCJK(text)?t('conditions'):text;}
  return `<span class="weather-context" title="${e(weather.report_time||'')}">${icon('sun')}${weather.temperature_c??'—'}°C <span>· ${e(text)}</span></span>`;}
-function routeStop(stop,i){const visited=state.trip.visited_poi_ids.includes(stop.poi_id),skipped=state.trip.skipped_poi_ids.includes(stop.poi_id);const leg=route().walking_legs?.find(l=>l.to_poi_id===stop.poi_id);const selected=state.selected===stop.poi_id;return `${leg?`<div class="walking-segment">${icon('walk')}<span>${distance(leg.distance_m)} <span>·</span> ${minutes(leg.duration_s==null?null:leg.duration_s/60,t)}${leg.status!=='AVAILABLE'?` · ${e(t('approximate'))}`:''}</span></div>`:''}
- <article class="itinerary-stop ${selected?'selected':''} ${visited||skipped?'past':''}" data-stop="${stop.poi_id}"><button class="stop-button" data-action="poi" data-value="${stop.poi_id}" aria-pressed="${selected}"><span class="stop-number">${visited?icon('check'):String(i+1).padStart(2,'0')}</span><span class="stop-body"><span class="stop-category">${e(getPoi(stop.poi_id)?.category?.[state.lang==='zh'?'zh':'en']||'')}</span><strong>${e(name(stop.poi_id))}</strong><span class="stop-meta">${minutes(stop.estimated_stay_minutes,t)} <i>·</i> ${e(t(visited?'completed':skipped?'skipped':'visit'))}${stop.must_go?'<span class="must-go-dot">*</span>':''}</span></span><span class="stop-thumbnail">${photo(stop.poi_id)}</span></button></article>`;}
-
-function sheetHeader(next){const zh=state.lang==='zh';return `<div class="sheet-handle" role="slider" tabindex="0" aria-label="${zh?'拖动调整行程面板，或使用上下方向键':'Drag to resize itinerary, or use arrow keys'}" aria-valuemin="22" aria-valuemax="88" aria-controls="route-itinerary"></div><div class="sheet-summary"><div><small>${zh?(active()?'下一站':'前往首站'):(active()?'NEXT STOP':'GET TO THE START')}</small><strong>${e(next?name(next.poi_id):t('yourWalk'))}</strong></div>${button(t('imHere'),'sheet-arrive','primary')}</div><div class="sheet-shortcuts">${button(t('map'),'sheet-map','secondary')}<button data-action="sheet-plan">${zh?(active()?'当前站点':'出发与接驳'):(active()?'Current stop':'Smart Start')}</button><button data-action="sheet-list">${e(t('itinerary'))} · ${route().ordered_pois.length}</button></div>`;}
-function workspace(){if(!state.trip)return emptyWalk(state.lang);const m=walkingMetrics(route()),done=state.trip.status==='COMPLETED'||state.trip.status==='ABANDONED';if(done)return settlement();const zone=(state.data?.zones||[]).find(z=>z.id===route().selected_zone);const next=remaining(state.trip)[0];return `<main id="main" class="workspace mobile-${state.mobileView}"><section class="itinerary-panel" id="route-itinerary">${sheetHeader(next)} ${walkHeading({eyebrow:t(active()?'activeWalk':'routeLabel'),title:zone?.[state.lang==='zh'?'name_zh':'name_en']||t('routeTitle'),description:t('routeDescription'),weather:weatherContext(),metrics:[[distance(m.metres),t('walking')],[minutes(m.totalMinutes,t),t('totalTime')],[route().ordered_pois.length,t('stops')]],extra:`<span class="route-data-status">${m.live?icon('check'):''}${e(t(m.live?'liveWalking':'approximate'))}</span><div class="route-actions">${favoriteButton(state,'trip',state.trip.trip_id)}${iconButton('compass',t('checkRoute'),'reality')}</div>`})}
- ${active()&&next?`<div class="active-stop"><span class="eyebrow">${e(t('currentStop'))}</span><h2>${e(name(next.poi_id))}</h2><div>${button(t('imHere'),'arrive-manual','primary')}</div></div>`:''}
- ${navigation.panel()}${arrivals.sidebar()}<div class="itinerary-title"><h2>${e(t('itinerary'))}</h2><span>${route().ordered_pois.length} ${e(t('stops'))}</span></div><div class="itinerary-list">${route().ordered_pois.map(routeStop).join('')}</div><div class="itinerary-foot">${active()?button(t('stopWalk'),'end','text'):!done?button(t('regenerate'),'regenerate','text'):''}</div></section>${walkDivider(t('resizePanels'),'route-itinerary','route-map')}<section class="map-panel" id="route-map" aria-label="${e(t('map'))}"></section><div class="mobile-view-switch" role="group">${chip('itinerary',t('itinerary'),state.mobileView==='itinerary','mobile-view')}${chip('map',t('map'),state.mobileView==='map','mobile-view')}</div>${classicChat()}</main>`;}
+function workspace(){
+ if(!state.trip)return emptyWalk(state.lang);
+ if(['COMPLETED','ABANDONED'].includes(state.trip.status))return settlement();
+ const plan=route(),trip=state.trip,walking=active(),metrics=walkingMetrics(plan),zh=state.lang==='zh';
+ const zone=state.data?.zones?.find(z=>z.id===plan.selected_zone),next=remaining(trip)[0],nextName=next?name(next.poi_id):'';
+ const legs=new Map((plan.walking_legs||[]).map(leg=>[leg.to_poi_id,leg]));
+ const stops=plan.ordered_pois.map((stop,i)=>{
+  const id=stop.poi_id,visited=trip.visited_poi_ids.includes(id),skipped=trip.skipped_poi_ids.includes(id),leg=legs.get(id);
+  return {id,name:name(id),category:getPoi(id)?.category?.[state.lang],image:photo(id),
+   action:`data-action="poi" data-value="${e(id)}"`,selected:state.selected===id,visited,past:visited||skipped,required:stop.must_go,
+   status:t(visited?'completed':skipped?'skipped':'visit'),stayMinutes:stop.estimated_stay_minutes,
+   leg:leg?{metres:leg.distance_m,minutes:leg.duration_s==null?null:leg.duration_s/60,approximate:leg.status!=='AVAILABLE'}:i?{}:null};
+ });
+ const sheet=walkSheet({t,lang:state.lang,active:walking,next:nextName,arrive:button(t('imHere'),'sheet-arrive','primary'),controls:
+  button(t('map'),'sheet-map','secondary')+button(walking?t('currentStop'):'Smart Start','sheet-plan','secondary')+button(t('itinerary'),'sheet-list','secondary')});
+ const heading=walkHeading({eyebrow:t(walking?'activeWalk':'routeLabel'),title:zone?.[zh?'name_zh':'name_en']||t('routeTitle'),
+  description:t('routeDescription'),weather:weatherContext(),metrics:[[distance(metrics.metres),t('walking')],[minutes(metrics.totalMinutes,t),t('totalTime')],[stops.length,t('stops')]],
+  extra:`<span class="route-data-status">${metrics.live?icon('check'):''}${e(t(metrics.live?'liveWalking':'approximate'))}</span><div class="route-actions">${favoriteButton(state,'trip',trip.trip_id)}${iconButton('compass',t('checkRoute'),'reality')}</div>`});
+ const current=walking?walkCurrentStop({label:t('currentStop'),name:nextName,action:button(t('imHere'),'arrive-manual','primary')}):'';
+ return walkWorkspace({t,heading,sheet,sidebar:navigation.panel()+current+arrivals.sidebar(),itinerary:walkItinerary({stops,t,unit:state.distanceUnit}),
+  footer:walking?button(t('stopWalk'),'end','text'):button(t('regenerate'),'regenerate','text'),chat:classicChat(),mobileView:state.mobileView});
+}
 
 function nearbyList(){if(state.nearbyBusy)return `<div class="panel-loading" role="status">${skeleton()}<p>${e(t('nearbyLoading'))}</p></div>`;if(state.nearbyError||state.nearby?.status==='UNAVAILABLE')return `<div class="empty-state"><p>${e(t('nearbyError'))}</p>${button(t('retry'),'nearby-retry','secondary')}</div>`;const results=state.nearby?.results||[];return results.length?`<div class="nearby-list">${results.map(p=>`<article class="nearby-item ${state.selected===p.service_poi_id?'selected':''}" data-stop="${e(p.service_poi_id)}"><span class="nearby-symbol">${icon('compass')}</span><div><h3>${e(serviceName(p))}</h3><p>${e(t(p.primary_category))} · ${distance(p.distance_m)}</p>${openingStatus(p,t)}<div class="nearby-actions"><button class="text-link" data-action="nearby-map" data-value="${e(p.service_poi_id)}">${e(t('onMap'))} ↗</button><button class="button secondary" data-action="nav-directions" data-value="${e(p.service_poi_id)}">${e(t('directions'))} ↗</button></div>${p.address?`<details><summary>${e(t('details'))}</summary><p>${e(state.lang==='en'?(p.address_en||(!hasCJK(p.address)?p.address:t('addressEnglishUnavailable'))):p.address)}</p>${p.tel?`<p>${e(state.lang==='en'?p.tel.replace(/转/g,' ext. ').replace(/[\u3400-\u9fff]/gu,''):p.tel)}</p>`:''}</details>`:''}</div></article>`).join('')}</div>`:`<div class="empty-state"><span>↗</span><p>${e(t('nearbyEmpty').replace('{radius}',distance(800)))}</p></div>`;}
 function detail(){if(!state.detail||state.screen==='route')return '';const pid=state.detail,poi=getPoi(pid);if(!poi)return '';const info=state.info[pid],stop=route()?.ordered_pois.find(s=>s.poi_id===pid);const summary=poi.summary?.[state.lang==='zh'?'summary_zh':'summary_en'];const original=false;return `<div class="detail-shade" data-action="close-detail"></div><aside class="poi-detail" role="dialog" aria-modal="true" aria-label="${e(poiName(poi,state.lang))}"><div class="detail-top"><span class="eyebrow">${e(t('location'))}</span>${iconButton('close',t('close'),'close-detail')}</div><div class="detail-heading"><span class="eyebrow">${e(poi.category?.[state.lang==='zh'?'zh':'en']||'')}</span><h2>${e(poiName(poi,state.lang))}</h2>${state.lang==='zh'?`<p>${e(poi.name_en)}</p>`:''}</div>${favoriteButton(state,'poi',pid)}${photo(pid,'detail-image')}<div class="detail-tabs" role="tablist">${['overview','story','nearby'].map(tab=>`<button role="tab" aria-selected="${state.tab===tab}" data-action="detail-tab" data-value="${tab}">${e(t(tab))}</button>`).join('')}</div><div class="detail-content" role="tabpanel">
@@ -126,8 +143,8 @@ function render(){if(mine.isActive()){walkLocation.stop();navigation.cancelGps?.
 }
 function mapOptions(){return {stops:route().ordered_pois,legs:route().walking_legs,nearby:(state.nearby?.results||[]).map(p=>({...p,name:serviceName(p)})),catalogue:pois(),lang:state.lang,t,live:state.data.capabilities.live_world,jsKey:state.data.capabilities.map_js_key,entrance:arrivals.entranceMarker?{...arrivals.entranceMarker,label:t(arrivals.entranceMarker.labelKey)}:null,userLocation:state.userLocation,heading:navigation.heading(),guidance:navigation.guidance,pickPoint:walkLocation.demo,onPoint:p=>walkLocation.click(p),selected:state.selected,viewport:mapViewport,onSelect:selectPoi,onHover:highlight,onLocate:locate};}
 function highlight(id){map?.highlight(id);document.querySelectorAll('[data-stop]').forEach(el=>el.classList.toggle('hovered',el.dataset.stop===id));}
-function bind(){accountController.bind();document.querySelector('.setup-more')?.addEventListener('toggle',event=>{state.form.moreOpen=event.target.open;});document.querySelector('#origin-query')?.addEventListener('input',event=>{navigation.query=event.target.value;});document.querySelector('#origin-search')?.addEventListener('submit',event=>{event.preventDefault();navigation.search();});bindExtras();bindWalkControls();root.querySelectorAll('[data-action]').forEach(el=>el.addEventListener('click',event=>{event.preventDefault();dispatch(el.dataset.action,el.dataset.value);}));root.querySelectorAll('[data-input]').forEach(el=>{const fn=()=>{state.form[el.dataset.input]=el.value;state.form.error=null;if(el.dataset.input==='zone'){markExplicit(state.form,'preferred_zone');state.form.start='';}if(el.dataset.input==='query'){document.querySelector('#place-picker').innerHTML=placePicker();document.querySelectorAll('#place-picker [data-action]').forEach(b=>b.onclick=()=>dispatch(b.dataset.action,b.dataset.value));}};el.addEventListener(el.tagName==='SELECT'?'change':'input',fn);});
- root.querySelectorAll('.nearby-item').forEach(el=>{el.onmouseenter=()=>highlight(el.dataset.stop);el.onmouseleave=()=>highlight(null);});root.querySelectorAll('.stop-button').forEach(el=>{el.onmouseenter=el.onfocus=()=>highlight(el.dataset.value);el.onmouseleave=el.onblur=()=>highlight(null);});
+function bind(){walkVoice.bind(root,state.lang,mine.isActive()?mine.task?.id:state.trip?.trip_id);accountController.bind();document.querySelector('.setup-more')?.addEventListener('toggle',event=>{state.form.moreOpen=event.target.open;});document.querySelector('#origin-query')?.addEventListener('input',event=>{navigation.query=event.target.value;});document.querySelector('#origin-search')?.addEventListener('submit',event=>{event.preventDefault();navigation.search();});bindExtras();bindWalkControls();root.querySelectorAll('[data-action]').forEach(el=>el.addEventListener('click',event=>{event.preventDefault();dispatch(el.dataset.action,el.dataset.value);}));root.querySelectorAll('[data-input]').forEach(el=>{const fn=()=>{state.form[el.dataset.input]=el.value;state.form.error=null;if(el.dataset.input==='zone'){markExplicit(state.form,'preferred_zone');state.form.start='';}if(el.dataset.input==='query'){document.querySelector('#place-picker').innerHTML=placePicker();document.querySelectorAll('#place-picker [data-action]').forEach(b=>b.onclick=()=>dispatch(b.dataset.action,b.dataset.value));}};el.addEventListener(el.tagName==='SELECT'?'change':'input',fn);});
+ root.querySelectorAll('.nearby-item').forEach(el=>{el.onmouseenter=()=>highlight(el.dataset.stop);el.onmouseleave=()=>highlight(null);});root.querySelectorAll('.stop-button[data-action=poi]').forEach(el=>{el.onmouseenter=el.onfocus=()=>highlight(el.dataset.value);el.onmouseleave=el.onblur=()=>highlight(null);});
  document.querySelector('#setup-form')?.addEventListener('submit',event=>{event.preventDefault();generate();});
  document.querySelector('#clarify-form')?.addEventListener('submit',event=>{event.preventDefault();const data=new FormData(event.target),answers={};for(const q of state.entry.intent.clarification_requests){const values=data.getAll(q.field).map(v=>JSON.parse(v));if(values.length)answers[q.field]=q.input_type==='multi_choice'?values:values[0];}for(const [field,value] of Object.entries(answers)){if(field==='available_minutes')state.form.time=value;if(field==='travel_pace')state.form.pace=value;if(field==='interest_tags')state.form.interests=value;if(field==='preferred_zone'){state.form.zone=value;if(state.entry.setup_reason==='setupAreaConflict')state.form.places=state.form.places.filter(id=>getPoi(id)?.zone_id===value);}}runGeneration(()=>api.clarify({answers}));});
  document.querySelector('#replan-form')?.addEventListener('submit',event=>{event.preventDefault();const form=new FormData(event.target);act('replan',{delta:{remaining_minutes:Number(form.get('minutes')),pace:form.get('pace')}});});
@@ -203,7 +220,7 @@ function settlement(){return settlementPage({trip:state.trip,t,explored:explored
 function classicChat(){
  if(!state.walkChatOpen)return '';
  return chatWindow({lang:state.lang,close:button(state.lang==='zh'?'关闭':'Close','walk-chat-toggle','secondary'),
-  body:`<div class="classic-chat-content">${walkAssistant({state,t,name})}</div>`});
+  body:`<div class="classic-chat-content">${walkAssistant({state,t,name,navigationResponse:navigation.namedResponse()})}</div>`});
 }
 function toggleClassicChat(){
  state.walkChatOpen=!state.walkChatOpen;
@@ -211,7 +228,12 @@ function toggleClassicChat(){
 }
 function bindWalkControls(){
  document.querySelector('#walk-message')?.addEventListener('input',event=>state.chatText=event.target.value);
- document.querySelector('#walk-chat')?.addEventListener('submit',event=>{event.preventDefault();if(state.chatText.trim())sendTurn({text:state.chatText.trim()});});
+ document.querySelector('#walk-chat')?.addEventListener('submit',event=>{event.preventDefault();if(!state.chatText.trim()||state.busy)return;
+  walkVoice.reset();const text=state.chatText.trim(),query=namedNavigation(text);
+  if(query){
+   state.walkChatPrompt=text;state.chatText='';state.turnResult=null;state.walkChatError=false;
+   navigation.namedRequest(query);
+  }else{navigation.clearNamedRequest();sendTurn({text});}});
 }
 async function sendTurn(body){if(state.busy)return;const requestTrip=state.trip.trip_id;
  if(body.text){state.walkChatPrompt=body.text;state.chatText='';state.turnResult=null;}

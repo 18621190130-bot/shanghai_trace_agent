@@ -111,3 +111,23 @@ a.wordmark{text-decoration:none;color:inherit;cursor:pointer}
 .setup-form .form-section h2,.setup-form .setup-refine{font-size:24px;line-height:1.4;letter-spacing:-.02em;margin-bottom:14px}.setup-form h2 small{display:inline-block;letter-spacing:normal;margin-left:8px;vertical-align:middle}.setup-form .setup-refine{font-size:27px}.setup-places .search-input input{min-width:0;width:100%}
 
 .error-banner.setup-error-banner{position:static;transform:none;margin:24px auto;max-width:min(1104px,calc(100% - 48px));max-height:none}.setup-error-banner button{flex-shrink:0;min-width:44px;min-height:44px}
+
+/* Shared Your Walk spacing and itinerary across route sources. */
+.walk-workspace{--walk-inset:32px}
+.walk-workspace .route-heading{padding:28px var(--walk-inset) 22px}
+.walk-workspace .route-heading h1{overflow-wrap:anywhere}
+.walk-workspace .route-heading .route-metrics{margin:18px 0 12px}
+.walk-workspace .active-stop{margin:12px var(--walk-inset);min-width:0}
+.walk-workspace .smart-start,.walk-workspace .arrival-sidebar{padding-inline:var(--walk-inset)}
+.walk-workspace .walk-section{padding:14px var(--walk-inset);border-top:1px solid var(--line);margin:0}
+.walk-workspace .walk-section h2{font-size:17px;margin:0 0 8px}
+.walk-workspace .walk-section p{margin:0 0 10px}
+.walk-section-actions{display:flex;gap:8px;flex-wrap:wrap}
+.walk-workspace #route-itinerary>.mine-message{margin-inline:var(--walk-inset)}
+.walk-workspace .itinerary-title,.walk-workspace .itinerary-foot{padding-inline:var(--walk-inset)}
+.walk-workspace .itinerary-foot>.button{margin:0 8px 6px 0}
+.walk-workspace .itinerary-list{padding-inline:calc(var(--walk-inset) - 12px)}
+.walk-workspace .stop-body{min-width:0;overflow-wrap:anywhere}
+.walk-workspace .stop-thumbnail .image-slot{display:block}
+@media(min-width:1300px){.walk-workspace{--walk-inset:40px}}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse){.walk-workspace{--walk-inset:18px}}

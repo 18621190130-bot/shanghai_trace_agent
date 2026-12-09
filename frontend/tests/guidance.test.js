@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MapLayers} from '../map-layers.js';
-import {recommendDirection,NavigationController} from '../navigation-controller.js';
+import {namedNavigation,recommendDirection,NavigationController} from '../navigation-controller.js';
 import {movementHeading,absoluteHeading} from '../location-heading.js';
 
 test('replacing detour preserves main and access; no clearMap',()=>{const visible=new Set(),map={add:items=>items.forEach(x=>visible.add(x)),remove:items=>items.forEach(x=>visible.delete(x))},layers=new MapLayers(map);layers.replace('main','1',()=>['m']);layers.replace('start','1',()=>['s']);layers.replace('detour','1',()=>['d']);layers.replace('detour','2',()=>['d2']);assert.deepEqual([...visible],['m','s','d2']);layers.clear('detour');assert.deepEqual([...visible],['m','s']);assert.equal(layers.replace('main','1',()=>{throw Error('duplicate')}),false);layers.destroy();assert.equal(visible.size,0);});
@@ -12,3 +12,13 @@ test('changing route revision clears auxiliary navigation and pending requests',
 test('device heading expires, stale fixes never show heading',()=>{const n=new NavigationController({state:{userLocation:{timestamp:Date.now()-40000,heading:90}}});assert.equal(n.heading(),null);n.state.userLocation.timestamp=Date.now();assert.equal(n.heading(),90);n.deviceHeading={angle:40,timestamp:Date.now()};assert.equal(n.heading(),40);});
 
 test('incomplete options are explicit, invalid durations excluded, ties preserve original',()=>{const r=s=>({mode:'walking',availability:'AVAILABLE',duration_s:s});assert.equal(recommendDirection(r(20),r(20)).direction,'original');assert.equal(recommendDirection(r(20),r(NaN)).reason,'comparisonUnavailable');assert.equal(recommendDirection(r(20),r(10)).partial,true);});
+
+
+test('explicit navigation extracts a named place and keeps ordinary itinerary edits with the assistant',()=>{
+ assert.equal(namedNavigation('现在去下一个POI之前先导航到武康大楼。'),'武康大楼');
+ assert.equal(namedNavigation('Navigate to Cloud Nine (Zhongshan Park) before the next stop'),'Cloud Nine (Zhongshan Park)');
+ assert.equal(namedNavigation('先去武康大楼，再去下一站'),'武康大楼');
+ assert.equal(namedNavigation('Go to the next stop'),'');
+ assert.equal(namedNavigation('在下一站前加一家咖啡店'),'');
+ assert.equal(namedNavigation('Remove the last stop'),'');
+});

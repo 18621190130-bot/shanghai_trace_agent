@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mineView,placeName} from '../mine-view.js';
+import {guideWalkingIntervals,mineView,placeName} from '../mine-view.js';
 test('walking uses assistant entry instead of manual reorder controls',()=>{
  const task={mine_status:'walking',versions:[],proposals:{},original:[],roles:[],nodes:{},preferences:{include:[],text:''},recommendations:[],chat:[],clock:{mode:'real'}};
  const html=mineView({task,screen:'route',chatOpen:true});
- assert.match(html,/行程总览/);
- assert.match(html,/向助手提出路线调整/);
+ assert.match(html,/walk-workspace/);
+ assert.match(html,/路线/);
+ assert.doesNotMatch(html,/向助手提出路线调整/);
+ assert.match(html,/class="mine-chat-launcher"/);
  assert.doesNotMatch(html,/data-mine="access"/);
  assert.doesNotMatch(html,/data-mine="(?:reverse|reorder|move|improve)"/);
  assert.doesNotMatch(html,/id="mine-adjust"/);
@@ -27,7 +29,18 @@ test('guide preview presents its sequence and confirmation once',()=>{
  assert.equal((html.match(/data-mine="confirm"/g)||[]).length,1);
  assert.match(html,/<div class="mine-start"><button[^>]+data-mine="confirm"/);
  assert.doesNotMatch(html,/<h2>Route preview/);
+ assert.match(html,/\(Optional\)/);
  const empty=mineView({state:{screen:'plan',lang:'en'}});
  assert.match(empty,/Choose files/);
  assert.doesNotMatch(empty,/选择文件/);
+});
+
+
+test('imported route metrics combine the preceding street traversal with the connector',()=>{
+ const stops=[{id:'metro',kind:'point'},{id:'street',kind:'segment'},{id:'area',kind:'area'}];
+ const leg=(kind,to_node,distance_m,minutes)=>({kind,to_node,distance_m,minutes,status:'verified'});
+ const legs=[leg('connector','street',0,0),leg('segment','street',540,7.1),leg('connector','area',260,4)];
+ assert.deepEqual(guideWalkingIntervals(stops,legs),{intervals:[null,{metres:0,minutes:0},{metres:800,minutes:11.1}],trailing:null});
+ assert.deepEqual(guideWalkingIntervals(stops.slice(0,2),legs).trailing,{metres:540,minutes:7.1});
+ assert.deepEqual(guideWalkingIntervals(stops,legs.slice(0,1)).intervals[2],{});
 });

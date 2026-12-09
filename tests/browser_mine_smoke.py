@@ -29,6 +29,8 @@ class Reply:
         import json
         if messages[-1]['role']=='user' and 'request' in messages[-1]['content']:
             data=json.loads(messages[-1]['content']);query=data['request']
+            if '测试茶馆' in query:
+                return {'role':'assistant','tool_calls':[{'id':'detour','type':'function','function':{'name':'navigate_before_next','arguments':json.dumps({'name':'测试茶馆'})}}]},{}
             if '厕所' in query or ('怎么走' in query and data['previous_places']):
                 name,args=('find_nearby',{'category':'toilet'}) if '厕所' in query else ('preview_branch',{'node_id':data['previous_places'][0]['node_id']})
                 return {'role':'assistant','tool_calls':[{'id':'t','type':'function','function':{'name':name,'arguments':json.dumps(args)}}]},{}
@@ -77,15 +79,27 @@ await page.evaluate(()=>{window.originalWatch=navigator.geolocation.watchPositio
  navigator.geolocation.watchPosition=(ok,err)=>{setTimeout(()=>err({code:1}),5);return 0;};});
 await page.locator('[data-mine=start]').click();await page.locator('[data-mine=access]').waitFor();
 await page.locator('.smart-start [role=status]').waitFor();
-const divider=page.locator('.mine-walk-layout .workspace-divider');
-const sidebar=page.locator('.mine-panel');
+const divider=page.locator('.walk-workspace .workspace-divider');
+const sidebar=page.locator('#route-itinerary');
 const mapShell=page.locator('.mine-map-shell');
+assert.equal(await page.locator('.walk-workspace > #route-itinerary').count(),1);
+assert.equal(await page.locator('.walk-workspace > #route-map').count(),1);
+assert.equal(await page.locator('.itinerary-list .walking-segment').count(),1);
+assert.match(await page.locator('.walking-segment').innerText(),/km.*分钟|km.*min/);
+assert.equal(await page.locator('.mine-map-tools').count(),0);
 const thumb=page.locator('.stop-thumbnail img').first();
 await thumb.scrollIntoViewIfNeeded();
 await page.waitForFunction(()=>document.querySelector('.stop-thumbnail img')?.naturalHeight>1000);
 assert.ok((await thumb.boundingBox()).height<=67);
 assert.ok((await page.locator('.itinerary-stop').first().boundingBox()).height<140);
 const bar=await divider.boundingBox(),sidebarBefore=await sidebar.boundingBox(),mapBefore=await mapShell.boundingBox();
+assert.ok(mapBefore.width>500 && sidebarBefore.x+sidebarBefore.width<=mapBefore.x);
+assert.ok(Math.abs(await sidebar.evaluate(el=>el.clientWidth)+mapBefore.width+bar.width-1440)<20);
+const legend=await mapShell.locator('.map-legend').boundingBox(),launcher=await mapShell.locator('.mine-chat-launcher').boundingBox();
+assert.ok(legend.y>=launcher.y+launcher.height || legend.x+legend.width<=launcher.x);
+
+await page.screenshot({path:'.runtime/research/your-walk-imported-desktop.png'});
+
 await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2);
 await page.mouse.down();
 await page.mouse.move(bar.x+bar.width/2+100,bar.y+bar.height/2,{steps:5});
@@ -97,6 +111,10 @@ await divider.press('ArrowRight');assert.equal(await divider.getAttribute('aria-
 await page.setViewportSize({width:390,height:844});
 assert.equal(await divider.isVisible(),false);
 assert.equal(await page.locator('.sheet-handle').isVisible(),true);
+await page.screenshot({path:'.runtime/research/your-walk-imported-mobile.png'});
+const mobileLauncher=await mapShell.locator('.mine-chat-launcher').boundingBox(),mobileControls=await mapShell.locator('.map-controls').boundingBox();
+assert.ok(mobileLauncher.x+mobileLauncher.width<mobileControls.x);
+
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 await page.setViewportSize({width:1440,height:1000});
 
@@ -113,7 +131,7 @@ for(const code of [1,3]){
 await page.evaluate(()=>navigator.geolocation.watchPosition=window.originalWatch);
 await page.context().grantPermissions(['geolocation']);await page.context().setGeolocation({latitude:31.2,longitude:121.4,accuracy:8});
 await page.locator('[data-mine="access"]').click();await page.waitForFunction(async id=>(await(await fetch('/api/mine/tasks/'+id)).json()).branch?.kind==='start_access',tid);
-await page.locator('[data-mine="arrive"]').click();await page.locator('[data-mine=end]').waitFor();assert.equal(await page.locator('#mine-state').count(),0);
+await page.locator('[data-mine="arrive"]').click();await page.locator('[data-mine=end]').waitFor();assert.equal(await page.locator('#mine-state').count(),0);assert.equal(await page.locator('#route-itinerary [data-mine=chat-toggle]').count(),0);
 await page.locator('.mine-chat-launcher').click();
 const chat=page.locator('#mine-chat'),grip=page.locator('.mine-chat-grip');
 const beforeChat=await chat.boundingBox(),handle=await grip.boundingBox();
@@ -129,11 +147,22 @@ await grip.press('Escape');assert.equal(await chat.count(),0);
 await page.locator('.mine-chat-launcher').click();
 assert.ok((await chat.boundingBox()).x>afterChat.x+15);
 for(const [i,query] of ['附近厕所在哪里','怎么走','接下来还有多远'].entries()){
- await page.locator('#mine-chat-text').fill(query);await page.locator('#mine-chat-form button').click();
+ await page.locator('#mine-chat-text').fill(query);await page.locator('#mine-chat-form button[type=submit]').click();
  assert.equal(await page.locator('.mine-chat-history .user').last().textContent(),query);
  await page.waitForFunction(n=>document.querySelectorAll('.mine-chat-history .assistant').length===n,i+1);
  assert.equal(await page.locator('.mine-chat-history article').count(),i===0?1:0);
 }
+await page.evaluate(()=>{window.SpeechRecognition=class{
+ start(){this.onstart?.();setTimeout(()=>{this.onresult?.({results:[{isFinal:true,0:{transcript:'去下一站之前先导航到测试茶馆'}}]});this.onend?.();},60);}
+ stop(){this.onend?.();}abort(){}
+};});
+await page.locator('[data-walk-mic]').click();
+await page.waitForFunction(()=>document.querySelector('#mine-chat-text').value.includes('测试茶馆'));
+assert.equal(await page.locator('.mine-chat [data-mine=branch]').count(),0);
+await page.locator('#mine-chat-form button[type=submit]').click();
+await page.locator('.mine-chat [data-mine=branch]').waitFor();
+const preview=await page.evaluate(async id=>(await(await fetch('/api/mine/tasks/'+id)).json()).branch_preview,tid);
+assert.equal(preview.before_next,true);assert.equal(preview.legs.length,2);
 await page.locator('.mine-chat [data-mine="chat-toggle"]').click();
 await page.locator('.mine-debug summary').click();await page.locator('[data-mine="simulation"]').click();await page.locator('#mine-play').waitFor();await page.locator('#mine-speed').selectOption('20');await page.locator('#mine-play').click();await page.locator('#mine-kmh').fill('7');await page.locator('#mine-kmh').press('Tab');await page.waitForFunction(()=>document.querySelector('.mine-discovery [data-mine="branch"]'),{},{timeout:110000});await page.locator('#mine-play').click();
 const simId=await page.evaluate(()=>localStorage.getItem('tracemate-mine-task'));assert.notEqual(simId,tid);const sim=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),simId);assert.equal(sim.clock.mode,'simulation');assert.ok(sim.position);assert.ok(sim.clock.now-sim.walk_started_at>=300);console.log('Automatic discovery',JSON.stringify({elapsed:sim.clock.now-sim.walk_started_at,metres:sim.spine_progress_m,count:sim.recommendations.length}));
@@ -142,7 +171,24 @@ await card.scrollIntoViewIfNeeded();
 await page.mouse.move(4,4);await page.evaluate(()=>document.activeElement?.blur());
 await page.locator('[data-mine=expand-discovery]').waitFor({timeout:22000});
 await page.locator('[data-mine=expand-discovery]').click();await card.waitFor();
-await page.locator('.mine-discovery [data-mine="branch"]').first().waitFor();await page.locator('.mine-discovery [data-mine="branch"]').first().click();await page.locator('[data-mine="return"]').waitFor();await page.locator('[data-mine="return"]').click();await page.waitForFunction(()=>document.querySelector('.mine-branch strong')?.textContent.match(/返回主线|Returning/));await page.locator('[data-mine="cancel_branch"]').click();await page.waitForFunction(()=>!document.querySelector('[data-mine="return"]'));
+await page.locator('.mine-discovery [data-mine="branch"]').first().waitFor();await page.locator('.mine-discovery [data-mine="branch"]').first().click();await page.locator('[data-mine="return"]').waitFor();await page.locator('[data-mine="return"]').click();await page.waitForFunction(()=>document.querySelector('.mine-branch h2')?.textContent.match(/返回主线|Returning/));await page.locator('[data-mine="cancel_branch"]').click();await page.waitForFunction(()=>!document.querySelector('[data-mine="return"]'));
+// Isolate display timing from route progress: expire a visible recommendation
+// one second after it appears, as a fast simulator tick can do.
+const simUrl=process.env.MINE_TEST_URL+'/api/mine/tasks/'+simId;
+const unchanged=await(await page.request.get(simUrl)).json();
+const item=sim.recommendations[0];
+const forced={...unchanged,job:{action:'position',status:'done'},branch:null};
+let passed=false;
+await page.route(simUrl,r=>r.fulfill({json:{...forced,revision:unchanged.revision+(passed?20:10),
+ recommendations:passed?[]:[item],discovery_log:{[item.node_id]:{node_id:item.node_id,status:passed?'passed':'shown'}}}}));
+await card.waitFor();
+await card.scrollIntoViewIfNeeded();await page.mouse.move(4,4);await page.evaluate(()=>document.activeElement?.blur());
+await page.waitForTimeout(1000);passed=true;
+await page.locator('.mine-discovery[data-retired="true"]').waitFor();
+assert.equal(await card.locator('[data-mine=branch]').count(),0);
+await page.waitForTimeout(1000);assert.equal(await card.count(),1);
+await card.waitFor({state:'detached',timeout:22000});
+await page.unroute(simUrl);
 const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position.mode,'gps');
 await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');
 await page.goto(process.env.MINE_TEST_URL+'/#route');await page.locator('#mine-map').waitFor();assert.equal(await page.locator('#mine-share').count(),0);

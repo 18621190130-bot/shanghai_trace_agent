@@ -31,3 +31,38 @@ test('only foreground, intersecting, idle time counts; reopen restarts exposure'
  assert.equal(rendered,2);
  state.bind(null,null);
 });
+
+
+test('passing a visible discovery after one second revokes actions without dismissing the card',()=>{
+ let time=0,observe;
+ globalThis.document={hidden:false,addEventListener(){}};
+ globalThis.IntersectionObserver=class{
+  constructor(fn){observe=ratio=>fn([{intersectionRatio:ratio}]);}
+  observe(){}
+  disconnect(){}
+ };
+ globalThis.matchMedia=()=>({matches:false});
+ const card={isConnected:true,matches:()=>false,contains:()=>false};
+ const state=new DiscoveryCard(()=>{});
+ const first={node_id:'cafe'},next={node_id:'shop'},history={cafe:{status:'passed'}};
+ state.clock=()=>time;
+ assert.equal(state.update('walk',first).retired,false);
+ state.bind(card,first.node_id);
+ observe(1);
+ time=1000;
+ assert.deepEqual(state.update('walk',next,history),{item:first,retired:true});
+ time=14999;state.sync();
+ assert.equal(state.expanded,true);
+ assert.deepEqual(state.update('walk',next,history),{item:first,retired:true});
+ time=15000;state.sync();
+ assert.equal(state.expanded,false);
+ assert.deepEqual(state.update('walk',next,history),{item:next,retired:false});
+ state.bind(null,null);
+});
+
+test('passing an unseen recommendation archives it instead of resurfacing it',()=>{
+ globalThis.document={hidden:false,addEventListener(){}};
+ const state=new DiscoveryCard(()=>{});
+ state.update('walk',{node_id:'cafe'});
+ assert.equal(state.update('walk',null,{cafe:{status:'passed'}}),null);
+});

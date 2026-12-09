@@ -24,6 +24,9 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert.equal(await p.locator('.transport-option,[data-action=nav-direction],.route-warnings').count(),0);
  assert.equal(await p.evaluate(()=>mapInstances),1);assert.equal(await p.evaluate(()=>gpsWatches),1);
  assert.equal(await p.locator('.workspace-divider').isVisible(),true);
+ assert.equal(await p.locator('.walk-workspace > #route-itinerary').count(),1);
+ assert.equal(await p.locator('.walk-workspace > #route-map').count(),1);
+ assert.equal(await p.locator('.itinerary-list .walking-segment').count(),initialIds.length-1);
  await p.locator('#route-map .mine-chat-launcher').click();
  await p.locator('#mine-chat #walk-chat').waitFor();
  await p.locator('#mine-chat .mine-chat-grip').press('Escape');
@@ -54,6 +57,20 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.getByText('Skip the last stop',{exact:true}).waitFor();
  await p.locator('#mine-chat .change-summary').waitFor();
  assert.equal(await p.locator('.itinerary-panel .stop-button').count(),initialIds.length-1);
+ await p.locator('#mine-chat .mine-chat-grip').press('Escape');
+ await p.evaluate(()=>{window.SpeechRecognition=class{
+  start(){this.onstart?.();setTimeout(()=>{this.onresult?.({results:[{isFinal:true,0:{transcript:'Navigate to Cloud Nine (Zhongshan Park) before the next stop'}}]});this.onend?.();},60);}
+  stop(){this.onend?.();}abort(){}
+ };});
+ await p.locator('.mine-chat-launcher').click();
+ await p.locator('[data-walk-mic]').click();
+ await p.waitForFunction(()=>document.querySelector('#walk-message').value.startsWith('Navigate to Cloud Nine'));
+ assert.equal(await p.locator('[data-action=nav-named-confirm]').count(),0);
+ await p.locator('#walk-chat button[type=submit]').click();
+ await p.locator('[data-action=nav-named-confirm]').waitFor();
+ await p.waitForFunction(()=>[...testMap.objects].filter(o=>o.o.strokeColor==='#83D5BC').length===2);
+ await p.locator('[data-action=nav-named-confirm]').click();
+ await p.waitForFunction(()=>[...testMap.objects].filter(o=>o.o.strokeColor==='#83D5BC').length===1);
  await p.locator('#mine-chat .mine-chat-grip').press('Escape');
  await p.setViewportSize({width:390,height:844});await p.screenshot({path:'.runtime/smart-start-mobile.png'});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);console.log('PASS browser: real route generation, preserved SDK instance, automatic GPS, start proximity gate, demo map location and real GPS restore, automatic fastest direction, compact Smart Start and Amap link, arrival, nearby and return layers, mobile, no page errors');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1)});

@@ -42,6 +42,9 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.setup-field-error');
   await p.locator('[data-input=text]').fill('A quiet architectural walk for two hours.');
   await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.smart-start');
+  const walkSections=()=>p.locator('.walk-workspace > #route-itinerary > *').evaluateAll(els=>els.map(x=>x.className));
+  const sharedSections=await walkSections();
+  assert.ok(sharedSections.includes('route-heading')&&sharedSections.includes('itinerary-list'));
   assert.deepEqual(submitted.intent.interest_tags,[]);assert.deepEqual(submitted.explicit_fields,[]);
   assert.equal((await p.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()))).trip.current_intent.available_minutes,120);
   await p.locator('[data-action=plan]').first().click();await p.waitForSelector('#setup-form');
@@ -71,6 +74,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   // Browsing a different zone cannot silently change selected requirements.
   assert.equal(await p.locator('.selected-places [data-value=p13]').count(),1);
   await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.smart-start');
+  assert.deepEqual(await walkSections(),sharedSections);
   assert.deepEqual(submitted.intent.must_go_poi_ids,['p13']);assert.equal(submitted.intent.preferred_zone,other.zone_id);
   await p.locator('[data-action=plan]').first().click();await p.locator('[data-action=mode][data-value=plan_for_me]').click();
   assert.equal(await p.locator('[data-input=text]').inputValue(),'A quiet architectural walk for two hours.');

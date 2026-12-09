@@ -34,5 +34,24 @@ export class DiscoveryCard {
   },{threshold:.5});
   this.observer.observe(card);
  }
+ // Passing a location revokes its actions immediately. A card already being read
+ // gets the remainder of its exposure as an archived notice, rather than disappearing.
+ update(walkId,item,history={}){
+  if(walkId!==this.walkId){
+   this.bind(null,null);
+   this.item=null;this.retired=false;this.walkId=walkId;
+  }
+  if(!walkId)return null;
+  const archived=history[this.item?.node_id]?.status;
+  const invalid=archived==='passed'||archived==='no_longer_on_route';
+  if(this.item&&this.item.node_id!==item?.node_id&&invalid&&this.expanded!==false){
+   if(this.retired||this.visible&&!document.hidden){
+    this.retired=true;
+    return {item:this.item,retired:true};
+   }
+  }
+  this.item=item||null;this.retired=false;
+  return this.item?{item:this.item,retired:false}:null;
+ }
  reopen(){this.elapsed=0;this.expanded=true;this.refresh();}
 }

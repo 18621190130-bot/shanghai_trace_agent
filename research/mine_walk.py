@@ -101,17 +101,23 @@ class WalkDiscovery(Discovery):
         if p['along']<front-max(25,fix['accuracy']) or candidate['along']<=front+max(10,fix['accuracy']):return None
         return pts,p,candidate,front
 
-    def detour(self,s,row,forward_only=True):
+    def detour(self,s,row,forward_only=True,before_next=False):
         if not s.get('position'):return {'status':'location_required'}
         pts,_=geometry(s);p=project(s['position']['location'],pts)
         if not p:return {'status':'route_geometry_unknown'}
         origin=s['position']['location'];reentry=p['location']
+        next_stop=next((x for x in active_stops(s) if x['node_id'] not in s['progress']),None)
+        if next_stop is None:return {'status':'walk_finished'}
         candidate=project(row['location'],pts)
         opportunity=self.opportunity(s,row) if forward_only else None
         if forward_only and not opportunity:return {'status':'not_ahead'}
         on_spine=bool(candidate and candidate['gap']<15 and candidate['along']>=p['along'])
         # Compare paths to the same forward re-entry when already on the spine.
         if opportunity or on_spine:reentry=candidate['location']
+        if before_next:
+            target_node=s['nodes'][next_stop['node_id']]
+            reentry=target_node['spatial'].get('exit' if target_node['kind']=='segment' and next_stop.get('direction')=='reverse' else 'entry')
+            if reentry is None:return {'status':'route_geometry_unknown'}
         base=self.validator.walk(s,origin,reentry);a=self.validator.walk(s,origin,row['location']);b=self.validator.walk(s,row['location'],reentry)
         if any(x.get('status')!='verified' for x in (base,a,b)):return {'status':'walking_unknown'}
         if not a.get('polyline') or distance({'lng':a['polyline'][-1][0],'lat':a['polyline'][-1][1]},row['location'])>50:return {'status':'entry_unverified'}
@@ -122,11 +128,9 @@ class WalkDiscovery(Discovery):
         n=pool_node(s,row['node_id']);n['spatial'].update(entry=row['location'],entry_basis='amap_walking_endpoint')
         n['source_refs'].append(evidence(s,json.dumps({'outbound':a,'return':b,'reentry':reentry}),'amap_walking','objective'))
         n['valid_until']=(datetime.now(timezone.utc)+timedelta(minutes=30)).isoformat();update_node(s,n,'verified')
-        target=next((x['node_id'] for x in active_stops(s) if x['node_id'] not in s['progress']),None)
-        if not target:return {'status':'walk_finished'}
         return {'status':'verified','extra_minutes':max(0,round(a['minutes']+b['minutes']-base['minutes'],2)),
             'baseline_minutes':base['minutes'],'inserted_minutes':a['minutes']+b['minutes'],'origin':origin,'reentry':reentry,
-            'reentry_node_id':target,'legs':[a,b],'relation':'on_spine' if on_spine else 'optional_branch'}
+            'reentry_node_id':next_stop['node_id'],'legs':[a,b],'relation':'on_spine' if on_spine and not before_next else 'optional_branch'}
     def rank(self,s,snapshot,mode='hybrid'):
         # The shared ranker remains evidence-bound; these are branches, never spine edits.
         result=super().rank(s,snapshot,mode)

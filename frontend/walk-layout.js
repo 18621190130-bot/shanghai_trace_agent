@@ -1,4 +1,5 @@
-import {escapeHTML as e} from './lib.js';
+import {escapeHTML as e,distance,minutes} from './lib.js';
+import {icon} from './components.js';
 
 export function amapDirections(origin,destination,label,mode){
  if(!destination||!Number.isFinite(destination.lng)||!Number.isFinite(destination.lat))return '';
@@ -20,8 +21,35 @@ export function walkHeading({eyebrow,title,description,metrics,weather='',extra=
  return `<div class="route-heading"><div class="route-eyebrow"><span class="eyebrow">${e(eyebrow)}</span>${weather}</div><h1>${e(title)}</h1>${description?`<p>${e(description)}</p>`:''}<div class="route-metrics">${metrics.map(([value,label])=>`<span><strong>${e(value)}</strong>${e(label)}</span>`).join('')}</div>${extra}</div>`;
 }
 
+export function walkCurrentStop({label,name,action=''}){
+ return name?`<section class="active-stop"><span class="eyebrow">${e(label)}</span><h2>${e(name)}</h2>${action?'<div>'+action+'</div>':''}</section>`:'';
+}
+
+export function walkSheet({t,lang,active,next,arrive='',controls}){
+ const zh=lang==='zh';
+ return `<div class="sheet-handle" role="slider" tabindex="0" aria-label="${zh?'拖动调整行程面板，或使用上下方向键':'Drag to resize itinerary, or use arrow keys'}" aria-valuemin="22" aria-valuemax="88" aria-controls="route-itinerary"></div><div class="sheet-summary"><div><small>${e(t(active?'currentStop':'gettingThere'))}</small><strong>${e(next||t('yourWalk'))}</strong></div>${arrive}</div><div class="sheet-shortcuts">${controls}</div>`;
+}
+
+export function walkWorkspace({t,heading,sheet,sidebar='',itinerary,footer='',mapBody='',mapClass='',chat='',mobileView='map'}){
+ return `<main id="main" class="workspace walk-workspace mobile-${e(mobileView)}"><section class="itinerary-panel" id="route-itinerary">${sheet}${heading}${sidebar}${itinerary}<div class="itinerary-foot">${footer}</div></section>${walkDivider(t('resizePanels'),'route-itinerary','route-map')}<section class="map-panel ${e(mapClass)}" id="route-map" aria-label="${e(t('map'))}">${mapBody}</section>${chat}</main>`;
+}
+
+function walkingLeg(leg,t,unit){
+ if(!leg)return '';
+ const known=Number.isFinite(leg.metres)||Number.isFinite(leg.minutes);
+ return `<div class="walking-segment">${icon('walk')}<span>${known?`${e(distance(leg.metres,unit))} <span>·</span> ${e(minutes(leg.minutes,t))}${leg.approximate?' · '+e(t('approximate')):''}`:e(t('walkingInfoUnavailable'))}</span></div>`;
+}
+
+export function walkItinerary({stops,t,unit,trailing}){
+ const rows=stops.map((stop,i)=>`${walkingLeg(stop.leg,t,unit)}
+ <article class="itinerary-stop ${stop.selected?'selected':''} ${stop.past?'past':''}" data-stop="${e(stop.id)}"><button type="button" class="stop-button" ${stop.action} aria-pressed="${!!stop.selected}">
+ <span class="stop-number">${stop.visited?icon('check'):String(i+1).padStart(2,'0')}</span><span class="stop-body"><span class="stop-category">${e(stop.category||'')}</span><strong>${e(stop.name)}</strong><span class="stop-meta">${Number.isFinite(stop.stayMinutes)&&stop.stayMinutes>0?e(minutes(stop.stayMinutes,t))+' <i>·</i> ':''}${e(stop.status||'')}${stop.required?'<span class="must-go-dot">*</span>':''}</span></span>${stop.image?`<span class="stop-thumbnail">${stop.image}</span>`:''}</button></article>`).join('');
+ return `<div class="itinerary-title"><h2>${e(t('itinerary'))}</h2><span>${stops.length} ${e(t('stops'))}</span></div><div class="itinerary-list">${rows}${walkingLeg(trailing,t,unit)}</div>`;
+}
+
 export function chatLauncher(lang,open,action){
- return `<button type="button" class="mine-chat-launcher" ${action} aria-expanded="${!!open}" ${open?'aria-controls="mine-chat"':''}><span aria-hidden="true">✦</span>${lang==='zh'?'AI 漫游助手':'AI walk assistant'}</button>`;
+ const label=lang==='zh'?'AI 漫游助手':'AI walk assistant';
+ return `<button type="button" class="mine-chat-launcher" ${action} aria-label="${label}" aria-expanded="${!!open}" ${open?'aria-controls="mine-chat"':''}><span aria-hidden="true">✦</span><span class="chat-launcher-label">${label}</span><span aria-hidden="true" class="chat-launcher-short">AI</span></button>`;
 }
 export function chatWindow({lang,close,body}){
  const zh=lang==='zh',move=zh?'拖动聊天窗，或用方向键移动':'Drag the chat or move it with the arrow keys';
