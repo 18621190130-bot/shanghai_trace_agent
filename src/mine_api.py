@@ -1,12 +1,16 @@
 """Authenticated task ownership for Make it mine; no production trip writes."""
+import asyncio
 import hashlib
 import json
 import threading
 from fastapi import APIRouter,Request,HTTPException
+from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
 from research.lab_server import SCHEMAS,Command,Preference
-from research.mine_service import MineLab,public_task
+from research.mine_service import CardExposure,MineLab,public_task
 from .http_api import APIContext
+from .mine_classic import sync_classic
 
 class MinePreference(Preference):
     enabled:bool=True
@@ -40,14 +44,29 @@ def mount_mine(app,lab=None):
         data=await body(request)
         if data:raise HTTPException(400,'invalid_input')
         ctx,token,owner=identity(request);return ctx.send(200,public_task(service().owned_new(owner)),cookie=token)
+    @router.post('/classic')
+    async def classic(request:Request):
+        data=await body(request);ctx,token,owner=identity(request)
+        _,session=ctx.session();trip=ctx.app.request_read(session,ctx.app.current_trip)
+        if not trip or trip['trip_id']!=data.get('trip_id') or trip['status'] not in ('PLANNED','ACTIVE'):
+            raise HTTPException(409,'inactive_walk')
+        try:result=await run_in_threadpool(sync_classic,service(),owner,trip)
+        except ValueError as exc:raise HTTPException(409,str(exc))
+        return ctx.send(200,public_task(result),cookie=token)
+
     @router.get('/tasks/{tid}')
     def get(tid:str,request:Request):
         ctx,token,owner=identity(request)
         try:service().check_owner(owner,tid)
         except KeyError:raise HTTPException(404,'not_found')
-        result=public_task(service().store.get(tid),debug=request.query_params.get('debug')=='1')
+        debug=request.query_params.get('debug')=='1'
+        result=public_task(service().store.get(tid),debug=debug)
+        if debug:
+            with service().store.db() as conn:
+                result['card_exposure_ms']=dict(conn.execute('SELECT node_id,milliseconds FROM mine_card_exposure WHERE task_id=?',(tid,)))
         _,session=ctx.session()
         result['current_mine_task']=session.get('mine_task')
+        if result.get('classic_trip_id'):result['current_classic_trip']=session.get('trip_id')
         return ctx.send(200,result,cookie=token)
     @router.post('/tasks/{tid}/activate')
     async def activate(tid:str,request:Request):
@@ -55,7 +74,7 @@ def mount_mine(app,lab=None):
         try:svc.check_owner(owner,tid)
         except KeyError:raise HTTPException(404,'not_found')
         s=svc.store.get(tid);data=await body(request)
-        if s.get('simulation_of') or s['mine_status'] not in ('ready','walking'):
+        if s.get('classic_trip_id') or s.get('simulation_of') or s['mine_status'] not in ('ready','walking'):
             raise HTTPException(409,'route_not_ready')
         _,session=ctx.session()
         def claim():
@@ -79,8 +98,44 @@ def mount_mine(app,lab=None):
             rows=c.execute('''SELECT json_extract(t.data,'$.summary') FROM lab_tasks t JOIN mine_owners o
                 ON o.task_id=t.id WHERE o.owner=? AND json_extract(t.data,'$.mine_status')='ended'
                 AND json_extract(t.data,'$.simulation_of') IS NULL AND json_extract(t.data,'$.summary') IS NOT NULL
+                AND json_extract(t.data,'$.classic_trip_id') IS NULL
                 ORDER BY t.updated DESC LIMIT 200''',(owner,)).fetchall()
         return ctx.send(200,{'walks':[json.loads(r[0]) for r in rows]},cookie=token)
+
+    @router.get('/tasks/{tid}/chat-stream/{request_id}')
+    async def chat_stream(tid:str,request_id:str,request:Request):
+        _,_,owner=identity(request);svc=service()
+        try:svc.check_owner(owner,tid)
+        except KeyError:raise HTTPException(404,'not_found')
+        if svc.chat_updates(tid,request_id,0) is None:raise HTTPException(404,'not_found')
+        async def events():
+            offset=0
+            idle=0
+            while (updates:=svc.chat_updates(tid,request_id,offset)) is not None:
+                for event,value in updates:
+                    yield f'event: {event}\ndata: {json.dumps(value,ensure_ascii=False)}\n\n'
+                    if event=='done':return
+                offset+=len(updates)
+                idle=0 if updates else idle+1
+                if idle%50==0:yield ': keepalive\n\n'
+                await asyncio.sleep(.2)
+        return StreamingResponse(events(),media_type='text/event-stream',
+                                 headers={'Cache-Control':'no-store','X-Accel-Buffering':'no'})
+
+    @router.post('/tasks/{tid}/exposure')
+    async def exposure(tid:str,request:Request):
+        ctx,token,owner=identity(request);svc=service()
+        try:
+            svc.check_owner(owner,tid)
+            item=CardExposure.model_validate(await body(request))
+            if item.node_id not in svc.store.get(tid).get('discovery_log',{}):raise KeyError('not_found')
+        except KeyError:raise HTTPException(404,'not_found')
+        except ValidationError:raise HTTPException(400,'invalid_input')
+        with svc.store.db() as conn:
+            conn.execute('''INSERT INTO mine_card_exposure VALUES(?,?,?) ON CONFLICT(task_id,node_id)
+                DO UPDATE SET milliseconds=max(mine_card_exposure.milliseconds,excluded.milliseconds)''',
+                (tid,item.node_id,item.milliseconds))
+        return ctx.send(200,{'saved':True},cookie=token)
 
     @router.post('/tasks/{tid}/{action}')
     async def command(tid:str,action:str,request:Request):
@@ -93,13 +148,23 @@ def mount_mine(app,lab=None):
         if action not in schemas:raise HTTPException(404,'not_found')
         try:
             data=schemas[action].model_validate(await body(request)).model_dump();revision=data.pop('revision')
-            if action=='simulation':
-                s=svc.store.get(tid)
-                if s['revision']!=revision or tid in svc.busy:raise ValueError('stale_task_revision')
-                result=svc.fork_simulation(s,owner)
-                return ctx.send(200,public_task(result),cookie=token)
             s=svc.store.get(tid)
-            if action in ('start','end','access_fix','start_search','start_place','discover','branch','position','chat','state','return','cancel_branch') and not s.get('simulation_of') and (action in ('start','end','access_fix','start_search','start_place') or s.get('mine_status')=='walking'):
+            if s.get('classic_trip_id'):
+                _,session=ctx.session();trip=ctx.app.request_read(session,ctx.app.current_trip)
+                if not trip or trip['trip_id']!=s['classic_trip_id'] or trip['status'] not in ('ACTIVE','PLANNED'):
+                    raise ValueError('inactive_walk')
+                if not s.get('simulation_of') and trip['state_revision']!=s['classic_revision']:
+                    raise ValueError('stale_task_revision')
+                if not s.get('simulation_of') and action=='confirm':
+                    result=await run_in_threadpool(confirm_classic,svc,ctx,session,s,revision,data['proposal_id'])
+                    return ctx.send(200,public_task(result),cookie=token)
+                if not s.get('simulation_of') and action in ('start','end','undo','verify','import','select_point','segment','review_ocr'):
+                    raise ValueError('classic_trip_action_required')
+            if action=='simulation':
+                if s['revision']!=revision or tid in svc.busy:raise ValueError('stale_task_revision')
+                result=await run_in_threadpool(svc.fork_simulation,s,owner)
+                return ctx.send(200,public_task(result),cookie=token)
+            if action in ('start','end','access_fix','start_search','start_place','discover','branch','position','chat','state','return','cancel_branch','arrive_node','complete_node') and not s.get('classic_trip_id') and not s.get('simulation_of') and (action in ('start','end','access_fix','start_search','start_place') or s.get('mine_status')=='walking'):
                 _,session=ctx.session()
                 if session.get('mine_task')!=tid:raise ValueError('inactive_walk')
             result=svc.submit(tid,revision,action,data)
@@ -107,3 +172,23 @@ def mount_mine(app,lab=None):
         except ValidationError:raise HTTPException(400,'invalid_input')
         except ValueError as exc:raise HTTPException(409,str(exc))
     app.include_router(router)
+
+
+def confirm_classic(svc,ctx,session,s,revision,proposal_id):
+    tid=s['id']
+    with svc.lock:
+        if tid in svc.busy or s['revision']!=revision or svc.store.get(tid)['revision']!=revision:
+            raise ValueError('stale_task_revision')
+        svc.busy.add(tid)
+    try:
+        version=svc.validator.confirm(s,proposal_id)
+        snapshot=ctx.app.request_route(session,'commit_mine_assistant',
+            {'task':s,'version':version,'revision':s['classic_revision']},expected_trip_id=s['classic_trip_id'])
+        version['classic_version']=snapshot['route_versions'][-1]['version_id']
+        s.update(classic_revision=snapshot['state_revision'],current_node=next((x['node_id'] for x in version['stops'] if x['node_id'] not in s['progress']),None),
+                 assistant_proposal=None,job=None,recommendations=[],lookahead={},spine_progress_m=0.,motion={},last_discovery=None)
+        s.pop('projection',None)
+        svc.store.save(s,revision)
+        return s
+    finally:
+        with svc.lock:svc.busy.discard(tid)

@@ -5,7 +5,7 @@ from unittest.mock import patch
 from tests import test_mine_walk as fixtures
 from tests.test_lab_pipeline import row
 from research.lab_domain import evidence,add_mention,update_node,active_stops,reverse_remaining
-from research.mine_walk import business_time
+from research.mine_walk import business_time,update_progress
 
 class AcceptanceTests(unittest.TestCase):
     setUp=fixtures.WalkTests.setUp
@@ -36,8 +36,9 @@ class AcceptanceTests(unittest.TestCase):
         self.assertEqual(len(self.lab.discovery.collect(s,True)['rows']),1)
         s['clock']['now']+=4*3600
         self.assertEqual(self.lab.discovery.collect(s,True)['rows'],[])
+        s['motion']={'status':'moving'};update_progress(s)
         self.assertEqual(self.lab.discovery.ready(s,False,business_time(s)),'throttled')
-        s['clock']['now']+=301;s['position']['location']['lng']+=.004
+        s['clock']['now']+=301;s['position']['location']['lng']+=.004;update_progress(s)
         self.assertIsNone(self.lab.discovery.ready(s,False,business_time(s)))
     def test_preferences_do_not_modify_spine(self):
         before=active_stops(self.s);original=deepcopy(self.s['original'])

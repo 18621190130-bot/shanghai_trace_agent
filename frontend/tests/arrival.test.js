@@ -11,8 +11,8 @@ test('signing out clears visible arrival state without deleting the saved walk',
  const prior=globalThis.localStorage;globalThis.localStorage=storage();
  try{
   const state={trip:trip(),screen:'route'},c=new ArrivalController({state});
-  c.openId=c.history.arrive(state.trip,'MANUAL').event_id;c.context={private:true};c.pendingId='p2';
-  state.trip=null;c.sync();assert.equal(c.card(),'');assert.equal(c.context,null);assert.equal(c.pendingId,null);assert.deepEqual(c.history.records,[]);
+  c.history.arrive(state.trip,'MANUAL');
+  state.trip=null;c.sync();assert.equal(c.controls(),'');assert.deepEqual(c.history.records,[]);
   c.history.sync(trip());assert.equal(c.history.records.length,1);
  }finally{if(prior===undefined)delete globalThis.localStorage;else globalThis.localStorage=prior;}
 });

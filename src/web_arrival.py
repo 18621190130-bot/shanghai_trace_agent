@@ -4,6 +4,7 @@ import math
 import os
 from pathlib import Path
 import time
+from types import SimpleNamespace
 from .providers.amap import AmapClient
 from .providers.amap.arrival import AmapArrivalProvider,entrance_coordinate
 from .providers.base import ExternalProviderError
@@ -33,7 +34,8 @@ class WebArrival:
         trip=self.app.current_trip(session);cfg=self.app.world.proximity.config
         target=remaining_target(trip) if trip else None
         poi=self.app.repo.get_poi_by_id(target['poi_id']) if target else None
-        return dict(trip_id=trip['trip_id'] if trip else None,revision=trip['state_revision'] if trip else None,active=bool(trip and trip['status']=='ACTIVE'),target=target,target_location=dict(lat=poi.coordinates[0],lng=poi.coordinates[1],coordinate_system='GCJ02') if poi else None,arrival_threshold_m=cfg.arrival_threshold_m,near_threshold_m=cfg.near_threshold_m,demo_enabled=self.demo_enabled)
+        coordinates=poi.coordinates if poi else target and target.get('estimated_coordinates')
+        return dict(trip_id=trip['trip_id'] if trip else None,revision=trip['state_revision'] if trip else None,active=bool(trip and trip['status']=='ACTIVE'),target=target,target_location=dict(lat=coordinates[0],lng=coordinates[1],coordinate_system='GCJ02') if coordinates else None,arrival_threshold_m=cfg.arrival_threshold_m,near_threshold_m=cfg.near_threshold_m,demo_enabled=self.demo_enabled)
     def check(self,session,body):
         with session['lock']:
             ctx=self.context(session)
@@ -47,7 +49,11 @@ class WebArrival:
             if source=='GPS' and position['coordinate_system']!='WGS84':raise ValueError('invalid_input')
             if source=='DEMO' and position['coordinate_system']!='GCJ02':raise ValueError('invalid_input')
             current=dict(lat=position['latitude'],lng=position['longitude'],coordinate_system=position['coordinate_system'])
-            result=self.app.world.check_arrival(current,ctx['target']['poi_id']).to_dict()
+            pid=ctx['target']['poi_id']
+            if pid.startswith('amap:') and (target:=ctx['target_location']):
+                stop=SimpleNamespace(id=pid,coordinates=(target['lat'],target['lng']))
+                result=self.app.world.proximity.check_arrival(current,stop).to_dict()
+            else:result=self.app.world.check_arrival(current,pid).to_dict()
             return dict(status=result['status'],arrival_source=source,context=ctx,proximity=result,position=position)
     def content(self,poi_id):
         poi=self.app.repo.get_poi_by_id(poi_id)

@@ -24,8 +24,8 @@ class ImportedOrderTests(unittest.TestCase):
         s=self.s;original=deepcopy(s['original']);active=active_stops(s)
         def response(name,args):
             return {'role':'assistant','content':None,'tool_calls':[{'id':name,'type':'function','function':{'name':name,'arguments':json.dumps(args)}}]},{}
-        self.lab.ai.client=Mock()
-        self.lab.ai.client.complete.side_effect=[response('propose_route',{'operations':[{'action':'move','node_id':active[-1]['node_id'],'index':0}]}),response('finish',{})]
+        self.lab.ai.client=Mock(spec=['complete'])
+        self.lab.ai.client.complete.side_effect=[response('propose_route',{'operations':[{'action':'move','node_id':active[-1]['node_id'],'index':0}]}),({'role':'assistant','content':'已把新的顺序放到地图上，确认后即可改用这条路线。'}, {})]
         converse(self.lab,s,'请交换这两站的顺序')
         self.assertEqual(active_stops(s),active)
         proposal=next(iter(s['proposals'].values()))

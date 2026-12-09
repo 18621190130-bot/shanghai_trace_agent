@@ -62,9 +62,6 @@ label:focus-within .mine-file-button{outline:2px solid currentColor}
  .walk-workspace .map-arrival-history{left:78px;max-width:calc(100% - 142px)}
 }
 
-.classic-chat-content{min-height:0;overflow:auto;padding-top:8px}
-.classic-chat-content #walk-chat{display:block}
-.classic-chat-content textarea{box-sizing:border-box;width:100%;resize:vertical}
 @media(min-width:761px){.walk-workspace .map-location-tools{bottom:140px}}
 
 .walk-voice{flex:none;display:flex;align-items:center;gap:8px}
@@ -74,6 +71,16 @@ label:focus-within .mine-file-button{outline:2px solid currentColor}
 .walk-voice-status{color:var(--muted);font-size:12px}
 #mine-chat-form{display:grid;grid-template-columns:minmax(0,1fr) 44px auto;position:relative;padding-bottom:24px}
 #mine-chat-form .walk-voice-status{position:absolute;left:0;bottom:0;pointer-events:none}
-.classic-chat-content #walk-chat{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
-.classic-chat-content #walk-chat>.field-label,.classic-chat-content #walk-chat>p{grid-column:1/-1}
 @media(prefers-reduced-motion:reduce){.walk-mic[aria-pressed=true]{animation:none}}
+
+.mine-chat-history .assistant-result{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.assistant-result strong,.assistant-result small{width:100%;overflow-wrap:anywhere}
+.assistant-result small,.mine-chat-progress{color:var(--muted)}
+.mine-chat-history .mine-chat-progress{background:transparent;padding-inline:0}
+.walk-progress-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.walk-progress-actions:empty,.route-heading .route-actions:empty{display:none}
+.walk-workspace .route-heading .route-actions{float:none;justify-content:flex-end;margin:10px 0 0;gap:8px}
+.walk-workspace .route-heading .route-data-status{margin:0 auto 0 0}
+.walk-progress-actions .walk-section-actions{margin:0;align-items:center}
+.guidance-line.route_proposal{fill:none;stroke:#996a2d;stroke-width:6;stroke-dasharray:7 5}
+.map-legend .legend-proposal{background:#996a2d}

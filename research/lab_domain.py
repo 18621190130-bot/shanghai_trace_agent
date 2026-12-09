@@ -74,6 +74,16 @@ def update_node(s,n,status):
 def fingerprint(s):
     return digest({k:s[k] for k in ('nodes','pool_revision','preference_revision','preferences','active_version','progress','date','position')})
 
+def proposal_fingerprint(s,stops):
+    ids={x['node_id'] for x in [*active_stops(s),*stops]}
+    ids.update(anchor for nid in tuple(ids) for anchor in s['nodes'].get(nid,{}).get('spatial',{}).get('anchor_ids',[]))
+    prefs=s['preferences']
+    constraint_keys=('hard_minutes','unresolved_constraints')
+    return digest({'active':s['active_version'],'progress':s['progress'],'reached':s.get('arrived_nodes',[]),'date':s['date'],
+        'constraints':{k:prefs.get(k) for k in constraint_keys},
+        'exclude':prefs.get('route_exclude',prefs.get('exclude')), 'avoid':prefs.get('route_avoid_terms',prefs.get('avoid_terms')),
+        'nodes':{nid:s['nodes'].get(nid) for nid in ids}})
+
 
 def active_stops(s):
     return next((deepcopy(v['stops']) for v in s['versions'] if v['id']==s['active_version']),[])
@@ -84,7 +94,7 @@ def apply_operations(s,operations):
     for op in operations:
         pool_node(s,op.node_id)
         i=next((j for j,x in enumerate(stops) if x['node_id']==op.node_id),None)
-        if op.action in ('remove','replace','move','stay') and op.node_id in s['progress']:raise ValueError('completed_node_protected')
+        if op.action in ('remove','replace','move','stay') and op.node_id in s['progress']+s.get('arrived_nodes',[]):raise ValueError('completed_node_protected')
         if op.action=='keep':
             if i is None:raise ValueError('node_not_in_route')
         elif op.action=='insert':
@@ -105,8 +115,9 @@ def apply_operations(s,operations):
     return stops
 
 def reverse_remaining(s):
-    stops=active_stops(s) or deepcopy(s['original']);done=[x for x in stops if x['node_id'] in s['progress']]
-    rest=[x for x in stops if x['node_id'] not in s['progress']]
+    protected=set(s['progress']+s.get('arrived_nodes',[]))
+    stops=active_stops(s) or deepcopy(s['original']);done=[x for x in stops if x['node_id'] in protected]
+    rest=[x for x in stops if x['node_id'] not in protected]
     return done+[{**x,'direction':'reverse' if x.get('direction','forward')=='forward' else 'forward'} for x in reversed(rest)]
 
 
@@ -120,8 +131,78 @@ class Validator:
         result=self.maps.walk(a,b)
         if result.get('status')=='verified':s['walking_cache'][key]={'cached_at':datetime.now(timezone.utc).timestamp(),'result':result}
         return result
-    def validate(self,s,stops):
+
+    @staticmethod
+    def uses_street(leg,node):
+        steps=leg.get('steps')
+        if steps:
+            named=sum(step.get('distance_m') or 0 for step in steps if step.get('road')==node['name'])
+            if named>22:return True
+            if all(step.get('road') for step in steps):return False
+        elif node['name'] in leg.get('roads',[]):return True
+        # Amap may omit a road label on a step. Check actual overlap with the skipped segment.
+        from .mine_walk import project,route_point
+        from .lab_maps import distance
+        street=node['spatial'].get('route',{}).get('polyline',[])
+        line=leg.get('polyline',[])
+        if len(street)<2 or len(line)<2:return False
+        length=sum(distance({'lng':a[0],'lat':a[1]},{'lng':b[0],'lat':b[1]}) for a,b in zip(line,line[1:]))
+        close=[]
+        for metres in range(0,min(round(length),3500),15):
+            p=project(route_point(line,metres),street)
+            if p['gap']<13:close.append(p['along'])
+        return len(close)>=4 and max(close)-min(close)>=40
+
+    def around_streets(self,s,a,b,leg,avoided,neighbours):
+        from .lab_maps import distance
+        from .mine_walk import project
+        def usable(path):return path.get('status')=='verified' and not any(self.uses_street(path,node) for node in avoided)
+        if usable(leg):return leg
+        points=[node['spatial']['entry'] for node in s['nodes'].values()
+                if node.get('junction_key') and node['status']=='verified' and node['spatial'].get('entry')]
+        for node in neighbours:
+            if node and node['kind']=='segment':
+                key='nearby_junctions:'+node['name']
+                cache=s.setdefault('route_waypoints',{})
+                if key not in cache:
+                    cache[key]=[r['location'] for r in self.maps.search(node['name']+' 路口') if r.get('location')
+                                and node['name'] in r['name'] and ('交叉口' in r['name'] or '路口' in r['name'])]
+                points.extend(cache[key])
+        unique={digest(p):p for p in points}
+        close=[p for p in unique.values() if distance(a,p)>25 and distance(b,p)>25 and distance(a,p)+distance(b,p)<1800
+               and all((project(p,n['spatial'].get('route',{}).get('polyline',[])) or {}).get('gap',0)>25 for n in avoided)]
+        close.sort(key=lambda p:distance(a,p)+distance(b,p))
+        paths=[]
+        reachable_start=[];reachable_end=[]
+        def combine(parts):
+            return {'status':'verified','polyline':[point for part in parts for point in part['polyline']],
+                    'roads':[name for part in parts for name in part.get('roads',[])],
+                    'steps':[step for part in parts for step in part.get('steps',[])],
+                    'minutes':sum(part['minutes'] for part in parts),'distance_m':sum(part['distance_m'] for part in parts),
+                    'basis':'amap_walking_via_named_junction','retrieved_at':now(),'origin':a,'destination':b}
+        for point in close[:5]:
+            first=self.walk(s,a,point)
+            second=self.walk(s,point,b)
+            first_ok,second_ok=usable(first),usable(second)
+            if first_ok and second_ok:paths.append(combine([first,second]))
+            elif first_ok:reachable_start.append((point,first))
+            elif second_ok:reachable_end.append((point,second))
+        if not paths:
+            for left,first in reachable_start[:2]:
+                for right,second in reachable_end[:2]:
+                    middle=self.walk(s,left,right)
+                    if usable(middle):paths.append(combine([first,middle,second]))
+        return min(paths,key=lambda x:x['minutes']) if paths else {'status':'unknown','error':'skipped_street_still_on_path'}
+
+    def validate(self,s,stops,avoid_segments=()):
         errors=[];warnings=[];legs=[];total_walk=0.;total_distance=0.;stay=0.;previous=None;seen=[]
+        prior=None
+        current=active_stops(s)
+        existing_pairs={(a['node_id'],b['node_id']) for a,b in zip(current,current[1:])}
+        old_version=next((v for v in s['versions'] if v['id']==s['active_version']),None)
+        previous_links={x['to_node']:x for x in (old_version or {}).get('validation',{}).get('legs',[])
+                        if x['kind']=='connector' and x.get('basis')=='amap_walking_via_named_junction'}
+        avoided=[pool_node(s,nid) for nid in avoid_segments]
         def error(code,nid=None):errors.append(dict(code=code,node_id=nid,severity='error'))
         if not stops:error('empty_route')
         if s['preferences'].get('unresolved_constraints'):error('explicit_constraints_unverified')
@@ -147,13 +228,17 @@ class Validator:
                     if event['status']!='known' or not s['date']:error('event_date_unknown',nid)
                     elif not event['value']['start']<=s['date']<=event['value']['end']:error('event_not_active',nid)
             if n['attributes'].get('open_status',{}).get('value')=='closed':error('known_closed',nid)
-            if n['attributes'].get('category',{}).get('value') in s['preferences'].get('exclude',[]):error('excluded_category',nid)
+            if n['attributes'].get('category',{}).get('value') in s['preferences'].get('route_exclude',s['preferences'].get('exclude',[])):error('excluded_category',nid)
             fact_name=n['attributes'].get('name',{}).get('value',n['name'])
-            if any(t.casefold() in fact_name.casefold() for t in s['preferences'].get('avoid_terms',[])):error('explicit_term_excluded',nid)
+            if any(t.casefold() in fact_name.casefold() for t in s['preferences'].get('route_avoid_terms',s['preferences'].get('avoid_terms',[]))):error('explicit_term_excluded',nid)
             if n['attributes'].get('opening_hours',{}).get('status')!='known':warnings.append(dict(code='opening_unknown',node_id=nid))
             if previous:
-                leg=self.walk(s,previous,entry);legs.append({'to_node':nid,'kind':'connector',**leg})
-                if leg.get('status')!='verified':error('walking_unavailable',nid)
+                preserved=previous_links.get(nid,{})
+                unchanged=(prior['node_id'],nid) in existing_pairs
+                leg=preserved if unchanged and preserved.get('origin')==previous and preserved.get('destination')==entry else self.walk(s,previous,entry)
+                if avoided and not unchanged:leg=self.around_streets(s,previous,entry,leg,avoided,[prior,n])
+                legs.append({**leg,'to_node':nid,'kind':'connector'})
+                if leg.get('status')!='verified':error(leg.get('error','walking_unavailable'),nid)
                 else:total_walk+=leg['minutes'];total_distance+=leg['distance_m']
             if n['kind']=='segment':
                 internal=sp.get('route',{})
@@ -174,10 +259,11 @@ class Validator:
                     if not internal.get('polyline') or not sp.get('via_verified'):error('segment_geometry_missing',nid)
                     total_walk+=internal['minutes'];total_distance+=internal['distance_m']
                     legs.append({'to_node':nid,'kind':'segment',**internal})
-            previous=exit_
+            previous=exit_;prior=n
         if len(set(seen))!=len(seen):error('duplicate_node')
-        current=active_stops(s)
-        old_completed=[x for x in current if x['node_id'] in s['progress']]
+        protected=set(s['progress']+s.get('arrived_nodes',[]))
+        last=max((i for i,x in enumerate(current) if x['node_id'] in protected),default=-1)
+        old_completed=current[:last+1]
         if old_completed and stops[:len(old_completed)]!=old_completed:error('completed_prefix_protected')
         for x in current:
             n=s['nodes'][x['node_id']]
@@ -193,17 +279,20 @@ class Validator:
                     distance_m=round(total_distance) if not errors else None,stay_minutes=stay,total_minutes=total,
                     duration_complete=not incomplete,internal_area_distance='unknown' if incomplete else 'not_applicable',
                     validated_at=now())
-    def propose(self,s,stops,origin='user_request'):
+    def propose(self,s,stops,origin='user_request',avoid_segments=()):
         # Even a failed proposal is reviewable, but cannot be applied.
         parsed=[Stop.model_validate(x).model_dump() for x in stops]
-        result=self.validate(s,parsed);pid=uid('proposal')
-        s['proposals'][pid]=dict(id=pid,stops=parsed,origin=origin,validation=result,fingerprint=fingerprint(s),created_at=now())
+        result=self.validate(s,parsed,avoid_segments);pid=uid('proposal')
+        proof=proposal_fingerprint(s,parsed) if s.get('mode')=='make_it_mine' else fingerprint(s)
+        s['proposals'][pid]=dict(id=pid,stops=parsed,origin=origin,validation=result,fingerprint=proof,
+                                 route_fingerprint=s.get('mode')=='make_it_mine',avoid_segments=list(avoid_segments),created_at=now())
         return s['proposals'][pid]
     def confirm(self,s,pid):
         p=s['proposals'].get(pid)
         if not p:raise ValueError('proposal_not_found')
-        if p['fingerprint']!=fingerprint(s):raise ValueError('stale_proposal_revalidate')
-        result=self.validate(s,p['stops'])
+        proof=proposal_fingerprint(s,p['stops']) if p.get('route_fingerprint') else fingerprint(s)
+        if p['fingerprint']!=proof:raise ValueError('stale_proposal_revalidate')
+        result=self.validate(s,p['stops'],p.get('avoid_segments',[]))
         if not result['passed']:raise ValueError('validation_failed')
         v=dict(id=uid('version'),stops=deepcopy(p['stops']),validation=result,created_at=now(),previous=s['active_version'])
         s['versions'].append(v);s['active_version']=v['id'];s['proposals']={}

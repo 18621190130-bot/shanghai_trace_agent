@@ -147,6 +147,10 @@ class WebApplication:
         from .web_operation import route_operation
         return route_operation(self,session,method,body,expected_trip_id)
 
+    def commit_mine_assistant(self,session,body):
+        from .mine_classic import commit_classic
+        return commit_classic(self,session,body)
+
     def request_read(self,session,operation):
         # Read-only provider calls use a detached session and never hold a DB lock.
         if not self.accounts:return operation(session)

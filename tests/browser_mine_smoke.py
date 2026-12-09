@@ -27,15 +27,26 @@ class NearbyWorld(World):
 class Reply:
     def complete(self,messages,tools):
         import json
-        if messages[-1]['role']=='user' and 'request' in messages[-1]['content']:
-            data=json.loads(messages[-1]['content']);query=data['request']
-            if '测试茶馆' in query:
-                return {'role':'assistant','tool_calls':[{'id':'detour','type':'function','function':{'name':'navigate_before_next','arguments':json.dumps({'name':'测试茶馆'})}}]},{}
-            if '厕所' in query or ('怎么走' in query and data['previous_places']):
-                name,args=('find_nearby',{'category':'toilet'}) if '厕所' in query else ('preview_branch',{'node_id':data['previous_places'][0]['node_id']})
-                return {'role':'assistant','tool_calls':[{'id':'t','type':'function','function':{'name':name,'arguments':json.dumps(args)}}]},{}
-        name='finish' if messages[-1]['role']=='tool' else 'walk_state'
-        return {'role':'assistant','content':None,'tool_calls':[{'id':name,'type':'function','function':{'name':name,'arguments':'{}'}}]},{}
+        names={tool['function']['name'] for tool in tools}
+        def call(name,args):
+            return {'role':'assistant','tool_calls':[{'id':name,'type':'function','function':{'name':name,'arguments':json.dumps(args)}}]},{}
+        if 'walk_state' not in names:
+            return {'role':'assistant','content':''},{}
+        if messages[-1]['role']=='tool':
+            return {'role':'assistant','content':'我把步行信息放在下方，你随时可以看看。'},{}
+        query=messages[-1]['content']
+        context=json.loads(messages[0]['content'].split('Current context (data): ',1)[1])
+        if '测试茶馆' in query:return call('navigate_before_next',{'name':'测试茶馆'})
+        if '厕所' in query:return call('find_nearby',{'category':'toilet'})
+        if '怎么走' in query and context['previous_places']:
+            return call('preview_branch',{'node_id':context['previous_places'][0]['node_id']})
+        return call('walk_state',{})
+
+    def stream_reply(self,messages,emit):
+        import time
+        emit('可以。');time.sleep(.35);emit('你可以看地图上的路线。')
+        return '可以。你可以看地图上的路线。',{}
+
 SCRIPT=r'''
 const {chromium}=require('./research/node_modules/playwright');const assert=require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
@@ -69,6 +80,7 @@ await page.waitForFunction(()=>!document.querySelector('[data-mine=start]').disa
 await page.waitForFunction(async tid=>(await(await fetch('/api/mine/tasks/'+tid)).json()).preferences.include.includes('snack'),tid);
 await page.waitForFunction(()=>document.querySelector('[value=snack]').checked);
 assert.equal(await page.locator('#mine-preferences').count(),0);
+assert.match(await page.getByRole('heading',{name:/选填|optional/}).last().innerText(),/选填|optional/);
 assert.equal(await page.locator('.mine-itinerary').locator('..').getAttribute('open'),null);
 assert.ok(await page.locator('.mine-metrics b').first().textContent()!=='0 m');
 for(const width of [1440,440,320]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`overflow ${width}`);await page.screenshot({path:`.runtime/research/mine-${width}.png`,fullPage:true});}
@@ -149,7 +161,7 @@ assert.ok((await chat.boundingBox()).x>afterChat.x+15);
 for(const [i,query] of ['附近厕所在哪里','怎么走','接下来还有多远'].entries()){
  await page.locator('#mine-chat-text').fill(query);await page.locator('#mine-chat-form button[type=submit]').click();
  assert.equal(await page.locator('.mine-chat-history .user').last().textContent(),query);
- await page.waitForFunction(n=>document.querySelectorAll('.mine-chat-history .assistant').length===n,i+1);
+ await page.waitForFunction(n=>document.querySelectorAll('.mine-chat-history .assistant:not(#mine-live-reply)').length===n,i+1);
  assert.equal(await page.locator('.mine-chat-history article').count(),i===0?1:0);
 }
 await page.evaluate(()=>{window.SpeechRecognition=class{
@@ -165,11 +177,12 @@ const preview=await page.evaluate(async id=>(await(await fetch('/api/mine/tasks/
 assert.equal(preview.before_next,true);assert.equal(preview.legs.length,2);
 await page.locator('.mine-chat [data-mine="chat-toggle"]').click();
 await page.locator('.mine-debug summary').click();await page.locator('[data-mine="simulation"]').click();await page.locator('#mine-play').waitFor();await page.locator('#mine-speed').selectOption('20');await page.locator('#mine-play').click();await page.locator('#mine-kmh').fill('7');await page.locator('#mine-kmh').press('Tab');await page.waitForFunction(()=>document.querySelector('.mine-discovery [data-mine="branch"]'),{},{timeout:110000});await page.locator('#mine-play').click();
-const simId=await page.evaluate(()=>localStorage.getItem('tracemate-mine-task'));assert.notEqual(simId,tid);const sim=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),simId);assert.equal(sim.clock.mode,'simulation');assert.ok(sim.position);assert.ok(sim.clock.now-sim.walk_started_at>=300);console.log('Automatic discovery',JSON.stringify({elapsed:sim.clock.now-sim.walk_started_at,metres:sim.spine_progress_m,count:sim.recommendations.length}));
+const simId=await page.evaluate(()=>localStorage.getItem('tracemate-mine-task'));assert.notEqual(simId,tid);const sim=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),simId);assert.equal(sim.clock.mode,'simulation');assert.ok(sim.position);assert.ok(sim.recommendations[0]?.decision_seconds<=180);console.log('Automatic discovery',JSON.stringify({elapsed:sim.clock.now-sim.walk_started_at,metres:sim.spine_progress_m,count:sim.recommendations.length}));
 const card=page.locator('.mine-discovery');assert.equal(await card.count(),1);
 await card.scrollIntoViewIfNeeded();
 await page.mouse.move(4,4);await page.evaluate(()=>document.activeElement?.blur());
 await page.locator('[data-mine=expand-discovery]').waitFor({timeout:22000});
+assert.ok(await page.evaluate(async id=>Object.values((await(await fetch('/api/mine/tasks/'+id+'?debug=1')).json()).card_exposure_ms)[0]>=15000,simId));
 await page.locator('[data-mine=expand-discovery]').click();await card.waitFor();
 await page.locator('.mine-discovery [data-mine="branch"]').first().waitFor();await page.locator('.mine-discovery [data-mine="branch"]').first().click();await page.locator('[data-mine="return"]').waitFor();await page.locator('[data-mine="return"]').click();await page.waitForFunction(()=>document.querySelector('.mine-branch h2')?.textContent.match(/返回主线|Returning/));await page.locator('[data-mine="cancel_branch"]').click();await page.waitForFunction(()=>!document.querySelector('[data-mine="return"]'));
 // Isolate display timing from route progress: expire a visible recommendation
@@ -190,11 +203,55 @@ await page.waitForTimeout(1000);assert.equal(await card.count(),1);
 await card.waitFor({state:'detached',timeout:22000});
 await page.unroute(simUrl);
 const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position.mode,'gps');
-await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');
+await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card,[data-action=nav-demo],[data-action=settings]').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');
 await page.goto(process.env.MINE_TEST_URL+'/#route');await page.locator('#mine-map').waitFor();assert.equal(await page.locator('#mine-share').count(),0);
 await page.locator('[data-mine=end]').click();await page.locator('.mine-page a[href="#me"]').waitFor();
 const journal=await page.evaluate(async()=>(await(await fetch('/api/mine/history')).json()).walks);
 assert.equal(journal.length,1);assert.equal(journal[0].stops.length,2);
+
+// Each classic setup reaches the same shared workspace and isolated simulator.
+for(const [mode,intent] of [
+ ['plan_for_me',{available_minutes:180,interest_tags:['architecture','local_life'],preferred_zone:'wukang_fuxing_xujiahui'}],
+ ['places_in_mind',{available_minutes:240,must_go_poi_ids:['p28','p5'],preferred_zone:'west_bund'}]
+]){
+ const generated=await page.evaluate(async ({mode,intent})=>(await fetch('/api/generate',{method:'POST',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:{route_mode:mode,...intent}})})).json(),{mode,intent});
+ assert.equal(generated.entry.status,'success',JSON.stringify(generated.entry.errors));
+ await page.goto(process.env.MINE_TEST_URL+'/#route');
+ await page.reload();
+ await page.locator('#mine-map').waitFor();
+ assert.match(await page.locator('.route-heading h1').innerText(),/→/);
+ assert.equal(await page.locator('[data-action=nav-demo],[data-action=settings],.arrival-card').count(),0);
+ assert.equal(await page.locator('.mine-debug').getAttribute('open'),null);
+ await page.locator('.mine-debug summary').click();
+ await page.locator('[data-mine=simulation]').click();
+ await page.locator('#mine-play').waitFor();
+ await page.locator('#mine-speed').selectOption('20');
+ await page.locator('#mine-play').click();
+ await page.waitForFunction(()=>Number(document.querySelector('#mine-simulator progress').value)>5);
+ assert.ok(await page.locator('.mine-findings').count());
+ assert.match(await page.locator('.route-metrics').innerText(),/已完成节点|Stops completed/);
+ await page.locator('[data-mine=real]').click();
+ await page.locator('.smart-start [data-action=manual-start]').click();
+ await page.locator('[data-action=manual-start-confirm]').click();
+ await page.locator('[data-mine=complete-classic]').waitFor();
+ assert.equal(await page.locator('.arrival-card').count(),0);
+ const before=await page.evaluate(async()=>(await(await fetch('/api/bootstrap')).json()).trip);
+ assert.equal(before.visited_poi_ids.length,0,'Arrived must not mean completed');
+ await page.locator('[data-mine=complete-classic]').click();
+ await page.waitForFunction(async ()=>(await(await fetch('/api/bootstrap')).json()).trip.visited_poi_ids.length===1);
+ await page.locator('.mine-chat-launcher').click();
+ await page.locator('#mine-chat-text').fill('接下来还要走多久？');
+ await page.locator('#mine-chat-form button[type=submit]').click();
+ await page.locator('.mine-chat-history .assistant:not(#mine-live-reply)').waitFor();
+ await page.locator('.mine-chat [data-mine=chat-toggle]').click();
+ const metrics=await page.locator('.route-metrics').boundingBox(),favorite=await page.locator('.route-heading .route-actions').boundingBox();
+ assert.ok(favorite.y>=metrics.y+metrics.height,'Favorite must not cover walk progress');
+ await page.screenshot({path:'.runtime/research/your-walk-'+mode+'-active.png'});
+ await page.locator('[data-mine=end]').click();
+ await page.locator('[data-action=confirm-action]').click();
+ await page.locator('.settlement-page').waitFor();
+}
 assert.deepEqual(errors,[]);await browser.close();console.log('main-site Make it mine: 3 modes, 1440/440/320, free walk, contextual assistant, continuous simulation, discovery branch/return/cancel, isolation, restore passed');
 })().catch(e=>{console.error(e);process.exit(1)});
 '''
@@ -212,6 +269,6 @@ if __name__=='__main__':
         business.session=lambda supplied=None:original_session(supplied or token)
         server=ASGIServer(('127.0.0.1',0),app);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
-            result=subprocess.run(['node','-e',SCRIPT],cwd=ROOT,env={**os.environ,'MINE_TEST_URL':f'http://127.0.0.1:{server.server_port}'},timeout=170)
+            result=subprocess.run(['node','-e',SCRIPT],cwd=ROOT,env={**os.environ,'MINE_TEST_URL':f'http://127.0.0.1:{server.server_port}'},timeout=220)
             if result.returncode:raise SystemExit(result.returncode)
         finally:server.shutdown();server.server_close();thread.join(5);lab.executor.shutdown()

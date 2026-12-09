@@ -39,7 +39,7 @@ export class NavigationController {
   if(!label)request('/api/guidance/describe',{location:point,lang:'en'}).then(result=>{if(this.origin===point){this.originLabel=result;this.render();}}).catch(()=>{});
   await this.compare();
  }
- async compare(){if(!this.origin)return;const token=++this.epoch;this.busy=true;this.error=null;this.render();const trip=this.state.trip,stops=trip.original_route.ordered_pois;
+ async compare(){if(!this.origin)return;const token=++this.epoch;this.busy=true;this.error=null;this.render();const trip=this.state.trip,stops=(trip.direction_lock?trip.active_route:trip.original_route).ordered_pois;
   const plans=destination=>Promise.all(MODES.map(mode=>this.route(this.origin,this.point(destination),mode)));
   if(trip.direction_lock){this.comparison={direction:'original',reason:'direction_locked',saved:0,alternatives:[]};this.endpointOptions={original:await plans(stops[0].poi_id)};}
   else{const [a,b]=await Promise.all([plans(stops[0].poi_id),plans(stops.at(-1).poi_id)]);if(token!==this.epoch)return;this.endpointOptions={original:a,reverse:b};this.comparison=recommendDirection(a,b);}
@@ -49,7 +49,7 @@ export class NavigationController {
   await this.loadOptions(token);
  }
  async applyDirection(direction,token){try{const r=await request('/api/guidance/direction',{revision:this.state.trip.state_revision,direction});if(this.state.trip.trip_id!==r.trip.trip_id)return;this.state.trip=r.trip;if(token!==this.epoch){this.sync();this.render();return;}this.key=`${r.trip.trip_id}:${r.trip.state_revision}`;this.state.realityKey=null;await this.loadOptions(token);this.refreshReality();}catch(error){if(token!==this.epoch)return;this.busy=false;this.error=error.code||'guidanceUnavailable';this.render();}}
- async loadOptions(token=++this.epoch){if(!this.origin){this.busy=false;this.render();return;}this.busy=true;this.render();const trip=this.state.trip,firstId=trip.active_route.ordered_pois[0].poi_id,direction=firstId===trip.original_route.ordered_pois[0].poi_id?'original':'reverse';
+ async loadOptions(token=++this.epoch){if(!this.origin){this.busy=false;this.render();return;}this.busy=true;this.render();const trip=this.state.trip,firstId=trip.active_route.ordered_pois[0].poi_id,direction=trip.direction_lock||firstId===trip.original_route.ordered_pois[0].poi_id?'original':'reverse';
   const results=this.endpointOptions?.[direction]||await Promise.all(MODES.map(mode=>this.route(this.origin,this.point(firstId),mode)));if(token!==this.epoch)return;
   this.options=[...results].sort((a,b)=>(usable(a)?a.duration_s:Infinity)-(usable(b)?b.duration_s:Infinity));this.busy=false;
   const first=this.options.find(usable);this.guidance=first?{...first,kind:'start_access'}:null;if(!first)this.error='guidanceUnavailable';this.render();if(first)this.fit?.();

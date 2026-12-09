@@ -36,7 +36,7 @@ def filter_candidate(row,s,clock):
     return None
 
 
-def score(row,prefs,semantic,reference,extra,weights=WEIGHTS):
+def score(row,prefs,semantic,reference,extra,weights=WEIGHTS,timing=None):
     cat=category_relevance(row['category'],prefs)
     r=.4*cat+.6*semantic['relevance'] if semantic else cat
     # Bounded feedback adjustment; never overrides the first-stage explicit exclusion.
@@ -49,6 +49,7 @@ def score(row,prefs,semantic,reference,extra,weights=WEIGHTS):
     quality=.5*(row['rating']/5 if row.get('rating') is not None else 0)+.5*completeness
     d=min(max(extra,0)/30,1)
     parts={'relevance':r,'novelty':novelty,'quality':quality,'detour':d}
+    if timing is not None:parts['timing']=timing
     value=sum(weights[k]*v*(-1 if k=='detour' else 1) for k,v in parts.items())
     return {'score':round(value,5),'metrics':parts,'rating_missing':row.get('rating') is None,'semantic_used':bool(semantic),'weights':dict(weights)}
 
@@ -71,6 +72,10 @@ class Discovery:
             last=s['last_discovery']
             if last and (clock-last['at']<300 or distance(last['location'],s['position']['location'])<300):return 'throttled'
         return None
+    def fetch_candidates(self,s,cats,manual):
+        raw=self.maps.nearby(s['position']['location'],cats,800)
+        if len(raw)<3:raw+=self.maps.nearby(s['position']['location'],cats,1500)
+        return raw
     def collect(self,s,manual=False):
         clock=business_time(s);reason=self.ready(s,manual,clock)
         if reason:return {'status':reason,'items':[]}
@@ -78,8 +83,7 @@ class Discovery:
         if s['preferences'].get('adjacent'):cats|={x for c in list(cats) for x in ADJACENT.get(c,[])}
         cats-=set(s['preferences']['exclude'])
         if not cats:return {'status':'choose_interests','items':[]}
-        raw=self.maps.nearby(s['position']['location'],sorted(cats),800)
-        if len(raw)<3:raw+=self.maps.nearby(s['position']['location'],sorted(cats),1500)
+        raw=self.fetch_candidates(s,sorted(cats),manual)
         byid={r['poi_id']:r for r in raw};rows=[];rejections=[]
         for row in byid.values():
             if row.get('open_status')!='closed':row['open_status']=resolve_open_status(row.get('opentime_today'),datetime.fromtimestamp(clock,timezone.utc)).value.lower() if row.get('opentime_today') else 'unknown'
@@ -157,6 +161,8 @@ class Discovery:
         extra=max(0,a['minutes']+b['minutes']-base['minutes'])
         return {'status':'verified','extra_minutes':round(extra,2),'origin':origin,'reentry_node_id':target['node_id'],
                 'baseline_minutes':base['minutes'],'inserted_minutes':a['minutes']+b['minutes'],'legs':[a,b]}
+    def candidate_detour(self,s,row,snapshot):
+        return self.detour(s,row)
     def rank(self,s,snapshot,mode='hybrid'):
         started=time.monotonic();before=self.maps.calls;before_usage=len(s['usage']);rows=deepcopy(snapshot.get('rows',[]));semantic={};error=None
         if mode=='agent':
@@ -176,20 +182,21 @@ class Discovery:
         remaining=[x for x in active_stops(s) if x['node_id'] not in s['progress']]
         active=active_stops(s)
         for row in rows[:6]:
-            d=self.detour(s,row)
+            d=self.candidate_detour(s,row,snapshot)
             if d['status']!='verified':rejections.append({'poi_id':row['poi_id'],'reason':d['status']});continue
-            parts=score(row,s['preferences'],semantic.get(row['node_id']),reference,d['extra_minutes'])
+            parts=score(row,s['preferences'],semantic.get(row['node_id']),reference,d['extra_minutes'],
+                        snapshot.get('weights',WEIGHTS),d.get('timing_score'))
             extra=d['extra_minutes'];r=parts['metrics']['relevance'];reason=None
             if extra>30 and not s['preferences'].get('explicit_long_detour'):reason='requires_explicit_long_detour_request'
             elif extra>20 and not(snapshot.get('manual') or s['preferences'].get('willing_detour')):reason='manual_or_willing_detour_only'
             elif extra>10 and r<.75:reason='detour_requires_high_relevance'
             # Compare full remaining sequence. Known elapsed time + estimated remaining duration is a hard check.
             hard=s['preferences'].get('hard_minutes');extra_stay=30 if row['category']=='restaurant' else 15
-            full=self.validator.validate(s,remaining) if not s['progress'] else None
-            # For a completed prefix, validate a task view without completed-prefix checks.
-            if full is None:
-                view=deepcopy(s);view['progress']=[];view['active_version']=None;full=self.validator.validate(view,remaining)
-            base_remaining=full.get('total_minutes')
+            base_remaining=None
+            if hard is not None:
+                # Validate a task view without completed-prefix checks.
+                view={**s,'progress':[],'arrived_nodes':[],'active_version':None}
+                base_remaining=self.validator.validate(view,remaining).get('total_minutes')
             if base_remaining is not None:
                 total_remaining=base_remaining+d['baseline_minutes']+extra+extra_stay
             else:total_remaining=None

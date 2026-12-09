@@ -30,9 +30,11 @@ class WalkTests(unittest.TestCase):
         self.assertTrue(all(n['task_id']==sim['id'] for n in sim['nodes'].values()));self.assertEqual(sim['clock']['mode'],'simulation')
     def test_virtual_clock_and_segment_exploration(self):
         sim=self.lab.fork_simulation(self.s,'test');sim['position']={'location':{'lat':31.2,'lng':121.401,'coordinate_system':'GCJ02'},'accuracy':8};sim['visit_state']='segment'
+        update_progress(sim);sim['motion']={'status':'moving'}
         self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))
         sim['last_discovery']={'at':business_time(sim),'location':deepcopy(sim['position']['location'])};self.assertEqual(self.lab.discovery.ready(sim,False,business_time(sim)),'throttled')
         sim['clock']['now']+=301;sim['position']['location']['lng']+=.004
+        update_progress(sim);sim['motion']={'status':'moving'}
         self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))
     def test_discovery_pauses_for_stationary_motion_and_resumes_on_real_displacement(self):
         from research.mine_walk import update_motion
@@ -47,34 +49,77 @@ class WalkTests(unittest.TestCase):
         self.assertIsNone(self.lab.discovery.ready(sim,True,business_time(sim)))
         sim['clock']['now']+=20
         sim['position']={**sim['position'],'location':{**sim['position']['location'],'lng':121.4033}}
-        update_motion(sim)
+        update_motion(sim);update_progress(sim)
         self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))
 
-    def test_progress_without_checkin(self):
-        s=self.s;s['mine_status']='walking';s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':8}
-        update_progress(s);self.assertGreater(s['spine_progress_m'],400);self.assertIn(s['original'][0]['node_id'],s['progress'])
+    def test_arrival_advances_the_goal_without_completing_a_visit(self):
+        s=self.s;s['mine_status']='walking'
+        first,second=[x['node_id'] for x in s['original']]
+        s['position']={'location':s['nodes'][first]['spatial']['entry'],'accuracy':8}
+        update_progress(s)
+        self.assertEqual(s['current_node'],second)
+        self.assertEqual(s['arrived_nodes'],[first])
+        self.assertEqual(s['progress'],[])
+        self.lab.dispatch(s,'complete_node',{'node_id':first})
+        self.assertEqual(s['progress'],[first])
+
     def test_bad_gps_no_progress(self):
         self.s['mine_status']='walking';self.s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':100};update_progress(self.s);self.assertEqual(self.s['spine_progress_m'],0)
+
+    def test_segment_counts_only_after_observed_traversal(self):
+        from research.lab_maps import verify_segment
+        from research.mine_walk import route_point
+        s=self.lab.fork_simulation(self.s,'test')
+        first,last=active_stops(s)
+        ref=evidence(s,'武康路 路口','synthetic_fixture')
+        end=add_mention(s,'路口','point',ref,'路口')
+        end['spatial']={'entry':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'entry_basis':'fixture'}
+        update_node(s,end,'verified')
+        street=add_mention(s,'武康路','segment',ref,'武康路')
+        nid=street['node_id']
+        verify_segment(s,nid,first['node_id'],end['node_id'],[],self.lab.maps)
+        proposal=self.lab.validator.propose(s,[first,{'node_id':nid,'extra_stay_minutes':0},last]);self.lab.validator.confirm(s,proposal['id'])
+        line,ends=geometry(s);end_at=dict(ends)[nid]
+        def sample(metres,elapsed):
+            s['clock']['now']+=elapsed
+            s['position']={'location':route_point(line,metres),'accuracy':8}
+            update_progress(s)
+        sample(0,1);sample(10,7)
+        for metres in range(50,round(end_at),45):sample(metres,25)
+        self.assertNotIn(nid,s['progress'])
+        sample(end_at+12,40)
+        self.assertEqual(s['progress'],[nid]);self.assertEqual(s['current_node'],last['node_id'])
     def test_branches_do_not_replace_spine(self):
         s=self.s;s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':8};before=active_stops(s)
         e=evidence(s,'支线店铺');n=add_mention(s,'支线店铺','point',e,'支线店铺');n['spatial']={'entry':{'lat':31.205,'lng':121.405,'coordinate_system':'GCJ02'},'entry_basis':'synthetic_fixture'};update_node(s,n,'verified')
         self.lab.dispatch(s,'branch',{'node_id':n['node_id']});self.assertEqual(active_stops(s),before);self.assertIsNotNone(s['branch']['reentry'])
         self.lab.dispatch(s,'return',{});self.assertEqual(s['branch']['phase'],'returning');self.lab.dispatch(s,'cancel_branch',{});self.assertEqual(active_stops(s),before)
-    def test_discovery_requires_forward_route_and_archives_after_passing(self):
-        s=self.s
-        s['mine_status']='walking'
+    def test_discovery_waits_for_window_then_holds_through_drift_and_simulation_speed(self):
+        s=self.lab.fork_simulation(self.s,'test')
         pos=lambda lng:{'lng':lng,'lat':31.2,'coordinate_system':'GCJ02'}
-        s['position']={'location':pos(121.405),'accuracy':8}
-        update_progress(s)
-        self.assertIsNone(self.lab.discovery.opportunity(s,{'location':pos(121.402)}))
-        row={'location':pos(121.408)}
-        self.assertIsNotNone(self.lab.discovery.opportunity(s,row))
-        node_id=s['original'][1]['node_id']
-        s['recommendations']=[{'node_id':node_id,'row':row,'detour':{'origin':pos(121.405),'extra_minutes':2}}]
-        s['position']['location']=pos(121.409)
-        update_progress(s)
-        self.lab.refresh_discoveries(s)
-        self.assertEqual(s['recommendations'],[])
+        row={'poi_id':'sample','name':'前方咖啡店','category':'cafe','location':pos(121.405)}
+        node_id='discovery'
+        plan={'turn_m':450,'front_m':10,'on_spine':False,'decision_seconds':420}
+        item={'node_id':node_id,'row':row,'metrics':{'relevance':1,'novelty':.8,'quality':.7,'timing':0,'detour':.1},
+              'detour':{'timing':plan,'extra_minutes':1},'route_version':s['active_version'],'searched_at':business_time(s)}
+        s['lookahead']={'candidates':{node_id:item}}
+        s['motion']={'status':'moving','speed':1.25}
+        def sample(meters,elapsed,accuracy=8):
+            s['clock']['now']+=elapsed;s['position']={'location':pos(121.4+meters/95110),'accuracy':accuracy}
+            s['projection']={'gap':0,'along':meters};s['spine_progress_m']=meters
+            self.lab.discovery.schedule(s)
+        sample(100,80)
+        self.assertFalse(s['recommendations'])
+        sample(260,128)
+        shown=s['recommendations'][0]
+        self.assertEqual(shown['node_id'],node_id);self.assertEqual(shown['decision_seconds'],152)
+        self.assertFalse(self.lab.discovery.opportunity(s,{'location':pos(121.401)}))
+        sample(511,20,accuracy=80)
+        self.assertTrue(s['recommendations'])
+        sample(520,80);sample(528,5)
+        self.assertTrue(s['recommendations'],'Virtual time must not end real-time protection')
+        shown['shown_real']-=16;sample(532,5)
+        self.assertFalse(s['recommendations'])
         self.assertEqual(s['discovery_log'][node_id]['status'],'passed')
         self.assertEqual(s['history'],[])
 

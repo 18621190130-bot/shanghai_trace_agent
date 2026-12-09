@@ -34,17 +34,17 @@ export function walkWorkspace({t,heading,sheet,sidebar='',itinerary,footer='',ma
  return `<main id="main" class="workspace walk-workspace mobile-${e(mobileView)}"><section class="itinerary-panel" id="route-itinerary">${sheet}${heading}${sidebar}${itinerary}<div class="itinerary-foot">${footer}</div></section>${walkDivider(t('resizePanels'),'route-itinerary','route-map')}<section class="map-panel ${e(mapClass)}" id="route-map" aria-label="${e(t('map'))}">${mapBody}</section>${chat}</main>`;
 }
 
-function walkingLeg(leg,t,unit){
+function walkingLeg(leg,t){
  if(!leg)return '';
  const known=Number.isFinite(leg.metres)||Number.isFinite(leg.minutes);
- return `<div class="walking-segment">${icon('walk')}<span>${known?`${e(distance(leg.metres,unit))} <span>·</span> ${e(minutes(leg.minutes,t))}${leg.approximate?' · '+e(t('approximate')):''}`:e(t('walkingInfoUnavailable'))}</span></div>`;
+ return `<div class="walking-segment">${icon('walk')}<span>${known?`${e(distance(leg.metres))} <span>·</span> ${e(minutes(leg.minutes,t))}${leg.approximate?' · '+e(t('approximate')):''}`:e(t('walkingInfoUnavailable'))}</span></div>`;
 }
 
-export function walkItinerary({stops,t,unit,trailing}){
- const rows=stops.map((stop,i)=>`${walkingLeg(stop.leg,t,unit)}
+export function walkItinerary({stops,t,trailing}){
+ const rows=stops.map((stop,i)=>`${walkingLeg(stop.leg,t)}
  <article class="itinerary-stop ${stop.selected?'selected':''} ${stop.past?'past':''}" data-stop="${e(stop.id)}"><button type="button" class="stop-button" ${stop.action} aria-pressed="${!!stop.selected}">
  <span class="stop-number">${stop.visited?icon('check'):String(i+1).padStart(2,'0')}</span><span class="stop-body"><span class="stop-category">${e(stop.category||'')}</span><strong>${e(stop.name)}</strong><span class="stop-meta">${Number.isFinite(stop.stayMinutes)&&stop.stayMinutes>0?e(minutes(stop.stayMinutes,t))+' <i>·</i> ':''}${e(stop.status||'')}${stop.required?'<span class="must-go-dot">*</span>':''}</span></span>${stop.image?`<span class="stop-thumbnail">${stop.image}</span>`:''}</button></article>`).join('');
- return `<div class="itinerary-title"><h2>${e(t('itinerary'))}</h2><span>${stops.length} ${e(t('stops'))}</span></div><div class="itinerary-list">${rows}${walkingLeg(trailing,t,unit)}</div>`;
+ return `<div class="itinerary-title"><h2>${e(t('itinerary'))}</h2><span>${stops.length} ${e(t('stops'))}</span></div><div class="itinerary-list">${rows}${walkingLeg(trailing,t)}</div>`;
 }
 
 export function chatLauncher(lang,open,action){

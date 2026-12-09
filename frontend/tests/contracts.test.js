@@ -62,4 +62,4 @@ test('Every Core POI has a display-only English overview and every neighborhood 
  const c=JSON.parse(readFileSync(new URL('../content.json',import.meta.url),'utf8'));assert.equal(Object.keys(c.zones).length,4);for(const z of Object.values(c.zones)){assert.match(z.src,/^\/assets\/zones\/[a-z_]+\.jpg$/);assert.ok(readFileSync(new URL('..'+z.src,import.meta.url)).length>0);for(const lang of ['en','zh'])assert.ok(typeof z.introduction[lang]==='string'&&z.introduction[lang].length>80);assert.ok(!/[\u3400-\u9fff]/u.test(z.introduction.en));}
 });
 
-test('Distance preference converts metres without changing input data', async()=>{const {distance}=await import('../lib.js');assert.equal(distance(1609.344,'mi'),'1.0 mi');assert.equal(distance(800,'km'),'0.80 km');assert.equal(distance(800,'mi'),'0.50 mi');assert.equal(distance(null,'mi'),'—');});
+test('Distance displays kilometres even when an old caller still requests miles', async()=>{const {distance}=await import('../lib.js');assert.equal(distance(1609.344,'mi'),'1.6 km');assert.equal(distance(800),'0.80 km');assert.equal(distance(null),'—');});

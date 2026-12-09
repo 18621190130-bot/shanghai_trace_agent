@@ -24,6 +24,13 @@ def same_place(name,row):
     a,b=canonical(name),canonical(row['name'])
     return a==b or (name.endswith('站') and a.removesuffix('站')==b.removesuffix('站'))
 
+def metro_exit(row):
+    """An exit POI is itself the entrance. A station centroid is not."""
+    if str(row.get('typecode')) != '150501' or not row.get('location'):
+        return None
+    match = re.fullmatch(r'(.+?)站([A-Z]?\d+[A-Z]?)号?(?:出入口|入口|出口|口)', canonical(row['name']), re.I)
+    return match.groups() if match else None
+
 def grounded_point(s,n,row,basis):
     """Only called after a backend identity + entrance/path check."""
     e=evidence(s,json.dumps(row,ensure_ascii=False),'amap','objective')
@@ -61,6 +68,8 @@ class AutoVerifier:
         r=exact[0]
         if r.get('open_status')=='closed':update_node(s,n,'unresolved');return False
         if r.get('entry'):grounded_point(s,n,r,'provider_entrance');return True
+        if n['kind']=='point' and metro_exit(r):grounded_point(s,n,r,'provider_metro_exit');return True
+        if str(r.get('typecode'))=='150500':update_node(s,n,'ambiguous');return False
         origin=context or next((x['location'] for x in rows if x.get('location') and 30<distance(x['location'],r['location'])<1000),None)
         if not origin:update_node(s,n,'pending');return False
         path=self.maps.walk(origin,r['location']);geometry=path.get('polyline',[])

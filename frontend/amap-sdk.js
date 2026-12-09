@@ -50,9 +50,12 @@ export class SDKMapController {
    const changed=this.layers.replace(kind,JSON.stringify(r),()=>!r||r.availability!=='AVAILABLE'?[]:[...r.segments.map(s=>new A.Polyline({...auxiliaryStyle(kind),path:sdkPath(s.polyline),strokeStyle:kind==='nearby_detour'||s.kind==='walking'&&r.mode==='transit'?'dashed':'solid'})),new A.Marker({position:[r.destination.lng,r.destination.lat],content:`<span class="guidance-target ${kind}" aria-label="${e(r.service?.name||this.t('directions'))}">${r.service?serviceIcon(r.service.primary_category):'↳'}</span>`,zIndex:135}),new A.Marker({position:[r.origin.lng,r.origin.lat],content:`<span class="guidance-origin ${kind}">○</span>`,zIndex:130})]);
    if(changed&&r)this.map.setFitView([...this.layers.objects('main'),...this.layers.objects(kind)],false,[80,65,100,65],17);
   }
+  const proposal=this.guidance?.kind==='route_proposal'?this.guidance.segments:null;
+  this.layers.replace('route_proposal',JSON.stringify(proposal),()=>proposal?.map(leg=>new A.Polyline({
+   ...auxiliaryStyle('nearby_detour'),strokeColor:'#996a2d',path:sdkPath(leg.polyline),showDir:true}))||[]);
   for(const [id,{b}] of this.markers)b.classList.toggle('selected',id===this.selected);
   this.host.classList.toggle('picking-origin',!!this.pickPoint);
-  this.host.querySelector('.map-legend').innerHTML=`<i class="legend-main"></i>${e(this.t('yourWalk'))} ${this.guidance?`<i class="legend-${this.guidance.kind==='start_access'?'access':'detour'}"></i>${e(this.t(this.guidance.kind==='start_access'?'gettingThere':'nearbyDetour'))}`:''}${this.legs.some(l=>l.status!=='AVAILABLE')?` · ${e(this.t('approximate'))}`:''}`;
+  this.host.querySelector('.map-legend').innerHTML=`<i class="legend-main"></i>${e(this.t('yourWalk'))} ${this.guidance?`<i class="legend-${proposal?'proposal':this.guidance.kind==='start_access'?'access':'detour'}"></i>${e(this.t(proposal?'routeProposal':this.guidance.kind==='start_access'?'gettingThere':'nearbyDetour'))}`:''}${this.legs.some(l=>l.status!=='AVAILABLE')?` · ${e(this.t('approximate'))}`:''}`;
  }
  updateUser(){const user=this.userLocation,A=this.AMap;
   if(!user){this.layers.clear('user');this.layers.clear('accuracy');this.userOverlay=null;this.accuracyCircle=null;this.userPosition=null;this.markers.delete('__user__');return;}
@@ -69,7 +72,7 @@ export class SDKMapController {
  }
  marker(p){const b=document.createElement('button');b.className=`route-marker ${p.service?'service-marker':''} ${p.entrance?'entrance-marker':''} ${p.user?'user-marker':''} ${p.end?'end-marker':''}`;b.dataset.marker=p.id;b.setAttribute('aria-label',`${p.label} ${p.name}`);b.innerHTML=(p.user?userSymbol():`<span>${p.service?serviceIcon(p.category):e(p.label)}</span>`)+`<span class="marker-label">${e(p.name)}</span>`;if(p.user)updateUserSymbol(b,this.heading);b.onclick=event=>{event.stopPropagation();if(!p.user)this.onSelect?.(p.id);};b.onmouseenter=b.onfocus=()=>this.onHover?.(p.id);b.onmouseleave=b.onblur=()=>this.onHover?.(null);const marker=new this.AMap.Marker({position:p.position,content:b,anchor:'center',zIndex:p.user?150:p.service?115:120});this.markers.set(p.id,{marker,b});return marker;}
  localizeCredits(){if(this.lang!=='en')return;const logo=this.host.querySelector('.amap-logo');if(logo){logo.textContent='AMap';logo.setAttribute('aria-label','AMap');logo.title='AMap';}const code=this.host.querySelector('.amap-mcode');if(code)code.textContent=code.textContent.replace('号','');}
- fit(){if(this.fallback)return this.fallback.fit();if(this.map)this.map.setFitView([...this.layers.objects('main'),...this.layers.objects('pois')],false,[70,70,90,70],17);}
+ fit(){if(this.fallback)return this.fallback.fit();if(this.map)this.map.setFitView([...this.layers.objects('main'),...this.layers.objects('pois'),...this.layers.objects('route_proposal')],false,[70,70,90,70],17);}
  highlight(id){if(this.fallback)return this.fallback.highlight(id);for(const [key,{b}] of this.markers)b.classList.toggle('hovered',key===id);}
  focus(id){if(this.fallback)return this.fallback.focus(id);const item=this.markers.get(id);if(!item){this.pendingFocus=id;return;}this.map.setZoomAndCenter(Math.max(15,this.map.getZoom()),item.marker.getPosition());}
  getViewport(){if(this.fallback)return this.fallback.getViewport();const c=this.map?.getCenter();return c?{provider:'sdk',center:[c.lng,c.lat],zoom:this.map.getZoom()}:this.viewport;}

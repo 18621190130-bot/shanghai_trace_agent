@@ -149,7 +149,8 @@ def verify_segment(s,nid,start_id,end_id,via_ids,maps):
     if any(p['status']!='verified' or n['name'] not in p.get('roads',[]) for p in pieces):
         update_node(s,n,'unresolved');raise ValueError('path_does_not_verify_target_street')
     route={'status':'verified','minutes':sum(p['minutes'] for p in pieces),'distance_m':sum(p['distance_m'] for p in pieces),
-           'polyline':[x for p in pieces for x in p['polyline']], 'roads':[x for p in pieces for x in p['roads']], 'retrieved_at':now()}
+           'polyline':[x for p in pieces for x in p['polyline']], 'roads':[x for p in pieces for x in p['roads']],
+           'steps':[x for p in pieces for x in p.get('steps',[])], 'retrieved_at':now()}
     eid=evidence(s,str({'street':n['name'],'anchors':[x['node_id'] for x in anchors],'route':route}),source='amap_walking',nature='objective')
     n['source_refs'].append(eid);n['spatial']={'entry':anchors[0]['spatial']['entry'],'exit':anchors[-1]['spatial']['entry'],
         'anchor_ids':[x['node_id'] for x in anchors],'anchor_revisions':[x['revision'] for x in anchors],

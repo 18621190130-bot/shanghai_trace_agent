@@ -79,19 +79,45 @@ def normalize_mcp(raw,platform,action,url=None):
 
 
 class ToolCallingClient:
-    def complete(self, messages, tools):
+    @staticmethod
+    def request(body):
         key=os.environ.get('DEEPSEEK_API_KEY','')
         if not key:raise RuntimeError('missing_deepseek_key')
-        body={'model':os.environ.get('DEEPSEEK_MODEL','deepseek-flash'), 'messages':messages,
+        return urllib.request.Request('https://api.deepseek.com/chat/completions',
+            data=json.dumps({'model':os.environ.get('DEEPSEEK_MODEL','deepseek-flash'),
+                             'thinking':{'type':'disabled'},**body},ensure_ascii=False).encode(),
+            headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
+
+    def complete(self, messages, tools):
+        body={'messages':messages,
               'tools':tools,'tool_choice':'auto','temperature':0,'max_tokens':3500,
-              'thinking':{'type':'disabled'},'stream':False}
-        request=urllib.request.Request('https://api.deepseek.com/chat/completions',
-            data=json.dumps(body,ensure_ascii=False).encode(),headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
+              'stream':False}
         try:
-            with urllib.request.urlopen(request,timeout=45) as response:raw=response.read(2_000_001)
+            with urllib.request.urlopen(self.request(body),timeout=30) as response:raw=response.read(2_000_001)
             if len(raw)>2_000_000:raise ValueError()
             result=json.loads(raw);choice=result['choices'][0]
             if choice.get('finish_reason') not in ('stop','tool_calls'):raise ValueError()
             return choice['message'],result.get('usage',{})
         except Exception as exc:
             raise RuntimeError('llm_request_failed_'+type(exc).__name__) from None
+
+    def stream_reply(self,messages,emit):
+        body={'messages':messages,'temperature':0.2,'max_tokens':800,'stream':True,
+              'stream_options':{'include_usage':True}}
+        chunks=[]
+        usage={}
+        try:
+            with urllib.request.urlopen(self.request(body),timeout=20) as response:
+                for line in response:
+                    if not line.startswith(b'data:'):continue
+                    payload=line[5:].strip()
+                    if payload==b'[DONE]':return ''.join(chunks),usage
+                    entry=json.loads(payload)
+                    if entry.get('usage'):usage=entry['usage']
+                    for choice in entry.get('choices',[]):
+                        if chunk:=choice.get('delta',{}).get('content'):
+                            chunks.append(chunk)
+                            emit(chunk)
+            raise ValueError('stream_ended_early')
+        except Exception as exc:
+            raise RuntimeError('llm_stream_failed_'+type(exc).__name__) from None

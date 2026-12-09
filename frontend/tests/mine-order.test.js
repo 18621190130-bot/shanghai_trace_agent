@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {guideWalkingIntervals,mineView,placeName} from '../mine-view.js';
 test('walking uses assistant entry instead of manual reorder controls',()=>{
- const task={mine_status:'walking',versions:[],proposals:{},original:[],roles:[],nodes:{},preferences:{include:[],text:''},recommendations:[],chat:[],clock:{mode:'real'}};
- const html=mineView({task,screen:'route',chatOpen:true});
+ const task={mine_status:'walking',versions:[],proposals:{},original:[],roles:[],nodes:{},progress:[],preferences:{include:[],text:''},recommendations:[],chat:[],clock:{mode:'real'}};
+ const html=mineView({task,state:{screen:'route',lang:'zh'},chatOpen:true});
  assert.match(html,/walk-workspace/);
  assert.match(html,/路线/);
  assert.doesNotMatch(html,/向助手提出路线调整/);
