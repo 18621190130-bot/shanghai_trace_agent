@@ -52,16 +52,16 @@ class WalkTests(unittest.TestCase):
         update_motion(sim);update_progress(sim)
         self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))
 
-    def test_arrival_advances_the_goal_without_completing_a_visit(self):
+    def test_gps_arrival_completes_point_and_advances_goal_once(self):
         s=self.s;s['mine_status']='walking'
         first,second=[x['node_id'] for x in s['original']]
         s['position']={'location':s['nodes'][first]['spatial']['entry'],'accuracy':8}
         update_progress(s)
         self.assertEqual(s['current_node'],second)
-        self.assertEqual(s['arrived_nodes'],[first])
-        self.assertEqual(s['progress'],[])
-        self.lab.dispatch(s,'complete_node',{'node_id':first})
+        update_progress(s)
         self.assertEqual(s['progress'],[first])
+        self.assertEqual(s['arrival_records'][0]['node_id'],first)
+        self.assertEqual(s['arrival_records'][0]['source'],'gps')
 
     def test_bad_gps_no_progress(self):
         self.s['mine_status']='walking';self.s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':100};update_progress(self.s);self.assertEqual(self.s['spine_progress_m'],0)
@@ -88,26 +88,61 @@ class WalkTests(unittest.TestCase):
         for metres in range(50,round(end_at),45):sample(metres,25)
         self.assertNotIn(nid,s['progress'])
         sample(end_at+12,40)
-        self.assertEqual(s['progress'],[nid]);self.assertEqual(s['current_node'],last['node_id'])
+        self.assertEqual(s['progress'],[first['node_id'],nid]);self.assertEqual(s['current_node'],last['node_id'])
     def test_branches_do_not_replace_spine(self):
         s=self.s;s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':8};before=active_stops(s)
         e=evidence(s,'支线店铺');n=add_mention(s,'支线店铺','point',e,'支线店铺');n['spatial']={'entry':{'lat':31.205,'lng':121.405,'coordinate_system':'GCJ02'},'entry_basis':'synthetic_fixture'};update_node(s,n,'verified')
         self.lab.dispatch(s,'branch',{'node_id':n['node_id']});self.assertEqual(active_stops(s),before);self.assertIsNotNone(s['branch']['reentry'])
         self.lab.dispatch(s,'return',{});self.assertEqual(s['branch']['phase'],'returning');self.lab.dispatch(s,'cancel_branch',{});self.assertEqual(active_stops(s),before)
+
+    def test_classic_discovery_rechecks_path_after_passing_and_feedback_is_idempotent(self):
+        base=self.s
+        base['classic_trip_id']='classic-test'
+        s=self.lab.fork_simulation(base,'test')
+        loc=lambda lng:{'lat':31.2,'lng':lng,'coordinate_system':'GCJ02'}
+        first=loc(121.403);later=loc(121.406);dest=loc(121.405)
+        s['position']={'location':first,'accuracy':8}
+        f=evidence(s,'沿路咖啡馆');node=add_mention(s,'沿路咖啡馆','point',f,'沿路咖啡馆');nid=node['node_id']
+        row={'node_id':nid,'poi_id':'poi-classic','location':dest,'name':node['name'],'category':'cafe'}
+        provider=self.lab.maps.walk
+        def mixed(a,b):
+            result=provider(a,b)
+            if b==dest:result['polyline']=tuple(map(tuple,result['polyline']))
+            return result
+        with patch.object(self.lab.maps,'walk',side_effect=mixed):
+            future=self.lab.discovery.detour(s,row)
+            self.assertEqual(future['status'],'verified')
+            s['position']={'location':later,'accuracy':8}
+            s['recommendations']=[{'node_id':nid,'row':row,'detour':future,'off_route':{'extra_minutes':7}}]
+            s['discovery_log']={nid:{'node_id':nid,'status':'shown','extra_minutes':7}}
+            before=active_stops(s)
+            self.lab.dispatch(s,'branch',{'node_id':nid})
+            self.assertEqual(s['branch']['origin'],later)
+            self.assertEqual(active_stops(s),before)
+            self.lab.dispatch(s,'cancel_branch',{})
+        for decision in ('later','reject'):
+            s['recommendations']=[{'node_id':nid,'row':row,'detour':future}]
+            count=len(s['history'])
+            self.lab.dispatch(s,'feedback',{'node_id':nid,'feedback':decision})
+            self.lab.dispatch(s,'feedback',{'node_id':nid,'feedback':decision})
+            self.assertEqual(len(s['history']),count+1)
+            self.assertFalse(s['recommendations'])
+            self.assertEqual(s['discovery_log'][nid]['status'],decision)
     def test_discovery_waits_for_window_then_holds_through_drift_and_simulation_speed(self):
         s=self.lab.fork_simulation(self.s,'test')
         pos=lambda lng:{'lng':lng,'lat':31.2,'coordinate_system':'GCJ02'}
         row={'poi_id':'sample','name':'前方咖啡店','category':'cafe','location':pos(121.405)}
-        node_id='discovery'
+        ref=evidence(s,row['name']);node=add_mention(s,row['name'],'point',ref,row['name'])
+        node_id=node['node_id'];row['node_id']=node_id
         plan={'turn_m':450,'front_m':10,'on_spine':False,'decision_seconds':420}
         item={'node_id':node_id,'row':row,'metrics':{'relevance':1,'novelty':.8,'quality':.7,'timing':0,'detour':.1},
               'detour':{'timing':plan,'extra_minutes':1},'route_version':s['active_version'],'searched_at':business_time(s)}
         s['lookahead']={'candidates':{node_id:item}}
         s['motion']={'status':'moving','speed':1.25}
-        def sample(meters,elapsed,accuracy=8):
+        def sample(meters,elapsed,accuracy=8,exposure=0):
             s['clock']['now']+=elapsed;s['position']={'location':pos(121.4+meters/95110),'accuracy':accuracy}
             s['projection']={'gap':0,'along':meters};s['spine_progress_m']=meters
-            self.lab.discovery.schedule(s)
+            self.lab.discovery.schedule(s,exposure)
         sample(100,80)
         self.assertFalse(s['recommendations'])
         sample(260,128)
@@ -118,14 +153,24 @@ class WalkTests(unittest.TestCase):
         self.assertTrue(s['recommendations'])
         sample(520,80);sample(528,5)
         self.assertTrue(s['recommendations'],'Virtual time must not end real-time protection')
-        shown['shown_real']-=16;sample(532,5)
+        self.assertIn('off_route',shown)
+        self.assertGreater(shown['off_route']['extra_minutes'],0)
+        sample(532,5,exposure=14999)
+        self.assertTrue(s['recommendations'])
+        self.assertTrue(self.lab.discovery.archive_card(s,shown,15000))
         self.assertFalse(s['recommendations'])
         self.assertEqual(s['discovery_log'][node_id]['status'],'passed')
         self.assertEqual(s['history'],[])
 
     def test_no_position_smart_start_is_safe(self):
         with self.assertRaises(ValueError):self.lab.dispatch(self.s,'access',{})
-        self.lab.dispatch(self.s,'start',{'manual':True});self.assertEqual(self.s['mine_status'],'walking')
+        with self.assertRaisesRegex(ValueError,'startNeedsLocation'):
+            self.lab.dispatch(self.s,'start',{})
+        first=self.s['original'][0]['node_id']
+        self.s['position']={'location':self.s['nodes'][first]['spatial']['entry'],'accuracy':8}
+        self.lab.dispatch(self.s,'start',{})
+        self.assertEqual(self.s['mine_status'],'walking')
+        self.assertEqual(self.s['progress'],[first])
     def test_account_switch_and_completed_guide_history(self):
         import time
         from tests.test_accounts import Mailbox
@@ -158,13 +203,18 @@ class WalkTests(unittest.TestCase):
                     if task['job']['status']=='partial':self.fail(task['job']['error'])
                     time.sleep(.01)
                 self.fail('job did not finish')
-            command('start',{'manual':True})
+            self.assertEqual(client.post(base+'/arrive_node',json={'revision':0,'node_id':'invalid'}).status_code,404)
+            self.assertEqual(client.post(base+'/favorite',json={'saved':True}).status_code,200)
+            self.assertEqual(client.get('/api/mine/history').json()['favorites'][0]['id'],guide['id'])
+            first=guide['nodes'][guide['original'][0]['node_id']]['spatial']['entry']
+            command('position',{'location':first,'mode':'gps','accuracy':8})
+            self.assertEqual(command('start',{})['progress'],[guide['original'][0]['node_id']])
             summary=command('end',{})['summary']
             self.assertIsNone(summary['progress_m'])
             self.assertEqual(client.get('/api/mine/history').json()['walks'],[summary])
             business.account_action(session,'restore',{'trip_id':classic['trip_id']})
             self.assertIsNone(client.get('/api/bootstrap').json()['mine_task'])
-            result=client.post(base+'/start',json={'revision':client.get(base).json()['revision'],'manual':True})
+            result=client.post(base+'/start',json={'revision':client.get(base).json()['revision']})
             self.assertEqual(result.status_code,409)
 
     def test_user_scope_api(self):

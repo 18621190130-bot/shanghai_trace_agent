@@ -33,7 +33,7 @@ test('only foreground, intersecting, idle time counts; reopen restarts exposure'
 });
 
 
-test('passing a visible discovery after one second revokes actions without dismissing the card',()=>{
+test('an updated walking cost preserves the fifteen-second visibility budget',()=>{
  let time=0,observe;
  globalThis.document={hidden:false,addEventListener(){}};
  globalThis.IntersectionObserver=class{
@@ -44,25 +44,29 @@ test('passing a visible discovery after one second revokes actions without dismi
  globalThis.matchMedia=()=>({matches:false});
  const card={isConnected:true,matches:()=>false,contains:()=>false};
  const state=new DiscoveryCard(()=>{});
- const first={node_id:'cafe'},next={node_id:'shop'},history={cafe:{status:'passed'}};
+ const first={node_id:'cafe'},passed={...first,off_route:{extra_minutes:5}};
  state.clock=()=>time;
- assert.equal(state.update('walk',first).retired,false);
+ assert.deepEqual(state.update('walk',first),{item:first});
  state.bind(card,first.node_id);
  observe(1);
  time=1000;
- assert.deepEqual(state.update('walk',next,history),{item:first,retired:true});
+ assert.deepEqual(state.update('walk',passed),{item:passed});
  time=14999;state.sync();
  assert.equal(state.expanded,true);
- assert.deepEqual(state.update('walk',next,history),{item:first,retired:true});
+ assert.deepEqual(state.update('walk',passed),{item:passed});
  time=15000;state.sync();
  assert.equal(state.expanded,false);
- assert.deepEqual(state.update('walk',next,history),{item:next,retired:false});
+ assert.equal(state.update('walk',null),null);
  state.bind(null,null);
 });
 
-test('passing an unseen recommendation archives it instead of resurfacing it',()=>{
+test('a refreshed page restores the previous exposure and collapse state',()=>{
  globalThis.document={hidden:false,addEventListener(){}};
  const state=new DiscoveryCard(()=>{});
- state.update('walk',{node_id:'cafe'});
- assert.equal(state.update('walk',null,{cafe:{status:'passed'}}),null);
+ state.update('walk',{node_id:'cafe'},9000);
+ assert.equal(state.expanded,true);
+ assert.equal(state.elapsed,9000);
+ state.update('walk',{node_id:'shop'},15000);
+ assert.equal(state.expanded,false);
+ assert.equal(state.update('walk',null),null);
 });

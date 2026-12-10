@@ -35,24 +35,18 @@ export class DiscoveryCard {
   this.observer.observe(card);
  }
  record(){if(this.walkId&&this.id&&this.total>=1)this.report(this.walkId,this.id,Math.round(this.total));}
- // Passing a location revokes its actions immediately. A card already being read
- // gets the remainder of its exposure as an archived notice, rather than disappearing.
- update(walkId,item,history={}){
+ update(walkId,item,visibleMs=0){
   if(walkId!==this.walkId){
    this.bind(null,null);
-   this.item=null;this.retired=false;this.walkId=walkId;
+   this.walkId=walkId;
   }
   if(!walkId)return null;
-  const archived=history[this.item?.node_id]?.status;
-  const invalid=archived==='passed'||archived==='no_longer_on_route';
-  if(this.item&&this.item.node_id!==item?.node_id&&invalid&&this.expanded!==false){
-   if(this.retired||this.visible&&!document.hidden){
-    this.retired=true;
-    return {item:this.item,retired:true};
-   }
+  if(item?.node_id&&item.node_id!==this.id){
+   this.bind(null,item.node_id);
+   this.elapsed=visibleMs;this.total=visibleMs;
+   this.expanded=visibleMs<this.visibleMs;
   }
-  this.item=item||null;this.retired=false;
-  return this.item?{item:this.item,retired:false}:null;
+  return item?{item}:null;
  }
  reopen(){this.elapsed=0;this.expanded=true;this.refresh();}
 }

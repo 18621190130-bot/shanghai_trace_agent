@@ -1,5 +1,5 @@
 import {WalkVoice} from './walk-voice.js';
-import {walkHeading,walkWorkspace,walkCurrentStop,walkItinerary,walkSheet} from './walk-layout.js';
+import {walkHeading,walkWorkspace,walkItinerary,walkSheet} from './walk-layout.js';
 import {MineController} from './mine-controller.js';
 import {siteNavigation,exploreSwitcher} from './navigation-view.js';
 import {emptyWalk} from './account-view.js';
@@ -48,12 +48,7 @@ const mine=new MineController({state,render,t,navigate,placePhoto:photo});
 Object.assign(mine,{
  classicMap:()=>({userLocation:state.userLocation,heading:navigation.heading(),guidance:navigation.guidance,onLocate:locate}),
  classicStart:()=>navigation.panel(),
- classicArrival:p=>arrivals.observe({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy,timestamp:p.timestamp,coordinate_system:'WGS84',source:'GPS'}),
- classicPointActions:()=>arrivals.controls(true),
- classicAct:action=>action==='arrive'?arrivals.observe(null,'MANUAL'):act('complete',{poi_id:remaining(state.trip)[0]?.poi_id}),
- classicWeather:()=>weatherContext(),
- classicFavorite:()=>favoriteButton(state,'trip',state.trip.trip_id),
- classicHistory:()=>arrivals.mapHistory(),
+ walkWeather:()=>weatherContext(mine.weatherData?.id===mine.task?.id?mine.weatherData.data:state.reality?.weather,mine.weatherLoading===mine.task?.id),
  classicEnd:()=>dispatch('end'),
  syncClassicTrip:async()=>{const data=await api.bootstrap();state.trip=data.trip;state.data=data;state.realityKey=null;walkLocation.initialized=false;loadReality();}
 });
@@ -105,7 +100,7 @@ function entryState(){const entry=state.entry;const questions=entry.intent?.clar
 function zoneIntroductions(){const zone=state.data.zones.find(z=>z.id===state.galleryZone),intro=zone&&state.content?.zones?.[zone.id]?.introduction?.[state.lang];return intro?`<section class="zone-introduction" aria-label="${e(zone[state.lang==='zh'?'name_zh':'name_en'])}"><p>${e(intro)}</p></section>`:'';}
 function gallery(){const filtered=pois().filter(p=>!state.galleryZone||p.zone_id===state.galleryZone);return `<main id="main" class="gallery-page">${exploreSwitcher(state.lang,'places')}<div class="gallery-heading"><span class="eyebrow">${e(t('galleryEyebrow'))}</span><h1>${e(t('galleryTitle'))}</h1><p>${e(t('galleryCopy'))}</p></div><div class="chips gallery-filters">${chip('',t('browseAll'),!state.galleryZone,'gallery-zone')}${(state.data?.zones||[]).map(z=>chip(z.id,z[state.lang==='zh'?'name_zh':'name_en'],state.galleryZone===z.id,'gallery-zone')).join('')}</div>${zoneIntroductions()}<div class="place-grid">${filtered.map(p=>`<button class="gallery-place" data-action="gallery-poi" data-value="${p.id}">${photo(p.id,'gallery-image')}<span class="eyebrow">${e(p.category?.[state.lang==='zh'?'zh':'en']||'Shanghai')}</span><h2>${e(poiName(p,state.lang))}</h2><span class="gallery-meta">${e(p[state.lang==='zh'?'zone_zh':'zone_en'])}${icon('arrow')}</span></button>`).join('')}</div>${footer()}</main>`;}
 
-function weatherContext(){const weather=state.reality?.weather;if(state.realityBusy)return `<span class="weather-context">${icon('sun')}${e(t('contextLoading'))}</span>`;if(!weather||weather.data_status==='UNAVAILABLE')return `<span class="weather-context muted">${icon('sun')}${e(t('weatherUnavailable'))}</span>`;let text=weather.weather_text||'';if(state.lang==='en'){text=text.includes('雪')?t('snow'):text.includes('雨')?t('rain'):text==='晴'?t('sunny'):text.includes('云')||text==='阴'?t('cloudy'):hasCJK(text)?t('conditions'):text;}
+function weatherContext(weather=state.reality?.weather,busy=state.realityBusy){if(busy)return `<span class="weather-context">${icon('sun')}${e(t('contextLoading'))}</span>`;if(!weather||weather.data_status==='UNAVAILABLE')return `<span class="weather-context muted">${icon('sun')}${e(t('weatherUnavailable'))}</span>`;let text=weather.weather_text||'';if(state.lang==='en'){text=text.includes('雪')?t('snow'):text.includes('雨')?t('rain'):text==='晴'?t('sunny'):text.includes('云')||text==='阴'?t('cloudy'):hasCJK(text)?t('conditions'):text;}
  return `<span class="weather-context" title="${e(weather.report_time||'')}">${icon('sun')}${weather.temperature_c??'—'}°C <span>· ${e(text)}</span></span>`;}
 function workspace(){
  if(!state.trip)return emptyWalk(state.lang);
@@ -120,13 +115,12 @@ function workspace(){
    status:t(visited?'completed':skipped?'skipped':'visit'),stayMinutes:stop.estimated_stay_minutes,
    leg:leg?{metres:leg.distance_m,minutes:leg.duration_s==null?null:leg.duration_s/60,approximate:leg.status!=='AVAILABLE'}:i?{}:null};
  });
- const sheet=walkSheet({t,lang:state.lang,active:walking,next:nextName,arrive:button(t('imHere'),'sheet-arrive','primary'),controls:
+ const sheet=walkSheet({t,lang:state.lang,active:walking,next:nextName,controls:
   button(t('map'),'sheet-map','secondary')+button(walking?t('currentStop'):'Smart Start','sheet-plan','secondary')+button(t('itinerary'),'sheet-list','secondary')});
- const heading=walkHeading({eyebrow:t(walking?'activeWalk':'routeLabel'),title:zone?.[zh?'name_zh':'name_en']||t('routeTitle'),
+ const heading=walkHeading({eyebrow:t(walking?'currentStop':'routeLabel'),title:walking?nextName:[stops[0]?.name,stops.at(-1)?.name].filter(Boolean).join(' → ')||zone?.[zh?'name_zh':'name_en']||t('routeTitle'),
   description:t('routeDescription'),weather:weatherContext(),metrics:[[distance(metrics.metres),t('walking')],[minutes(metrics.totalMinutes,t),t('totalTime')],[stops.length,t('stops')]],
-  extra:`<span class="route-data-status">${metrics.live?icon('check'):''}${e(t(metrics.live?'liveWalking':'approximate'))}</span><div class="route-actions">${favoriteButton(state,'trip',trip.trip_id)}${iconButton('compass',t('checkRoute'),'reality')}</div>`});
- const current=walking?walkCurrentStop({label:t('currentStop'),name:nextName,action:arrivals.controls()}):'';
- return walkWorkspace({t,heading,sheet,sidebar:navigation.panel()+current,itinerary:walkItinerary({stops,t}),
+  metricAction:favoriteButton(state,'trip',trip.trip_id),extra:`<span class="route-data-status">${metrics.live?icon('check'):''}${e(t(metrics.live?'liveWalking':'approximate'))}</span>`});
+ return walkWorkspace({t,heading,sheet,sidebar:navigation.panel(),itinerary:walkItinerary({stops,t}),
   footer:walking?button(t('stopWalk'),'end','text'):button(t('regenerate'),'regenerate','text'),mobileView:state.mobileView});
 }
 
@@ -135,7 +129,7 @@ function detail(){if(!state.detail||state.screen==='route')return '';const pid=s
  ${state.tab==='overview'?`<div class="detail-meta">${stop?`<span>${minutes(stop.estimated_stay_minutes,t)} ${e(t('visit'))}</span>`:''}${info?openingStatus(info,t):skeleton()}</div>${info?.opentime_today?`<p class="small muted">${e(state.lang==='en'&&hasCJK(info.opentime_today)?t('hoursUnknown'):info.opentime_today)}</p>`:''}<section class="place-introduction">${original?`<small class="muted">${e(t('originalChinese'))}</small>`:''}<p>${e(summary||original||t('summaryUnavailable'))}</p></section><button class="story-prompt" data-action="detail-tab" data-value="story"><span class="eyebrow">${e(t('cultureEyebrow'))}</span><span>${e(t('lookFor'))}${icon('arrow')}</span></button>${state.screen!=='route'?button(state.screen==='plan'&&state.form.mode==='places_in_mind'?(state.lang==='zh'?(state.form.places.includes(pid)?'移除':'添加'):(state.form.places.includes(pid)?'Remove':'Add')):t(active()?'addCore':'chooseForWalk'),'choose-for-walk','primary',`data-value="${pid}"`):''}`:
  state.tab==='story'?culturalBridge(state.content?.cultural_bridge?.places?.[pid],state.lang,t):`<h3 class="nearby-title">${e(t('nearbyTitle'))}</h3><p class="muted small">${e(t('nearbyCopy'))}</p><div class="nearby-filters">${['CAFE','RESTAURANT','TEA_DRINK','DESSERT_ICE_CREAM','CONVENIENCE_STORE','RESTROOM','MALL'].map(c=>chip(c,t(c),state.nearbyCategory===c,'nearby-category')).join('')}</div>${nearbyList()}<p class="nearby-distance-note">${e(t('nearbyDistanceNote'))}</p>`}
  </div></aside>`;}
-function modal(){if(!state.modal)return '';if(state.modal.type==='switch-area')return areaSwitchDialog();if(state.modal.type==='manual-start')return `<dialog id="action-dialog" aria-labelledby="modal-title"><div class="dialog-top">${iconButton('close',t('close'),'close-modal')}</div><h2 id="modal-title">${e(t('manualStartTitle'))}</h2><p>${e(name(route().ordered_pois[0].poi_id))}</p><p>${e(t('manualStartCopy'))}</p><div class="dialog-actions">${button(t('cancel'),'close-modal','secondary')}${button(t('manualStartConfirm'),'manual-start-confirm','primary')}</div></dialog>`;if(state.modal.type==='replace')return extraModal();const replan=state.modal.type==='replan';return `<dialog id="action-dialog" aria-labelledby="modal-title"><div class="dialog-top">${iconButton('close',t('close'),'close-modal')}</div><span class="eyebrow">TRACEMATE</span><h2 id="modal-title">${e(t(replan?'replanTitle':state.modal.type==='skip'?'skipConfirm':'endConfirm'))}</h2><p>${e(t(replan?'replanNotice':state.modal.type==='skip'?'skipCopy':'endCopy'))}</p>${replan?`<form id="replan-form"><label class="field-label">${e(t('remainingTime'))}<input name="minutes" type="number" min="1" max="${Math.ceil(state.trip.remaining_minutes)}" value="${Math.ceil(state.trip.remaining_minutes)}" required></label><label class="field-label">${e(t('pace'))}<select name="pace">${['quick','standard','deep'].map(p=>`<option value="${p}" ${state.trip.current_intent.travel_pace===p?'selected':''}>${e(t(p))}</option>`).join('')}</select></label><button class="button primary" type="submit">${e(t('replanCta'))}${icon('arrow')}</button></form>`:`<div class="dialog-actions">${button(t('cancel'),'close-modal','secondary')}${button(t(state.modal.type==='skip'?'confirmSkip':'confirmEnd'),'confirm-action')}</div>`}</dialog>`;}
+function modal(){if(!state.modal)return '';if(state.modal.type==='switch-area')return areaSwitchDialog();if(state.modal.type==='replace')return extraModal();const replan=state.modal.type==='replan';return `<dialog id="action-dialog" aria-labelledby="modal-title"><div class="dialog-top">${iconButton('close',t('close'),'close-modal')}</div><span class="eyebrow">TRACEMATE</span><h2 id="modal-title">${e(t(replan?'replanTitle':state.modal.type==='skip'?'skipConfirm':'endConfirm'))}</h2><p>${e(t(replan?'replanNotice':state.modal.type==='skip'?'skipCopy':'endCopy'))}</p>${replan?`<form id="replan-form"><label class="field-label">${e(t('remainingTime'))}<input name="minutes" type="number" min="1" max="${Math.ceil(state.trip.remaining_minutes)}" value="${Math.ceil(state.trip.remaining_minutes)}" required></label><label class="field-label">${e(t('pace'))}<select name="pace">${['quick','standard','deep'].map(p=>`<option value="${p}" ${state.trip.current_intent.travel_pace===p?'selected':''}>${e(t(p))}</option>`).join('')}</select></label><button class="button primary" type="submit">${e(t('replanCta'))}${icon('arrow')}</button></form>`:`<div class="dialog-actions">${button(t('cancel'),'close-modal','secondary')}${button(t(state.modal.type==='skip'?'confirmSkip':'confirmEnd'),'confirm-action')}</div>`}</dialog>`;}
 
 // Keep a live SDK container connected during route rerenders, including its first load.
 function replaceApp(markup,workspace){
@@ -189,7 +183,11 @@ function bind(){walkVoice.bind(root,state.lang,mine.isActive()?mine.task?.id:sta
 async function dispatch(action,value){
  if(action==='gps-retry')return walkLocation.retry();
  if(action.startsWith('nav-'))return navigation.action(action,value);
- if(action==='arrive-manual')return arrivals.observe(null,'MANUAL');
+ if(action==='account-favorite'&&value?.startsWith('mine:'))return mine.toggleFavorite(value.slice(5));
+ if(action==='open-saved-guide'){
+  try{const task=await mine.request('/tasks/'+value);mine.draft=task;state.form.mode='make_it_mine';navigate('plan');}
+  catch{state.error='server_error';render();}return;
+ }
  if(action==='arrival-history-place'){
   if(mine.classic){const node=Object.values(mine.task.nodes).find(n=>n.classic_id===value);if(node)mine.focusPlace(node.node_id);}
   else map?.focus(value);
@@ -222,7 +220,6 @@ async function dispatch(action,value){
  case 'nearby-map':if(!['PLANNED','ACTIVE'].includes(state.trip?.status)){state.error='planForGuidance';render();return;}state.selected=value;state.detail=null;state.mobileView='map';navigate('route');render();map?.focus(value);return;
  case 'choose-for-walk':if(state.screen==='plan'&&state.form.mode==='places_in_mind'){await dispatch('place',value);if(!state.modal){state.detail=null;render();}return;}if(active()){state.detail=null;navigate('route');sendTurn({kind:'ADD_MUST_GO',targets:[value]});return;}state.forms[state.form.mode]=state.form;state.form=state.forms.places_in_mind||newSetup('places_in_mind');if(state.form.places.length&&!state.form.places.includes(value)){navigate('plan');await dispatch('place',value);return;}state.form.places=[value];state.form.zone=getPoi(value).zone_id;navigate('plan');return;
  case 'mobile-view':state.mobileView=value;state.sheetStop=value==='map'?22:88;render();return;
- case 'sheet-arrive':if(active())await arrivals.observe(null,'MANUAL');else await dispatch('manual-start');return;
  case 'sheet-map':state.sheetStop=22;render();map?.focus(remaining(state.trip)[0]?.poi_id);return;
  case 'sheet-plan':state.sheetStop=88;render();document.querySelector(active()?'.active-stop':'.smart-start')?.scrollIntoView({block:'start'});return;
  case 'sheet-list':state.sheetStop=88;render();document.querySelector('.itinerary-title')?.scrollIntoView({block:'start'});return;
@@ -230,8 +227,6 @@ async function dispatch(action,value){
  case 'quality':runGeneration(()=>api.clarify({answer:value}));return;
  case 'clear-error':state.error=null;render();return;
  case 'start':if(!walkLocation.ready()){navigation.error=null;render();const note=document.querySelector('.start-location-note');note?.scrollIntoView({block:'nearest'});note?.animate([{opacity:1},{opacity:.3},{opacity:1}],{duration:600,iterations:2});return;}navigation.open=false;navigation.guidance=null;navigation.epoch++;navigation.pickPoint=false;act('start');return;
- case 'manual-start':if(state.trip?.status==='PLANNED'){state.modal={type:'manual-start'};render();}return;
- case 'manual-start-confirm':if(state.modal?.type!=='manual-start'||state.trip?.status!=='PLANNED')return;navigation.open=false;navigation.guidance=null;navigation.epoch++;await act('start');if(state.trip?.status==='ACTIVE')await arrivals.observe(null,'MANUAL');return;
  case 'complete':act('complete',{poi_id:value});return;
  case 'skip':state.modal={type:'skip',poi:value};render();return;
  case 'end':state.modal={type:'end'};render();return;
@@ -302,7 +297,7 @@ window.addEventListener('offline',updateNetworkNotice);window.addEventListener('
 
 // iOS requires a real gesture for its first permission prompt. Reuse normal walk actions.
 function prepareHeading(event){if(mine.isActive())return;
- const entering=event.target.closest?.('#setup-form, a[href="#route"], [data-action="plan"], [data-action="start"], [data-action="manual-start"]');
+ const entering=event.target.closest?.('#setup-form, a[href="#route"], [data-action="plan"], [data-action="start"]');
  if(state.screen!=='route'&&!entering)return;
  navigation.headingTracker.permission().then(ok=>{if(ok&&state.screen==='route'&&['PLANNED','ACTIVE'].includes(state.trip?.status))navigation.headingTracker.enable();});
 }
@@ -311,5 +306,5 @@ root.addEventListener('submit',prepareHeading,true);
 
 function areaSwitchDialog(){const p=getPoi(state.modal.poi),zh=state.lang==='zh';return `<dialog id="action-dialog" aria-labelledby="modal-title"><h2 id="modal-title">${zh?'这个地点位于另一个街区':'This place is in another area.'}</h2><p>${e(poiName(p,state.lang))} · ${e(p[zh?'zone_zh':'zone_en'])}</p><p>${zh?'每条路线只在一个街区内规划。切换后将移除以下已选地点：':'TraceMate plans within one neighborhood. Switching will remove these selected places:'}</p><ul>${state.form.places.map(id=>`<li>${e(name(id))}</li>`).join('')}</ul><div class="dialog-actions">${button(zh?'保留当前街区':'Keep current area','close-modal','secondary')}${button(zh?'确认切换街区':'Switch area','switch-area-confirm','primary')}</div></dialog>`;}
 
-async function refreshAccount(){try{const data=await api.bootstrap();state.account=data.account;state.trip=data.trip;if(state.data.mine_task!==data.mine_task){state.data=data;await mine.restore();}state.mineHistory=data.account?.user?(await mine.request('/history')).walks:[];if(state.screen==='me')render();}catch{}}
+async function refreshAccount(){try{const data=await api.bootstrap();state.account=data.account;state.trip=data.trip;if(state.data.mine_task!==data.mine_task){state.data=data;await mine.restore();}const guideRecords=await mine.request('/history');state.mineHistory=data.account?.user?guideRecords.walks:[];state.favoriteGuides=guideRecords.favorites;if(state.screen==='me')render();}catch{}}
 window.addEventListener('focus',()=>{if(state.screen==='me'&&!state.busy&&!state.accountBusy)refreshAccount();});

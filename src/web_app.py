@@ -151,6 +151,10 @@ class WebApplication:
         from .mine_classic import commit_classic
         return commit_classic(self,session,body)
 
+    def commit_mine_gps(self,session,body):
+        from .mine_classic import commit_gps_progress
+        return commit_gps_progress(self,session,body)
+
     def request_read(self,session,operation):
         # Read-only provider calls use a detached session and never hold a DB lock.
         if not self.accounts:return operation(session)

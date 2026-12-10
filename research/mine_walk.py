@@ -5,6 +5,7 @@ import math
 import time
 from .lab_domain import active_stops,pool_node,update_node,now,evidence
 import json
+from itertools import chain
 from .lab_maps import distance
 from .lab_discovery import Discovery,filter_candidate
 
@@ -31,7 +32,7 @@ def project(point,polyline):
     return {**best,'total':along} if best else None
 
 def next_stop(s):
-    reached=set(s.get('arrived_nodes',[]))|set(s['progress'])
+    reached=set(s['progress'])
     return next((x for x in active_stops(s) if x['node_id'] not in reached),None)
 
 def usable_fix(s,accuracy=50):
@@ -67,14 +68,14 @@ def update_progress(s):
     if not fix or s.get('branch') or s.get('mine_status')!='walking':return
     pts,ends=geometry(s);p=project(fix['location'],pts)
     s['projection']=p
-    if fix['accuracy']>50:return
+    if not usable_fix(s):return
     clock=business_time(s)
     last=s.get('route_fix')
     if p and p['gap']<=60 and last and clock>last['at'] and abs(last['along']-p['along'])>max(78,(clock-last['at'])*3.2+fix['accuracy']):
         # An isolated jump across a loop or away from the current street is not progress.
         s['projection']=None
         return
-    reached=s.setdefault('arrived_nodes',[])
+    finished=None
     stop=next_stop(s)
     if stop:
         nid=stop['node_id'];node=s['nodes'][nid];entry=node['spatial'].get('entry')
@@ -97,11 +98,15 @@ def update_progress(s):
                     else:
                         trace.update(through=along,at=clock,covered=trace['covered']+advance)
                         if p['along']>=end+(8 if p['total']-end>12 else -8) and trace['covered']>=length*.8:
-                            s['progress'].append(nid)
+                            finished=nid
                 elif isinstance(trace,dict) and trace['through']>=end-4 and trace['covered']>=length*.8 and p['along']>=end+8:
-                    s['progress'].append(nid)
+                    finished=nid
         elif entry and distance(fix['location'],entry)<=max(28,min(50,fix['accuracy']+18)):
-            reached.append(nid)
+            finished=nid
+    if finished:
+        s['progress'].append(finished)
+        s['arrival_records']=[*s.get('arrival_records',[]),{
+            'node_id':finished,'at':clock,'source':'simulation' if s.get('simulation_of') or s.get('clock',{}).get('mode')=='simulation' else 'gps'}]
     remaining=next_stop(s)
     s['current_node']=remaining['node_id'] if remaining else None
     current=s['nodes'].get(s['current_node'],{})
@@ -112,6 +117,7 @@ def update_progress(s):
     s['remaining_distance_m']=max(0,p['total']-s['spine_progress_m'])
     v=next((x for x in s['versions'] if x['id']==s['active_version']),None)
     s['remaining_minutes_estimate']=(round(v['validation']['walking_minutes']*s['remaining_distance_m']/p['total'],1) if v and p['total'] and v['validation'].get('walking_minutes') is not None else None)
+    return finished
 
 def update_motion(s):
     """Use displacement beyond GPS uncertainty to open the automatic discovery gate."""
@@ -147,7 +153,6 @@ class DiscoveryTiming:
     search_movement_m: int = 300
     candidate_lifetime_s: int = 900
     card_visible_s: int = 15
-    protection_s: int = 15
     pass_samples: int = 2
     weights: dict = field(default_factory=lambda:{'relevance':.35,'novelty':.20,'quality':.15,'timing':.15,'detour':.15})
 
@@ -236,7 +241,7 @@ class WalkDiscovery(Discovery):
         if not p:return {'status':'route_geometry_unknown'}
         origin=origin_override or s['position']['location'];reentry=p['location']
         target=next_stop(s)
-        if target is None:return {'status':'walk_finished'}
+        if target is None and (before_next or forward_only):return {'status':'walk_finished'}
         candidate=project(row['location'],pts)
         opportunity=self.opportunity(s,row) if forward_only else None
         if forward_only and not opportunity:return {'status':'not_ahead'}
@@ -253,7 +258,7 @@ class WalkDiscovery(Discovery):
         if opportunity:
             departure=project(origin,pts) if origin_override else p
             minimum=max(departure['along'] if departure else 0,opportunity[3])
-            for lng,lat in a['polyline']+b.get('polyline',[]):
+            for lng,lat in chain(a['polyline'], b.get('polyline',())):
                 q=project({'lng':lng,'lat':lat},pts)
                 if q['gap']<25 and q['along']<minimum-20:return {'status':'path_backtracks'}
         n=pool_node(s,row['node_id'])
@@ -263,7 +268,7 @@ class WalkDiscovery(Discovery):
             n['valid_until']=(datetime.now(timezone.utc)+timedelta(minutes=30)).isoformat();update_node(s,n,'verified')
         return {'status':'verified','extra_minutes':max(0,round(a['minutes']+b['minutes']-base['minutes'],2)),
             'baseline_minutes':base['minutes'],'inserted_minutes':a['minutes']+b['minutes'],'origin':origin,'reentry':reentry,
-            'reentry_node_id':target['node_id'],'legs':[a,b],'relation':'on_spine' if on_spine and not before_next else 'optional_branch'}
+            'reentry_node_id':target['node_id'] if target else None,'legs':[a,b],'relation':'on_spine' if on_spine and not before_next else 'optional_branch'}
 
     def candidate_detour(self,s,row,snapshot):
         if not snapshot.get('lookahead'):return super().candidate_detour(s,row,snapshot)
@@ -315,7 +320,7 @@ class WalkDiscovery(Discovery):
                            'candidates':[{'node_id':x['node_id'],'score':x['score'],**x['detour']['timing']} for x in pool.values()],
                            'rejections':result['rejections']})
 
-    def schedule(self,s):
+    def schedule(self,s,visible_ms=0):
         config=self.timing
         clock=business_time(s)
         front=self.forward_progress(s)
@@ -323,7 +328,7 @@ class WalkDiscovery(Discovery):
         # GPS accuracy and elapsed observation confirm passing. Thresholds are asymmetric.
         shown=s.get('recommendations',[])[:1]
         if shown and (plan:=shown[0]['detour'].get('timing')):
-            self.expire_card(s,shown[0],plan,front)
+            self.assess_card(s,shown[0],plan,front,visible_ms)
         if front is None:return
         if s.get('recommendations') or s.get('motion',{}).get('status')!='moving' or clock<s['cooldown_until'] or s['visit_state'] in ('eating','area_exploration','heading_to_discovery'):
             return
@@ -338,7 +343,7 @@ class WalkDiscovery(Discovery):
                 or nid in s.get('discovery_log',{}) or seconds<(-8 if plan['on_spine'] else config.minimum_window_s)):
                 del pool[nid]
                 continue
-            if seconds>config.preferred_max_s:continue
+            if seconds>config.preferred_max_s or (not plan['on_spine'] and seconds<config.preferred_min_s):continue
             timing=self.timing_score(seconds,plan['on_spine'])
             metrics={**item['metrics'],'timing':timing}
             score=sum(weights[k]*v*(-1 if k=='detour' else 1) for k,v in metrics.items())
@@ -353,24 +358,51 @@ class WalkDiscovery(Discovery):
              'extra_minutes':best['detour']['extra_minutes'],'candidate_found_m':best['detour']['timing']['front_m'],
              'displayed_m':round(front),'decision_seconds':best['decision_seconds']}
 
-    def expire_card(self,s,item,plan,front):
+    def assess_card(self,s,item,plan,front,visible_ms):
         fix=s.get('position');p=s.get('projection')
-        if not fix or fix['accuracy']>35 or not p:return
+        if not usable_fix(s,35) or not p:return
         tolerance=max(28,fix['accuracy']+12)
         reason='left_route_corridor' if p['gap']>100 else 'passed_departure_after_consistent_fixes' if front is not None and front>plan['turn_m']+tolerance else None
         if not reason:
-            item.pop('pass_confirmations',None);return
+            item.pop('pass_confirmations',None)
+            if front is not None and front<plan['turn_m']-tolerance:
+                item.pop('off_route',None)
+            return
         clock=business_time(s)
         previous=item.get('pass_confirmations',{})
         if previous.get('reason')!=reason:previous={}
         if previous.get('count') and clock-previous['at']<3:return
         confirmations=previous.get('count',0)+1
         item['pass_confirmations']={'count':confirmations,'at':clock,'reason':reason}
-        if confirmations<self.timing.pass_samples or time.time()-item.get('shown_real',0)<self.timing.protection_s:return
+        if confirmations<self.timing.pass_samples:return
         entry=s.setdefault('discovery_log',{}).setdefault(item['node_id'],{'node_id':item['node_id'],'extra_minutes':item['detour']['extra_minutes']})
-        entry.update(status='passed' if front is not None else 'no_longer_on_route',expired_at=clock,
-                     expired_m=round(front) if front is not None else None,reason=reason)
+        if not item.get('off_route'):
+            entry.update(passed_at=clock,passed_m=round(front) if front is not None else None,reason=reason)
+        old=item.get('off_route') or {}
+        real=time.monotonic()
+        refresh=not old or (real-old.get('sampled_at',0)>=8 and distance(old['origin'],fix['location'])>=25)
+        if refresh and visible_ms<self.timing.card_visible_s*1000:
+            route=self.detour(s,{**item['row'],'node_id':item['node_id']},forward_only=False)
+            item['off_route']={'reason':reason,'origin':fix['location'],'sampled_at':real,
+                               'extra_minutes':route.get('extra_minutes')}
+            entry['extra_minutes']=route.get('extra_minutes')
+        else:
+            item.setdefault('off_route',{'reason':reason,'extra_minutes':None})
+        if visible_ms>=self.timing.card_visible_s*1000:
+            self.archive_card(s,item,visible_ms)
+
+    def archive_card(self,s,item,visible_ms):
+        info=item.get('off_route')
+        if not info or visible_ms<self.timing.card_visible_s*1000:
+            return False
+        entry=s['discovery_log'][item['node_id']]
+        front=self.forward_progress(s)
+        entry.update(status='passed' if info['reason'].startswith('passed') else 'no_longer_on_route',
+                     expired_at=business_time(s),expired_m=round(front) if front is not None else None,
+                     reason=info['reason'],visible_ms=visible_ms)
         s['recommendations']=[]
+        s['discovery_status']='upcoming'
+        return True
 
     def rank(self,s,snapshot,mode='hybrid'):
         # The shared ranker remains evidence-bound; these are branches, never spine edits.

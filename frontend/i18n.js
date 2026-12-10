@@ -115,3 +115,15 @@ Object.assign(messages.zh,{language_parse_error:'暂时无法可靠解析这段�
 
 Object.assign(messages.en,{setupFeasibilityHint:'These places cannot fit all current walking constraints. Adjust the time, places or walking distance before trying again.',setupCompositionFailure:'No balanced walking route fits these preferences. Try a broader mix of interests or another neighborhood.'});
 Object.assign(messages.zh,{setupFeasibilityHint:'这些地点无法同时满足当前步行约束。请调整时间、地点或步行距离后重试。',setupCompositionFailure:'当前偏好无法组成合适的步行路线。请尝试更多兴趣或其他街区。'});
+Object.assign(messages.en,{
+ startLocationReady:'You’re near the first stop. You can start your walk.',
+ walkGpsDenied:'Allow location access so TraceMate can detect when you reach each stop.',
+ walkGpsTimeout:'Couldn’t get your location in time. Try locating again.',
+ walkGpsUnavailable:'Your location is unavailable right now. Try locating again.'
+});
+Object.assign(messages.zh,{
+ startLocationReady:'你已接近首站，可以开始漫步。',
+ walkGpsDenied:'请允许定位，以便自动识别你是否已到站。',
+ walkGpsTimeout:'获取位置超时，请重新定位。',
+ walkGpsUnavailable:'暂时无法获取当前位置，请重新定位。'
+});

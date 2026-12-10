@@ -9,8 +9,12 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
 from research.lab_server import SCHEMAS,Command,Preference
 from research.mine_service import CardExposure,MineLab,public_task
+from research.lab_domain import active_stops
+from research.mine_walk import usable_fix
+from research.mine_verification import VERIFICATION_VERSION
 from .http_api import APIContext
 from .mine_classic import sync_classic
+from .walking_models import Location
 
 class MinePreference(Preference):
     enabled:bool=True
@@ -56,11 +60,19 @@ def mount_mine(app,lab=None):
 
     @router.get('/tasks/{tid}')
     def get(tid:str,request:Request):
-        ctx,token,owner=identity(request)
-        try:service().check_owner(owner,tid)
+        ctx,token,owner=identity(request);svc=service()
+        try:svc.check_owner(owner,tid)
         except KeyError:raise HTTPException(404,'not_found')
         debug=request.query_params.get('debug')=='1'
-        result=public_task(service().store.get(tid),debug=debug)
+        stored=svc.store.get(tid)
+        if (not debug and stored.get('mode')=='make_it_mine' and stored.get('mine_status')=='review' and stored['original']
+                and stored.get('automatic_verification_version',0)<VERIFICATION_VERSION
+                and (stored.get('job') or {}).get('action')!='verify'):
+            try:stored=svc.submit(tid,stored['revision'],'verify',{})
+            except ValueError:stored=svc.store.get(tid)
+        result=public_task(stored,debug=debug)
+        if result.get('recommendations'):
+            result['visible_card_ms']=service().exposure_ms(tid,result['recommendations'][0]['node_id'])
         if debug:
             with service().store.db() as conn:
                 result['card_exposure_ms']=dict(conn.execute('SELECT node_id,milliseconds FROM mine_card_exposure WHERE task_id=?',(tid,)))
@@ -68,6 +80,35 @@ def mount_mine(app,lab=None):
         result['current_mine_task']=session.get('mine_task')
         if result.get('classic_trip_id'):result['current_classic_trip']=session.get('trip_id')
         return ctx.send(200,result,cookie=token)
+
+    @router.get('/tasks/{tid}/weather')
+    def weather(tid:str,request:Request):
+        ctx,token,owner=identity(request);svc=service()
+        try:
+            svc.check_owner(owner,tid)
+            s=svc.store.get(tid)
+        except KeyError:raise HTTPException(404,'not_found')
+        stops=active_stops(s)
+        loc=s['position']['location'] if usable_fix(s) and not s.get('simulation_of') else None
+        if loc is None and stops:loc=s['nodes'][stops[0]['node_id']]['spatial'].get('entry')
+        weather=ctx.app.world.get_current_weather(Location(**loc) if loc else None)
+        return ctx.send(200,weather.to_dict(),cookie=token)
+
+    @router.post('/tasks/{tid}/favorite')
+    async def favorite(tid:str,request:Request):
+        ctx,token,owner=identity(request);svc=service();data=await body(request)
+        if set(data)!={'saved'} or type(data['saved']) is not bool:raise HTTPException(400,'invalid_input')
+        try:
+            svc.check_owner(owner,tid)
+            s=svc.store.get(tid)
+            if s.get('classic_trip_id') or s.get('simulation_of') or not active_stops(s):raise KeyError('not_found')
+        except KeyError:raise HTTPException(404,'not_found')
+        _,session=ctx.session()
+        if not ctx.app.accounts:raise HTTPException(503,'account_unavailable')
+        with ctx.app.database.transaction():
+            ctx.app.accounts.sync(session)
+            ctx.app.accounts.set_favorite(session,'mine',tid,data['saved'])
+        return ctx.send(200,{'saved':data['saved']},cookie=token)
     @router.post('/tasks/{tid}/activate')
     async def activate(tid:str,request:Request):
         ctx,token,owner=identity(request);svc=service()
@@ -93,14 +134,25 @@ def mount_mine(app,lab=None):
 
     @router.get('/history')
     def mine_history(request:Request):
-        ctx,token,owner=identity(request)
+        ctx,token,owner=identity(request);svc=service()
         with service().store.db() as c:
             rows=c.execute('''SELECT json_extract(t.data,'$.summary') FROM lab_tasks t JOIN mine_owners o
                 ON o.task_id=t.id WHERE o.owner=? AND json_extract(t.data,'$.mine_status')='ended'
                 AND json_extract(t.data,'$.simulation_of') IS NULL AND json_extract(t.data,'$.summary') IS NOT NULL
                 AND json_extract(t.data,'$.classic_trip_id') IS NULL
                 ORDER BY t.updated DESC LIMIT 200''',(owner,)).fetchall()
-        return ctx.send(200,{'walks':[json.loads(r[0]) for r in rows]},cookie=token)
+        saved=[]
+        if ctx.app.accounts:
+            with ctx.app.database.lock:
+                ids=[r[0] for r in ctx.app.database.conn.execute("SELECT target FROM favorites WHERE owner=? AND kind='mine' ORDER BY created DESC LIMIT 200",(owner,))]
+            for tid in ids:
+                try:
+                    svc.check_owner(owner,tid)
+                    route=svc.store.get(tid)
+                except KeyError:
+                    continue
+                saved.append({'id':tid,'stops':[route['nodes'][x['node_id']]['name'] for x in active_stops(route)]})
+        return ctx.send(200,{'walks':[json.loads(r[0]) for r in rows],'favorites':saved},cookie=token)
 
     @router.get('/tasks/{tid}/chat-stream/{request_id}')
     async def chat_stream(tid:str,request_id:str,request:Request):
@@ -135,6 +187,7 @@ def mount_mine(app,lab=None):
             conn.execute('''INSERT INTO mine_card_exposure VALUES(?,?,?) ON CONFLICT(task_id,node_id)
                 DO UPDATE SET milliseconds=max(mine_card_exposure.milliseconds,excluded.milliseconds)''',
                 (tid,item.node_id,item.milliseconds))
+        await run_in_threadpool(svc.finalize_exposure,tid)
         return ctx.send(200,{'saved':True},cookie=token)
 
     @router.post('/tasks/{tid}/{action}')
@@ -158,6 +211,11 @@ def mount_mine(app,lab=None):
                 if not s.get('simulation_of') and action=='confirm':
                     result=await run_in_threadpool(confirm_classic,svc,ctx,session,s,revision,data['proposal_id'])
                     return ctx.send(200,public_task(result),cookie=token)
+                if not s.get('simulation_of') and action=='position' and trip['status']=='ACTIVE':
+                    def commit_gps(poi_id):
+                        return ctx.app.request_route(session,'commit_mine_gps',{'revision':s['classic_revision'],'poi_id':poi_id},
+                                                     expected_trip_id=s['classic_trip_id'])
+                    data['_commit_gps']=commit_gps
                 if not s.get('simulation_of') and action in ('start','end','undo','verify','import','select_point','segment','review_ocr'):
                     raise ValueError('classic_trip_action_required')
             if action=='simulation':

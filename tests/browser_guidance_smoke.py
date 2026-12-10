@@ -16,10 +16,11 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.route('**/api/bootstrap',async r=>{const res=await r.fetch(),d=await res.json();d.capabilities.map_js_key='TEST';d.capabilities.natural_language=true;await r.fulfill({json:d});});
  await p.route('**/api/guidance/route',async r=>{const q=r.request().postDataJSON();await r.fulfill({json:{...q,availability:'AVAILABLE',duration_s:{walking:700,transit:450,taxi:300,bicycle:400}[q.mode],distance_m:1200,segments:[{kind:q.mode,polyline:[[q.origin.lng,q.origin.lat],[q.destination.lng,q.destination.lat]]}],steps:[]}});});
  await p.route('**/api/guidance/location',r=>r.fulfill({json:{location:{...r.request().postDataJSON().location,coordinate_system:'GCJ02'}}}));
+ await p.route('**/api/mine/tasks/*/position',r=>{const fix=r.request().postDataJSON();return r.continue({postData:JSON.stringify({...fix,location:{...fix.location,coordinate_system:'GCJ02'}})});});
  await p.route('**/api/nearby',r=>r.fulfill({json:{status:'AVAILABLE',results:[{service_poi_id:'amap:test',name:'Test Cafe',name_en:'Test Cafe',primary_category:'CAFE',distance_m:100,location:{lat:31.21,lng:121.455,coordinate_system:'GCJ02'}}]}}));
  await p.goto('http://127.0.0.1:8824/#plan');await p.waitForSelector('#setup-form');await p.locator('[data-action=interest][data-value=architecture]').click();await p.locator('[data-action=interest][data-value=local_life]').click();await p.locator('.setup-more summary').click();await p.locator('[data-input=zone]').selectOption('wukang_fuxing_xujiahui');await p.locator('#setup-form button[type=submit]').click();await p.waitForSelector('#mine-map');await p.waitForSelector('.smart-start');
  const boot=await p.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()));const initialIds=boot.trip.active_route.ordered_pois.map(x=>x.poi_id);
- assert.equal(await p.locator('[data-action=nav-heading]').count(),0);assert.equal(await p.locator('[data-action=start]').count(),1);assert.equal(await p.locator('[data-action=nav-pick]').count(),0);assert.equal(await p.locator('.demo-controller').count(),0);await p.locator('[data-action=start]').click();assert.equal(await p.locator('.start-location-note').count(),1);assert.equal(await p.locator('.smart-start [role=alert]').count(),0);await p.locator('[data-action=start]').click();assert.ok(await p.locator('.start-location-note').evaluate(el=>el.getAnimations().length>0));assert.equal(await p.locator('[data-action=arrive-manual]').count(),0);
+ assert.equal(await p.locator('[data-action=nav-heading]').count(),0);assert.equal(await p.locator('[data-action=start]').count(),1);assert.equal(await p.locator('[data-action=nav-pick]').count(),0);assert.equal(await p.locator('.demo-controller').count(),0);assert.ok(await p.locator('[data-action=start]').isDisabled());assert.equal(await p.locator('.start-location-note').count(),1);assert.equal(await p.locator('[data-action=arrive-manual],[data-action=manual-start]').count(),0);
  await p.evaluate(()=>emitGps(31.3,121.5));await p.waitForFunction(()=>document.querySelector('.smart-start a')?.href.includes('from='));
  assert.equal(await p.locator('.transport-option,[data-action=nav-direction],.route-warnings').count(),0);
  assert.equal(await p.evaluate(()=>mapInstances),1);assert.equal(await p.evaluate(()=>gpsWatches),1);
@@ -48,16 +49,14 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.screenshot({path:'.runtime/smart-start-desktop.png'});
  await p.locator('.smart-start [data-action=start]').click();await p.locator('.mine-findings').waitFor();
  assert.equal(await p.locator('.smart-start').count(),0);
- await p.locator('[data-mine=arrive-classic]').click();
- await p.locator('[data-mine=complete-classic]').waitFor();
- assert.equal((await p.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()))).trip.visited_poi_ids.length,0);
- await p.locator('[data-mine=complete-classic]').click();
+ await p.evaluate(([lat,lng])=>emitGps(lat,lng),first);
+ assert.equal(await p.locator('[data-mine=arrive-classic],[data-mine=complete-classic]').count(),0);
  await p.waitForFunction(async()=>(await(await fetch('/api/bootstrap')).json()).trip.visited_poi_ids.length===1);
  assert.equal(await p.locator('.arrival-card,.itinerary-panel .walk-controls,#walk-action-picker').count(),0);
  await p.setViewportSize({width:390,height:844});await p.screenshot({path:'.runtime/smart-start-mobile.png'});
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  assert.deepEqual(errors,[]);
- console.log('PASS browser guidance: SDK reuse, GPS start, fastest direction, Amap link, inline arrival and visit, mobile sizing');
+ console.log('PASS browser guidance: SDK reuse, GPS start, fastest direction, Amap link, GPS arrival and automatic progress, mobile sizing');
 
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1)});
 """

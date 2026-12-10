@@ -44,7 +44,7 @@ def sync_classic(lab,owner,trip):
                 if stop['name_en']:n['attributes']['official_name_en']=attribute(s,stop['name_en'],ref)
                 n['spatial']={'entry':loc,'entry_basis':'classic_catalogue_route_anchor','map_location':loc}
                 update_node(s,n,'verified')
-            n['must_go']=pid in trip['current_intent'].get('must_go_poi_ids',[])
+            n['must_go']=pid in trip['current_intent'].get('must_go_poi_ids',[]) or bool(stop.get('must_go'))
             found[pid]=n['node_id']
 
         stops=[{'node_id':found[stop['poi_id']],'extra_stay_minutes':round(min(180,stop['estimated_stay_minutes'])),
@@ -53,6 +53,9 @@ def sync_classic(lab,owner,trip):
         # Classic routes retain their actual user-confirmed visit state.
         done=[n['node_id'] for n in by_poi.values() if n['classic_id'] in done_ids]
         done=list(dict.fromkeys([*done,*(x['node_id'] for x in stops if s['nodes'][x['node_id']]['classic_id'] in done_ids)]))
+        recorded={item['node_id']:item for item in s.get('arrival_records',[])}
+        s['arrival_records']=[recorded.get(nid,{'node_id':nid,'at':None,'source':'historical'}) for nid in done
+                              if s['nodes'][nid]['classic_id'] in trip['visited_poi_ids']]
         leg_index={leg['to_poi_id']:leg for leg in route.get('walking_legs',[])}
         legs=[]
         for left,right in zip(route['ordered_pois'],route['ordered_pois'][1:]):
@@ -63,6 +66,8 @@ def sync_classic(lab,owner,trip):
                    'distance_m':leg.get('distance_m') if verified else right['estimated_distance_from_previous_stop_km']*1000,
                    'minutes':leg['duration_s']/60 if verified else right['estimated_walking_minutes'],
                    'polyline':leg['polyline'] if verified else [[a['lng'],a['lat']],[b['lng'],b['lat']]],
+                   'steps':leg.get('steps',[]) if verified else [],
+                   'roads':[step['road'] for step in leg.get('steps',[]) if step.get('road')] if verified else [],
                    'retrieved_at':leg.get('fetched_at'),'basis':'amap_walking' if verified else 'planning_estimate'}
             legs.append(entry)
             if verified:
@@ -83,6 +88,14 @@ def sync_classic(lab,owner,trip):
             s.pop('route_fix',None)
         if not s['original_sealed']:s.update(original=deepcopy(stops),original_sealed=True)
         if not s.get('classic_trip_id'):s['preferences']['include']=interests(trip['current_intent'].get('interest_tags',[]))
+        policy=trip.get('interaction_policy') or {}
+        constraints=route.get('composition_diagnostics',{})
+        walking_km=trip['current_intent'].get('max_walking_km')
+        s['preferences'].update(target_minutes=trip['remaining_minutes'],
+                                hard_minutes=trip['remaining_minutes'] if policy.get('time_constraint_mode')=='hard' else None,
+                                max_walking_m=1000*walking_km if walking_km is not None else None,
+                                destination_id=found.get(constraints.get('walk_destination_poi_id')),
+                                avoid_streets=constraints.get('walk_avoid_streets',[]))
         s.update(classic_trip_id=trip['trip_id'],classic_revision=trip['state_revision'],
                  classic_zone=route['selected_zone'],classic_visited=trip['visited_poi_ids'],
                  mine_status='walking' if trip['status']=='ACTIVE' else 'ready',
@@ -113,7 +126,7 @@ def confirmed_route(s,version,trip):
             legs.append(WalkingLeg(from_poi_id=previous['poi_id'],to_poi_id=pid,from_name=previous['name_zh'],to_name=n['name'],
                  origin=Location(origin[0],origin[1],'GCJ02'),destination=Location(**destination),
                  distance_m=walk['distance_m'],duration_s=walk['minutes']*60,polyline=walk['polyline'],
-                 data_source='amap',status='AVAILABLE',fetched_at=walk.get('retrieved_at'),fallback_used=False))
+                 steps=walk.get('steps',()),data_source='amap',status='AVAILABLE',fetched_at=walk.get('retrieved_at'),fallback_used=False))
         defaults=RouteStop(poi_id=pid,display_order=order,poi_type='LOCAL_EXPERIENCE',name_zh=n['name'],
                   name_en=n['attributes'].get('official_name_en',{}).get('value') or n['name'],walk_zone=route['selected_zone'],
                   estimated_stay_minutes=0,estimated_distance_from_previous_stop_km=0,estimated_walking_minutes=0,
@@ -121,7 +134,7 @@ def confirmed_route(s,version,trip):
                   selected_visit_mode='walk_stop',travel_pace=trip.current_intent['travel_pace'],requested_visit_mode='walk_stop').__dict__
         leg_km=walk['distance_m']/1000 if walk else 0
         leg_min=walk['minutes'] if walk else 0
-        stop={**old.get(pid,defaults),'display_order':order,'estimated_coordinates':[loc['lat'],loc['lng']],
+        stop={**old.get(pid,defaults),'display_order':order,'must_go':bool(n.get('must_go')),'estimated_coordinates':[loc['lat'],loc['lng']],
               'estimated_stay_minutes':raw['extra_stay_minutes'],'estimated_distance_from_previous_stop_km':leg_km,
               'estimated_distance_from_previous':leg_km,'estimated_walking_minutes':leg_min,'estimated_walking_minutes_from_previous':leg_min}
         stops.append(stop);previous=stop
@@ -133,8 +146,11 @@ def confirmed_route(s,version,trip):
     total=stay+duration/60
     walking=RouteWalking('AVAILABLE',metres,duration,legs,merge_geometry(x.polyline for x in legs),
                          geometry_complete=True,geometry_segments=[x.polyline for x in legs]).to_dict()
+    destination=s['preferences'].get('destination_id')
     return {**route,'ordered_pois':stops,'walking_legs':walking['legs'],'route_geometry':walking['geometry'],
-            'composition_diagnostics':{**route['composition_diagnostics'],'direction_locked':True},
+            'composition_diagnostics':{**route['composition_diagnostics'],'direction_locked':True,
+                'walk_destination_poi_id':nodes[destination].get('classic_id') if destination else None,
+                'walk_avoid_streets':s['preferences'].get('avoid_streets',[])},
             'walking_distance_m':metres,'walking_duration_s':duration,'walking_data_status':'AVAILABLE','walking':walking,
             'planning_distance_m':metres,'planning_duration_min':duration/60,'total_estimated_distance_km':metres/1000,
             'total_estimated_walking_minutes':duration/60,'total_stay_minutes':stay,'buffer_minutes':0,
@@ -148,8 +164,31 @@ def commit_classic(app,session,body):
         if trip.state_revision!=body['revision'] or trip.status not in ('PLANNED','ACTIVE'):raise ValueError('stale_state_conflict')
         route=confirmed_route(body['task'],body['version'],trip)
         intent=trip.current_intent
-        intent['must_go_poi_ids']=[pid for pid in intent['must_go_poi_ids'] if pid not in trip.excluded_poi_ids]
+        intent['must_go_poi_ids']=[stop['poi_id'] for stop in route['ordered_pois'] if stop['must_go']]
+        constraints=body['version'].get('constraints',{})
         policy=trip.to_dict().get('interaction_policy') or {'time_constraint_mode':'soft','target_deadline':trip.original_minutes,'hard_deadline':None}
-        trip.commit_mutation(route,intent,policy,reason='WALK_ASSISTANT',diagnostics={'source':'confirmed_map_preview'},allow_planned=trip.status=='PLANNED')
+        if 'max_walking_m' in constraints:
+            intent['max_walking_km']=constraints['max_walking_m']/1000
+            route['request']['max_walking_km']=intent['max_walking_km']
+        if 'target_minutes' in constraints:
+            target=constraints['target_minutes']
+            policy['target_deadline']=trip.elapsed_minutes+target
+            intent['available_minutes']=max(1,round(target))
+            route['request']['available_minutes']=intent['available_minutes']
+        if 'hard_minutes' in constraints:
+            policy.update(time_constraint_mode='hard',hard_deadline=trip.elapsed_minutes+constraints['hard_minutes'])
+        trip.commit_mutation(route,intent,policy,reason='WALK_ASSISTANT',
+                             diagnostics={'source':'confirmed_map_preview','updated_limits':sorted(constraints)},
+                             allow_planned=trip.status=='PLANNED')
+        app.store.save_if_revision(trip,body['revision'])
+        return app.current_trip(session)
+
+
+def commit_gps_progress(app,session,body):
+    with session['lock']:
+        trip=app.store.get(session['trip_id'])
+        if trip.state_revision!=body['revision'] or trip.status!='ACTIVE' or trip.current_poi_id!=body['poi_id']:
+            raise ValueError('stale_state_conflict')
+        trip.complete_stop(body['poi_id'])
         app.store.save_if_revision(trip,body['revision'])
         return app.current_trip(session)

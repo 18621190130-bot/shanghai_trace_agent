@@ -5,8 +5,8 @@ import json
 import time
 from urllib.parse import urlsplit
 from .lab_service import Lab,Store
-from .lab_maps import Maps
-from .lab_domain import Strict,evidence,active_stops,pool_node,now
+from .lab_maps import Maps,distance
+from .lab_domain import Strict,ROUTE_LIMITS,evidence,active_stops,pool_node,now
 from .mine_verification import AutoVerifier,initialize_mine
 from .providers import ROOT
 from .mine_walk import WalkDiscovery,update_progress,update_motion,business_time,geometry,record_walking,next_stop,usable_fix
@@ -23,7 +23,7 @@ class StartPlace(Command):
     poi_id:str=Field(min_length=1,max_length=100)
 
 class WalkStart(Command):
-    manual:bool=False
+    pass
 class BranchCommand(Command):
     node_id:str
 class WalkPosition(Position):
@@ -54,9 +54,9 @@ class CachedMaps(Maps):
         if result and (not isinstance(result,dict) or result.get('status')!='unknown'):
             with self.store.db() as c:c.execute('INSERT OR REPLACE INTO mine_map_cache VALUES(?,?,?)',(key,json.dumps(result,ensure_ascii=False),time.time()))
         return result
-    def search(self,name):return self.cached('search',name,lambda:super(CachedMaps,self).search(name))
+    def search(self,name):return self.cached('search_entrances_v2',name,lambda:super(CachedMaps,self).search(name))
     def walk(self,a,b):return self.cached('walk',[a,b],lambda:super(CachedMaps,self).walk(a,b),1800)
-    def detail(self,pid):return self.cached('detail',pid,lambda:super(CachedMaps,self).detail(pid))
+    def detail(self,pid):return self.cached('detail_entrances_v2',pid,lambda:super(CachedMaps,self).detail(pid))
     def nearby(self,*args):return self.cached('nearby',args,lambda:super(CachedMaps,self).nearby(*args),300)
     def services(self,origin,category):
         def request():
@@ -71,7 +71,7 @@ class MineLab(Lab):
         super().__init__(store,maps or CachedMaps(store),**kw)
         self.discovery=WalkDiscovery(self.maps,self.ai,self.validator)
         self.chat_events={}
-        self.schemas={'start':WalkStart,'access':Command,'access_fix':AccessFix,'start_search':StartSearch,'start_place':StartPlace,'preview':BranchCommand,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare,'arrive_node':BranchCommand,'complete_node':BranchCommand}
+        self.schemas={'start':WalkStart,'access':Command,'access_fix':AccessFix,'start_search':StartSearch,'start_place':StartPlace,'preview':BranchCommand,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare}
         with store.db() as c:
             c.execute('CREATE TABLE IF NOT EXISTS mine_owners(task_id TEXT PRIMARY KEY,owner TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS mine_card_exposure(task_id TEXT, node_id TEXT, milliseconds INTEGER, PRIMARY KEY(task_id,node_id))')
@@ -99,6 +99,21 @@ class MineLab(Lab):
         try:super().run(tid,action,args)
         finally:
             if action=='chat':self.publish_chat(tid,args.get('request_id'),'done',None)
+            if action=='position':self.finalize_exposure(tid)
+
+    def exposure_ms(self, tid, nid):
+        with self.store.db() as conn:
+            row=conn.execute('SELECT milliseconds FROM mine_card_exposure WHERE task_id=? AND node_id=?',(tid,nid)).fetchone()
+        return row[0] if row else 0
+
+    def finalize_exposure(self, tid):
+        with self.lock:
+            if tid in self.busy:return
+            s=self.store.get(tid)
+            if not s.get('recommendations'):return
+            item=s['recommendations'][0]
+            if self.discovery.archive_card(s,item,self.exposure_ms(tid,item['node_id'])):
+                self.store.save(s,s['revision'])
     def owned_new(self,owner):
         s=self.new();s.update(mode='make_it_mine',free_roam=True,mine_status='importing',roles=[],chat=[],branch=None,clock={'mode':'real','now':None},
                               spine_progress_m=0,card_visible_ms=self.discovery.timing.card_visible_s*1000)
@@ -113,6 +128,8 @@ class MineLab(Lab):
         return [{'id':r[0],'status':s.get('mine_status','review')} for r in rows
                 if not ((s:=self.store.get(r[0])).get('simulation_of') or s.get('classic_trip_id'))]
     def dispatch(self,s,action,a):
+        if action not in ('compare', 'debug'):
+            s.pop('arrived_nodes',None)  # Legacy provisional visits do not count as GPS arrivals.
         if action=='import':
             super().dispatch(s,action,a);initialize_mine(s,self.ai);AutoVerifier(self.maps).run(s);s['mine_status']='review';return
         if action=='verify':AutoVerifier(self.maps).run(s);return
@@ -133,7 +150,7 @@ class MineLab(Lab):
             if s['proposals']:
                 previous=list(s['proposals'].values())[-1]
                 s['proposals']={}
-                self.validator.propose(s,previous['stops'],previous['origin'])
+                self.validator.propose(s,previous['stops'],previous['origin'],previous.get('avoid_segments',()),previous.get('constraints'))
             return
         if action=='confirm':
             before=active_stops(s) or s['original'];walking=s.get('mine_status')=='walking';super().dispatch(s,action,a);s['mine_status']='walking' if walking else 'ready'
@@ -171,23 +188,39 @@ class MineLab(Lab):
             if s['mine_status']!='ready':raise ValueError('route_not_ready')
             r=self.validator.validate(s,active_stops(s))
             if not r['passed']:raise ValueError('路线已变化，请重新核验')
-            from .lab_maps import distance
             stop=active_stops(s)[0];node=s['nodes'][stop['node_id']]
             first=node['spatial']['exit' if node['kind']=='segment' and stop.get('direction')=='reverse' else 'entry']
-            if not a['manual'] and (not s.get('position') or distance(s['position']['location'],first)>100):raise ValueError('请先前往起点，或主动确认从这里开始')
+            if not usable_fix(s) or distance(s['position']['location'],first)>100:raise ValueError('startNeedsLocation')
             s.update(mine_status='walking',walk_started_at=business_time(s),branch=None)
-            if node['kind']!='segment':s.setdefault('arrived_nodes',[]).append(node['node_id'])
-            target=next_stop(s);s['current_node']=target and target['node_id']
+            update_progress(s)
             return
         if action=='position':
             if s['clock']['mode']=='simulation':
                 if a['mode']!='simulation':raise ValueError('模拟与真实会话隔离')
                 s['clock']['now']+=a.get('elapsed',0)
             elif a['mode']!='gps':raise ValueError('请先创建模拟会话')
-            super().dispatch(s,action,a);update_progress(s)
+            super().dispatch(s,action,a)
+            before_progress=list(s['progress']);before_arrivals=list(s.get('arrival_records',[]))
+            update_progress(s)
+            if (commit:=a.get('_commit_gps')) and len(s['progress'])>len(before_progress):
+                reached=s['progress'][-1]
+                try:
+                    snapshot=commit(s['nodes'][reached]['classic_id'])
+                except Exception:
+                    s.update(progress=before_progress,arrival_records=before_arrivals,current_node=reached)
+                    raise
+                s.update(classic_revision=snapshot['state_revision'],classic_visited=snapshot['visited_poi_ids'])
+                policy=snapshot.get('interaction_policy') or {}
+                s['preferences'].update(target_minutes=snapshot['remaining_minutes'],
+                                        hard_minutes=snapshot['remaining_minutes'] if policy.get('time_constraint_mode')=='hard' else None)
+                if snapshot['status']=='COMPLETED':
+                    s.update(mine_status='ended',recommendations=[],lookahead={})
+                    return
             if s['mine_status']=='walking':record_walking(s);update_motion(s)
             if s['mine_status']=='walking':
-                self.discovery.schedule(s)
+                items=s.get('recommendations',[])
+                exposure=self.exposure_ms(s['id'],items[0]['node_id']) if items else 0
+                self.discovery.schedule(s,exposure)
                 reason=self.discovery.ready(s,False,business_time(s))
                 if reason and not s.get('recommendations') and reason!='throttled':s['discovery_status']=reason
                 if reason is None and time.time()-s.get('last_api_trigger_real',0)>20:
@@ -240,61 +273,33 @@ class MineLab(Lab):
             result=preview_branch(self,s,a['node_id'])
             if result['status'] not in ('needs_confirmation','shown_on_map'):raise ValueError(result['status'])
             return
-        if action in ('arrive_node','complete_node'):
-            if s['mine_status']!='walking' or (action=='complete_node' and s.get('classic_trip_id') and not s.get('simulation_of')):
-                raise ValueError('inactive_walk')
-            n=pool_node(s,a['node_id']);nid=n['node_id']
-            if n['kind']=='segment':
-                target=next_stop(s)
-                if action!='complete_node' or usable_fix(s) or not target or target['node_id']!=nid:
-                    raise ValueError('follow_street_to_end')
-                s['progress'].append(nid)
-            elif action=='arrive_node':
-                if not (target:=next_stop(s)) or target['node_id']!=nid:raise ValueError('only_next_node_can_arrive')
-                s.setdefault('arrived_nodes',[]).append(nid)
-            elif nid in s.get('arrived_nodes',[]) and nid not in s['progress']:
-                s['progress'].append(nid)
-            target=next_stop(s);s['current_node']=target and target['node_id']
-            return
         if action=='branch':
             n=pool_node(s,a['node_id'])
             if n['status']!='verified' or (n.get('valid_until') and n['valid_until']<now()):raise ValueError('此地点需要重新核验')
-            if not self.validator.validate(s,active_stops(s))['passed']:raise ValueError('主线已变化，请先重新核验')
+            if not usable_fix(s):raise ValueError('gpsLowQuality')
             if n['attributes'].get('open_status',{}).get('value')=='closed':raise ValueError('此地点已知关闭')
             if n['attributes'].get('category',{}).get('value') in s['preferences']['exclude']:raise ValueError('此地点属于明确排斥类别')
             if any(term.casefold() in n['name'].casefold() for term in s['preferences'].get('avoid_terms',[])):raise ValueError('此地点符合明确排斥项')
-            candidate_view=deepcopy(s);candidate_view['active_version']=None;candidate_view['progress']=[]
+            candidate_view={**s,'active_version':None,'progress':[],
+                            'preferences':{k:v for k,v in s['preferences'].items() if k not in ROUTE_LIMITS}}
             if not self.validator.validate(candidate_view,[{'node_id':n['node_id'],'extra_stay_minutes':0}])['passed']:raise ValueError('探索地点的入口、活动日期或约束尚未通过核验')
             row=next((x['row'] for x in s['recommendations'] if x['node_id']==n['node_id']),None)
             if row is None:row={'node_id':n['node_id'],'poi_id':n.get('provider_id'),'location':n['spatial']['entry'],'name':n['name']}
             recommendation=next((x for x in s['recommendations'] if x['node_id']==n['node_id']),None)
-            if recommendation and not usable_fix(s):raise ValueError('gpsLowQuality')
             preview=s.get('branch_preview') or {}
             before_next=preview.get('node_id')==n['node_id'] and preview.get('before_next',False)
-            if not recommendation and not before_next and s.get('discovery_log',{}).get(n['node_id'],{}).get('status') in ('passed','no_longer_on_route'):
-                raise ValueError('discovery_passed')
-            d=self.discovery.detour(s,row,forward_only=recommendation and not before_next,before_next=before_next)
-            if d['status'] in ('not_ahead','path_backtracks'):raise ValueError('discovery_passed')
+            d=self.discovery.detour(s,row,forward_only=False,before_next=before_next)
             if d['status']!='verified':raise ValueError('walking_unavailable')
-            if recommendation and d['extra_minutes']>recommendation['detour']['extra_minutes']+2:
-                timing=recommendation['detour'].get('timing')
-                recommendation['detour']={**d,'timing':timing}
-                recommendation['cost_updated']=True
-                return
             hard=s['preferences'].get('hard_minutes')
             if hard is not None:
                 update_progress(s)
                 remaining=s.get('remaining_minutes_estimate')
-                elapsed=max(0,(business_time(s)-s.get('walk_started_at',business_time(s)))/60)
-                if remaining is None or elapsed+remaining+d['extra_minutes']>hard:raise ValueError('剩余时间不足或无法核实，未接受探索支线')
+                if remaining is None or remaining+d['extra_minutes']>hard:raise ValueError('detour_budget')
             s['branch_preview']=None
             if recommendation:
                 s['recommendations']=[]
                 if n['node_id'] in s.get('discovery_log',{}):s['discovery_log'][n['node_id']]['status']='accepted'
-            if d['relation']=='on_spine':
-                s['on_spine_experience']={'node_id':n['node_id'],'message':'就在前方主线上，按原路线继续即可'}
-                s['history'].append({'node_id':n['node_id'],'poi_id':n.get('provider_id'),'action':'accept','at':business_time(s)})
-                return
+            if record:=s.get('discovery_log',{}).get(n['node_id']):record.update(status='accepted',extra_minutes=d['extra_minutes'])
             s['branch']={'kind':'nearby_detour','node_id':n['node_id'],'origin':d['origin'],'destination':row['location'],'segments':[d['legs'][0]],'return_path':d['legs'][1], 'reentry':d['reentry'],'availability':'AVAILABLE','phase':'outbound','extra_minutes':d['extra_minutes']}
             s['visit_state']='heading_to_discovery';s['history'].append({'node_id':n['node_id'],'poi_id':n.get('provider_id'),'category':n['attributes'].get('category',{}).get('value'),'tags':'','action':'accept','at':business_time(s)})
             return
@@ -316,9 +321,15 @@ class MineLab(Lab):
             return
         if action=='feedback':
             if a['feedback']=='accept':return self.dispatch(s,'branch',a)
-            super().dispatch(s,action,a)
-            s['history'][-1]['at']=business_time(s)
-            if a['node_id'] in s.get('discovery_log',{}):s['discovery_log'][a['node_id']]['status']=a['feedback']
+            nid=a['node_id'];node=pool_node(s,nid);record=s.get('discovery_log',{}).get(nid)
+            if not record:raise ValueError('discovery_not_found')
+            if record['status']==a['feedback']:return
+            matching=next((item['row'] for item in s.get('recommendations',[]) if item['node_id']==nid),{})
+            s['history'].append({'node_id':nid,'poi_id':node.get('provider_id'),'category':matching.get('category'),
+                                 'tags':matching.get('tags',''),'action':a['feedback'],'at':business_time(s)})
+            s['recommendations']=[item for item in s.get('recommendations',[]) if item['node_id']!=nid]
+            s.get('lookahead',{}).get('candidates',{}).pop(nid,None)
+            record['status']=a['feedback'];s['discovery_status']='upcoming'
             if a['feedback']=='reject':s['cooldown_until']=business_time(s)+600
             return
         if action=='chat':
@@ -341,7 +352,7 @@ class MineLab(Lab):
                    progress=[],spine_progress_m=0.,history=[],motion={},discovery_log={},lookahead={},recommendations=[],
                    branch=None,branch_preview=None,assistant_places=[],assistant_choices=[],assistant_proposal=None,
                    assistant_context={},chat=[],last_discovery=None,cooldown_until=0,job=None,proposals={},last_api_trigger_real=0)
-        for key in ('projection','remaining_distance_m','remaining_minutes_estimate','current_node','arrived_nodes','route_fix',
+        for key in ('projection','remaining_distance_m','remaining_minutes_estimate','current_node','arrived_nodes','arrival_records','route_fix',
                     'segment_progress','metric_anchor','walk_metrics'):out.pop(key,None)
         out['walk_started_at']=out['clock']['now'];out['mine_status']='walking';self.store.save(out,out['revision']);return out
 

@@ -48,6 +48,11 @@ export function accountView(state){
   return `<article class="account-place account-list-row"><button class="account-row-open" data-action="gallery-poi" data-value="${e(f.target)}">${picture(f.target)}<span class="account-row-copy"><strong>${e(name(f.target))}</strong><small>${e(poi?.[zh?'zone_zh':'zone_en']||'Shanghai')}</small></span>${icon('chevron')}</button>${favoriteButton(state,'poi',f.target,{compact:true})}</article>`;
  }).join('')||empty(txt('Keep a place in mind','记下心仪的地点'),txt('Tap the heart on a place to find it here.','在地点卡片点击收藏，下次在这里找到它。'),'#explore',txt('Explore places','探索地点')):
  savedRoutes.map(f=>{
+  if(f.kind==='mine'){
+   const guide=(state.favoriteGuides||[]).find(row=>row.id===f.target);
+   if(!guide)return '';
+   return `<article class="account-list-row"><button class="account-row-open" data-action="open-saved-guide" data-value="${e(f.target)}"><span class="account-row-copy"><strong>${e(guide.stops.filter((_,index)=>index===0||index===guide.stops.length-1).join(' → '))}</strong><small>${txt('Imported guide','导入的攻略')}</small></span>${icon('chevron')}</button>${favoriteButton(state,'mine',f.target,{compact:true})}</article>`;
+  }
   if(f.kind==='trip'){
    const row=[...history,...(a.favorite_trips||[])].find(r=>r.id===f.target);
    return row?rowCard(row):`<article class="account-list-row"><button class="account-row-open" data-action="account-restore" data-value="${e(f.target)}"><span>${txt('Your saved route','你收藏的路线')}</span>${icon('chevron')}</button>${favoriteButton(state,'trip',f.target,{compact:true})}</article>`;

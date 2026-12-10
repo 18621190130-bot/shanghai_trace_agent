@@ -77,10 +77,38 @@ label:focus-within .mine-file-button{outline:2px solid currentColor}
 .assistant-result strong,.assistant-result small{width:100%;overflow-wrap:anywhere}
 .assistant-result small,.mine-chat-progress{color:var(--muted)}
 .mine-chat-history .mine-chat-progress{background:transparent;padding-inline:0}
-.walk-progress-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.walk-progress-actions:empty,.route-heading .route-actions:empty{display:none}
-.walk-workspace .route-heading .route-actions{float:none;justify-content:flex-end;margin:10px 0 0;gap:8px}
 .walk-workspace .route-heading .route-data-status{margin:0 auto 0 0}
-.walk-progress-actions .walk-section-actions{margin:0;align-items:center}
+.walk-workspace .route-heading{container-type:inline-size}
+.walk-heading-title,.walk-heading-stats,.discovery-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.walk-heading-title h1{min-width:0}
+.walk-heading-title .show-walk-stop,.walk-heading-stats>.favorite-button{flex:none;min-height:36px;padding:6px 10px;font-size:.76rem;white-space:nowrap}
+.walk-heading-title .show-walk-stop{gap:6px}
+.show-walk-stop svg{width:16px;height:16px}
+.walk-heading-stats .route-metrics{min-width:0;gap:clamp(8px,1.6vw,26px)}
+.walk-heading-stats .route-metrics>span{min-width:0}
+.walk-heading-stats .route-metrics strong{white-space:nowrap}
+.walk-arrival-overlay{position:absolute;top:20px;left:20px;z-index:28;display:flex;flex-direction:column;gap:8px;width:min(290px,calc(100% - 100px))}
+.walk-workspace .walk-arrival-overlay .map-arrival-history{position:relative;inset:auto;width:100%;max-width:none}
+.walk-workspace .mine-map-shell .map-top-label{display:none}
+.walk-arrival-overlay .mine-sim-badge{position:static;align-self:flex-start}
+.walk-arrival-overlay .arrived-history ul,.mine-discovery-log ul{list-style:none;padding:0;margin:8px 0 0}
+.walk-arrival-overlay .arrived-history ul{padding:0 16px 10px}
+.walk-arrival-overlay .arrived-history li,.mine-discovery-log li{padding:6px 0}
+.mine-discovery-log li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.discovery-heading .text-link{font-size:.8rem;min-height:36px;white-space:nowrap}
+.mine-discovery p:empty{display:none}
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse){
+ .walk-arrival-overlay{top:12px;left:76px;width:min(248px,calc(100% - 142px))}
+ .walk-arrival-overlay .arrived-history[open]{max-height:min(28dvh,150px)}
+}
+@container(max-width:390px){
+ .walk-heading-title,.walk-heading-stats{gap:8px}
+ .walk-heading-title h1{font-size:clamp(25px,9cqw,34px)}
+ .walk-heading-stats .route-metrics{gap:clamp(6px,3cqw,13px);margin-block:12px}
+ .walk-heading-stats .route-metrics strong{font-size:clamp(17px,6.4cqw,23px)}
+ .walk-heading-stats .route-metrics>span{font-size:clamp(11px,4cqw,13px);line-height:1.4}
+ .walk-heading-title .show-walk-stop,.walk-heading-stats>.favorite-button{min-width:40px;min-height:40px;padding:8px}
+ .walk-heading-title .show-walk-stop span,.walk-heading-stats>.favorite-button span{display:none}
+}
 .guidance-line.route_proposal{fill:none;stroke:#996a2d;stroke-width:6;stroke-dasharray:7 5}
 .map-legend .legend-proposal{background:#996a2d}

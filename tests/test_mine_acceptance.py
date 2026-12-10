@@ -15,10 +15,13 @@ class AcceptanceTests(unittest.TestCase):
         e=evidence(s,'测试店');n=add_mention(s,'测试店','point',e,'测试店');n['provider_id']=r['poi_id'];n['spatial']={'entry':r['location'],'entry_basis':'fixture'};update_node(s,n,'verified');r['node_id']=n['node_id'];r['evidence_refs']=[e];return n,r
     def position(self):
         self.s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':8};self.s['mine_status']='walking'
-    def test_on_spine_hint_does_not_create_branch(self):
+    def test_explore_on_spine_draws_a_real_path_and_preserves_the_route(self):
         self.position();n,r=self.place(True);before=active_stops(self.s)
         self.lab.dispatch(self.s,'branch',{'node_id':n['node_id']})
-        self.assertIsNone(self.s['branch']);self.assertEqual(self.s['on_spine_experience']['node_id'],n['node_id']);self.assertEqual(active_stops(self.s),before)
+        self.assertEqual(self.s['branch']['node_id'],n['node_id'])
+        self.assertEqual(self.s['branch']['segments'][0]['status'],'verified')
+        self.assertEqual(self.s['branch']['extra_minutes'],0)
+        self.assertEqual(active_stops(self.s),before)
     def test_accept_rechecks_expiry_and_budget(self):
         self.position();n,r=self.place();n['valid_until']='2000-01-01T00:00:00+00:00'
         with self.assertRaises(ValueError):self.lab.dispatch(self.s,'branch',{'node_id':n['node_id']})

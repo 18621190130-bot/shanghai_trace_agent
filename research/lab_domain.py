@@ -74,11 +74,14 @@ def update_node(s,n,status):
 def fingerprint(s):
     return digest({k:s[k] for k in ('nodes','pool_revision','preference_revision','preferences','active_version','progress','date','position')})
 
+ROUTE_LIMITS=('hard_minutes','target_minutes','max_walking_m','destination_id','avoid_streets')
+
+
 def proposal_fingerprint(s,stops):
     ids={x['node_id'] for x in [*active_stops(s),*stops]}
     ids.update(anchor for nid in tuple(ids) for anchor in s['nodes'].get(nid,{}).get('spatial',{}).get('anchor_ids',[]))
     prefs=s['preferences']
-    constraint_keys=('hard_minutes','unresolved_constraints')
+    constraint_keys=(*ROUTE_LIMITS,'unresolved_constraints')
     return digest({'active':s['active_version'],'progress':s['progress'],'reached':s.get('arrived_nodes',[]),'date':s['date'],
         'constraints':{k:prefs.get(k) for k in constraint_keys},
         'exclude':prefs.get('route_exclude',prefs.get('exclude')), 'avoid':prefs.get('route_avoid_terms',prefs.get('avoid_terms')),
@@ -156,21 +159,24 @@ class Validator:
     def around_streets(self,s,a,b,leg,avoided,neighbours):
         from .lab_maps import distance
         from .mine_walk import project
-        def usable(path):return path.get('status')=='verified' and not any(self.uses_street(path,node) for node in avoided)
+        def usable(path):
+            return (path.get('status')=='verified' and (path.get('roads') or path.get('distance_m', 9999)<=22)
+                    and not any(self.uses_street(path,node) for node in avoided))
         if usable(leg):return leg
         points=[node['spatial']['entry'] for node in s['nodes'].values()
                 if node.get('junction_key') and node['status']=='verified' and node['spatial'].get('entry')]
-        for node in neighbours:
-            if node and node['kind']=='segment':
-                key='nearby_junctions:'+node['name']
-                cache=s.setdefault('route_waypoints',{})
-                if key not in cache:
-                    cache[key]=[r['location'] for r in self.maps.search(node['name']+' 路口') if r.get('location')
-                                and node['name'] in r['name'] and ('交叉口' in r['name'] or '路口' in r['name'])]
-                points.extend(cache[key])
+        roads = list(dict.fromkeys([*(node['name'] for node in neighbours if node and node['kind']=='segment'),
+                                    *(leg.get('roads') or ()), *(node['name'] for node in avoided)]))
+        for road in roads[:4]:
+            key='nearby_junctions:'+road
+            cache=s.setdefault('route_waypoints',{})
+            if key not in cache:
+                cache[key]=[r['location'] for r in self.maps.search(road+' 路口') if r.get('location')
+                            and road in r['name'] and ('交叉口' in r['name'] or '路口' in r['name'])]
+            points.extend(cache[key])
         unique={digest(p):p for p in points}
         close=[p for p in unique.values() if distance(a,p)>25 and distance(b,p)>25 and distance(a,p)+distance(b,p)<1800
-               and all((project(p,n['spatial'].get('route',{}).get('polyline',[])) or {}).get('gap',0)>25 for n in avoided)]
+               and all((project(p,n['spatial'].get('route',{}).get('polyline',[])) or {}).get('gap',9999)>25 for n in avoided)]
         close.sort(key=lambda p:distance(a,p)+distance(b,p))
         paths=[]
         reachable_start=[];reachable_end=[]
@@ -194,7 +200,7 @@ class Validator:
                     if usable(middle):paths.append(combine([first,middle,second]))
         return min(paths,key=lambda x:x['minutes']) if paths else {'status':'unknown','error':'skipped_street_still_on_path'}
 
-    def validate(self,s,stops,avoid_segments=()):
+    def validate(self,s,stops,avoid_segments=(),constraints=None):
         errors=[];warnings=[];legs=[];total_walk=0.;total_distance=0.;stay=0.;previous=None;seen=[]
         prior=None
         current=active_stops(s)
@@ -202,7 +208,11 @@ class Validator:
         old_version=next((v for v in s['versions'] if v['id']==s['active_version']),None)
         previous_links={x['to_node']:x for x in (old_version or {}).get('validation',{}).get('legs',[])
                         if x['kind']=='connector' and x.get('basis')=='amap_walking_via_named_junction'}
+        constraints=constraints or {}
+        limits={key:constraints.get(key,s['preferences'].get(key)) for key in ROUTE_LIMITS}
         avoided=[pool_node(s,nid) for nid in avoid_segments]
+        named_avoided=[{'name':name,'kind':'segment','spatial':{}} for name in limits['avoid_streets'] or ()]
+        progress=set(s['progress']+s.get('arrived_nodes',[]));future_stay=0
         def error(code,nid=None):errors.append(dict(code=code,node_id=nid,severity='error'))
         if not stops:error('empty_route')
         if s['preferences'].get('unresolved_constraints'):error('explicit_constraints_unverified')
@@ -211,6 +221,7 @@ class Validator:
                 stop=Stop.model_validate(raw);n=pool_node(s,stop.node_id)
             except ValueError:error('invalid_node_or_fields');continue
             nid=n['node_id'];seen.append(nid);stay+=stop.extra_stay_minutes
+            if nid not in progress:future_stay+=stop.extra_stay_minutes
             if n['valid_until'] and n['valid_until']<now():error('node_expired',nid)
             if n['status']!='verified':error('node_not_verified',nid);continue
             if not n['source_refs'] or any(x not in s['evidence'] for x in n['source_refs']):error('missing_evidence',nid)
@@ -218,6 +229,7 @@ class Validator:
             if n['kind']=='segment' and stop.direction=='reverse':entry,exit_=exit_,entry
             if not entry:error('entry_unknown',nid);continue
             if n['kind']=='point' and not sp.get('entry_basis'):error('point_entry_unverified',nid)
+            if n['attributes'].get('typecode',{}).get('value')=='150500' and sp.get('entry_basis')!='provider_entrance':error('metro_entrance_unverified',nid)
             if n['kind']=='area':
                 if not sp.get('entry_basis'):error('area_entry_unverified',nid)
                 if sp.get('boundary_status')!='verified':
@@ -236,7 +248,9 @@ class Validator:
                 preserved=previous_links.get(nid,{})
                 unchanged=(prior['node_id'],nid) in existing_pairs
                 leg=preserved if unchanged and preserved.get('origin')==previous and preserved.get('destination')==entry else self.walk(s,previous,entry)
-                if avoided and not unchanged:leg=self.around_streets(s,previous,entry,leg,avoided,[prior,n])
+                protected_streets = ([] if unchanged else avoided) + named_avoided
+                if protected_streets and nid not in progress:
+                    leg=self.around_streets(s,previous,entry,leg,protected_streets,[prior,n])
                 legs.append({**leg,'to_node':nid,'kind':'connector'})
                 if leg.get('status')!='verified':error(leg.get('error','walking_unavailable'),nid)
                 else:total_walk+=leg['minutes'];total_distance+=leg['distance_m']
@@ -257,43 +271,64 @@ class Validator:
                     roads=internal.get('roads',[])
                     if not any(n['name']==r for r in roads):error('segment_target_street_missing',nid)
                     if not internal.get('polyline') or not sp.get('via_verified'):error('segment_geometry_missing',nid)
+                    if nid not in progress and n['name'] in (limits['avoid_streets'] or ()):error('skipped_street_still_on_path',nid)
                     total_walk+=internal['minutes'];total_distance+=internal['distance_m']
                     legs.append({'to_node':nid,'kind':'segment',**internal})
             previous=exit_;prior=n
         if len(set(seen))!=len(seen):error('duplicate_node')
-        protected=set(s['progress']+s.get('arrived_nodes',[]))
-        last=max((i for i,x in enumerate(current) if x['node_id'] in protected),default=-1)
+        last=max((i for i,x in enumerate(current) if x['node_id'] in progress),default=-1)
         old_completed=current[:last+1]
         if old_completed and stops[:len(old_completed)]!=old_completed:error('completed_prefix_protected')
-        for x in current:
-            n=s['nodes'][x['node_id']]
-            if n.get('must_go') and x['node_id'] not in seen:error('must_go_removed',x['node_id'])
+        required=constraints.get('required',[x['node_id'] for x in current if s['nodes'][x['node_id']].get('must_go')])
+        for nid in required:
+            if nid not in seen:error('must_go_removed',nid)
+        if limits['destination_id'] and (not seen or seen[-1]!=limits['destination_id']):
+            error('specified_destination_changed',limits['destination_id'])
         incomplete=any(w['code']=='area_internal_distance_unknown' for w in warnings)
         total=round(total_walk+stay,1) if not errors and not incomplete else None
-        hard=s['preferences'].get('hard_minutes')
-        if hard is not None and incomplete:error('hard_budget_unknown_area_distance')
-        if total is not None and hard is not None and total>hard:error('hard_budget_exceeded')
-        if not s.get('free_roam') and total is not None and total>s['minutes']:warnings.append({'code':'preferred_duration_exceeded'})
+        future=[leg for leg in legs if leg['to_node'] not in progress and leg.get('status')=='verified']
+        future_minutes=sum(leg['minutes'] for leg in future)+future_stay
+        future_m=sum(leg['distance_m'] for leg in future)
+        incomplete_future=any(w['code']=='area_internal_distance_unknown' and w['node_id'] not in progress for w in warnings)
+        if limits['hard_minutes'] is not None:
+            if incomplete_future:error('hard_budget_unknown_area_distance')
+            elif not errors and future_minutes>limits['hard_minutes']+1e-6:error('hard_budget_exceeded')
+        if limits['max_walking_m'] is not None:
+            if incomplete_future:error('max_walking_distance_unknown')
+            elif not errors and future_m>limits['max_walking_m']+1e-6:error('max_walking_distance_exceeded')
+        if limits['target_minutes'] is not None and not errors and future_minutes>limits['target_minutes']:
+            warnings.append({'code':'preferred_duration_exceeded'})
+        if limits['target_minutes'] is None and not s.get('free_roam') and total is not None and total>s['minutes']:
+            warnings.append({'code':'preferred_duration_exceeded'})
         return dict(passed=not errors,errors=errors,warnings=warnings,legs=legs,
                     walking_minutes=round(total_walk,1) if not errors else None,
                     distance_m=round(total_distance) if not errors else None,stay_minutes=stay,total_minutes=total,
                     duration_complete=not incomplete,internal_area_distance='unknown' if incomplete else 'not_applicable',
                     validated_at=now())
-    def propose(self,s,stops,origin='user_request',avoid_segments=()):
+    def propose(self,s,stops,origin='user_request',avoid_segments=(),constraints=None):
         # Even a failed proposal is reviewable, but cannot be applied.
         parsed=[Stop.model_validate(x).model_dump() for x in stops]
-        result=self.validate(s,parsed,avoid_segments);pid=uid('proposal')
+        result=self.validate(s,parsed,avoid_segments,constraints);pid=uid('proposal')
         proof=proposal_fingerprint(s,parsed) if s.get('mode')=='make_it_mine' else fingerprint(s)
         s['proposals'][pid]=dict(id=pid,stops=parsed,origin=origin,validation=result,fingerprint=proof,
-                                 route_fingerprint=s.get('mode')=='make_it_mine',avoid_segments=list(avoid_segments),created_at=now())
+                                 route_fingerprint=s.get('mode')=='make_it_mine',avoid_segments=list(avoid_segments),
+                                 constraints=deepcopy(constraints or {}),created_at=now())
         return s['proposals'][pid]
     def confirm(self,s,pid):
         p=s['proposals'].get(pid)
         if not p:raise ValueError('proposal_not_found')
         proof=proposal_fingerprint(s,p['stops']) if p.get('route_fingerprint') else fingerprint(s)
         if p['fingerprint']!=proof:raise ValueError('stale_proposal_revalidate')
-        result=self.validate(s,p['stops'],p.get('avoid_segments',[]))
+        constraints=p.get('constraints',{})
+        result=self.validate(s,p['stops'],p.get('avoid_segments',[]),constraints)
         if not result['passed']:raise ValueError('validation_failed')
-        v=dict(id=uid('version'),stops=deepcopy(p['stops']),validation=result,created_at=now(),previous=s['active_version'])
+        if 'required' in constraints:
+            for stop in [*active_stops(s),*p['stops']]:
+                node=pool_node(s,stop['node_id'])
+                node['must_go']=stop['node_id'] in constraints['required']
+        if updates:= {key:constraints[key] for key in ROUTE_LIMITS if key in constraints}:
+            s['preferences'].update(updates);s['preference_revision']+=1
+        v=dict(id=uid('version'),stops=deepcopy(p['stops']),validation=result,created_at=now(),previous=s['active_version'],
+               constraints=deepcopy(constraints))
         s['versions'].append(v);s['active_version']=v['id'];s['proposals']={}
         return v

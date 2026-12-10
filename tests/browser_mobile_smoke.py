@@ -16,6 +16,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.route('**/api/bootstrap',async r=>{const res=await r.fetch(),d=await res.json();d.capabilities.map_js_key='TEST';await r.fulfill({json:d});});
  await p.route('**/api/guidance/route',async r=>{const q=r.request().postDataJSON();await r.fulfill({json:{...q,availability:'AVAILABLE',duration_s:{walking:700,transit:450,taxi:300,bicycle:400}[q.mode],distance_m:1200,segments:[{kind:q.mode,polyline:[[q.origin.lng,q.origin.lat],[q.destination.lng,q.destination.lat]]}],steps:[]}});});
  await p.route('**/api/guidance/location',r=>r.fulfill({json:{location:{...r.request().postDataJSON().location,coordinate_system:'GCJ02'}}}));
+ await p.route('**/api/mine/tasks/*/position',r=>{const fix=r.request().postDataJSON();return r.continue({postData:JSON.stringify({...fix,location:{...fix.location,coordinate_system:'GCJ02'}})});});
  await p.route('**/api/nearby',r=>r.fulfill({json:{status:'AVAILABLE',results:[{service_poi_id:'amap:test',name:'Test Cafe',name_en:'Test Cafe',primary_category:'CAFE',distance_m:100,location:{lat:31.21,lng:121.455,coordinate_system:'GCJ02'}}]}}));
 
  await p.goto('http://127.0.0.1:8825/#plan');await p.waitForSelector('#setup-form');
@@ -54,11 +55,12 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
 
  await p.evaluate(([lat,lng])=>emitGps(lat,lng),point);await p.waitForSelector('.start-ready');
  await p.locator('.smart-start [data-action=start]').click();await p.locator('.mine-findings').waitFor();
- await p.locator('[data-mine=sheet-plan]').click();await p.locator('[data-mine=arrive-classic]').click();
- await p.locator('[data-mine=complete-classic]').waitFor();await clearNavigation();
- assert.equal(await p.locator('.arrival-card,[data-action=nav-demo]').count(),0);
+ await p.locator('[data-mine=sheet-plan]').click();
+ await p.evaluate(([lat,lng])=>emitGps(lat,lng),point);
+ await p.waitForFunction(()=>document.querySelector('.itinerary-stop.past'));
+ await clearNavigation();
+ assert.equal(await p.locator('.arrival-card,[data-action=nav-demo],[data-mine=complete-classic]').count(),0);
  await p.screenshot({path:'.runtime/mobile-arrival.png'});
- await p.locator('[data-mine=complete-classic]').click();await p.waitForFunction(()=>document.querySelector('.itinerary-stop.past'));
  const after=await p.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()));assert.equal(after.trip.visited_poi_ids.length,1);
  await p.reload();await p.waitForSelector('#mine-map');assert.equal(await p.locator('.itinerary-stop.past').count(),1,'refresh keeps progress');
  await p.setViewportSize({width:1440,height:1000});assert.ok(await p.locator('.map-panel').isVisible());assert.ok(await p.locator('.itinerary-panel').isVisible());assert.equal(await p.locator('.sheet-handle').isVisible(),false);await p.screenshot({path:'.runtime/mobile-desktop-regression.png'});
@@ -70,19 +72,13 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
    await q.route('**/api/guidance/location',r=>r.fulfill({json:{location:{...r.request().postDataJSON().location,coordinate_system:'GCJ02'}}}));
    await q.goto('http://127.0.0.1:8825/#plan');await q.waitForSelector('#setup-form');await q.locator('[data-action=interest][data-value=architecture]').click();await q.locator('[data-action=interest][data-value=local_life]').click();await q.locator('.setup-more summary').click();await q.locator('[data-input=zone]').selectOption('wukang_fuxing_xujiahui');await q.locator('#setup-form button[type=submit]').click();await q.waitForSelector('#mine-map');
    if(width<760)await q.locator('[data-mine=sheet-plan]').click();
-   await q.locator('.smart-start [data-action=manual-start]').click();await q.locator('[data-action=close-modal]').last().click();
-   assert.equal((await q.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()))).trip.status,'PLANNED','cancel preserves planned state');
-   await q.locator('.smart-start [data-action=manual-start]').click();await q.locator('[data-action=manual-start-confirm]').click();await q.waitForSelector('[data-mine=complete-classic]');
-   const snapshot=await q.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()));assert.equal(snapshot.trip.status,'ACTIVE');assert.deepEqual(snapshot.trip.visited_poi_ids,[]);
-   assert.ok(manual.some(r=>r.source==='MANUAL'&&r.position===null),'manual arrival without fake coordinates');
-   if(kind==='denied'){
-     await q.context().setOffline(true);await q.locator('[data-mine=complete-classic]').click();await q.waitForSelector('.error-banner');assert.equal(await q.locator('.itinerary-stop.past').count(),0,'offline failed save never invents progress');
-     await q.context().setOffline(false);
-   }
-   await q.locator('[data-mine=complete-classic]').click();await q.waitForSelector('.itinerary-stop.past');
-   const saved=await q.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()));assert.equal(saved.trip.visited_poi_ids.length,1);await q.close();
+   assert.ok(await q.locator('.smart-start [data-action=start]').isDisabled());
+   assert.equal(await q.locator('[data-action=manual-start],[data-mine=complete-classic]').count(),0);
+   const snapshot=await q.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()));
+   assert.equal(snapshot.trip.status,'PLANNED');assert.deepEqual(snapshot.trip.visited_poi_ids,[]);
+   assert.deepEqual(manual,[]);await q.close();
  }
- console.log('PASS manual arrival: desktop/mobile x denied/timeout/coarse/far, cancellation, no fabricated GPS, arrival separate from visit, offline save error and recovery');
+ console.log('PASS GPS-only progress: desktop/mobile x denied/timeout/coarse/far, no invented visits');
 
  const fallbackPage=await b.newPage({viewport:{width:390,height:844}});
  await fallbackPage.route('**/api/bootstrap',async r=>{const response=await r.fetch(),data=await response.json();data.capabilities.map_js_key='TEST';await r.fulfill({json:data});});
@@ -90,9 +86,9 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await fallbackPage.addInitScript(()=>{const original=setTimeout;window.setTimeout=(fn,delay,...args)=>original(fn,delay===15000?30:delay,...args);});
  await fallbackPage.goto('http://127.0.0.1:8825/#plan');await fallbackPage.waitForSelector('#setup-form');await fallbackPage.locator('[data-action=interest][data-value=architecture]').click();await fallbackPage.locator('[data-action=interest][data-value=local_life]').click();await fallbackPage.locator('.setup-more summary').click();await fallbackPage.locator('[data-input=zone]').selectOption('wukang_fuxing_xujiahui');await fallbackPage.locator('#setup-form button[type=submit]').click();
  await fallbackPage.waitForSelector('[data-map-ready=fallback]');assert.ok(await fallbackPage.locator('.map-surface').isVisible());assert.ok(await fallbackPage.locator('.route-marker').count()>0);assert.equal(await fallbackPage.locator('.map-arrival-history').count(),1);
- await fallbackPage.locator('.smart-start [data-action=manual-start]').click();await fallbackPage.locator('[data-action=manual-start-confirm]').click();await fallbackPage.waitForSelector('[data-mine=complete-classic]');
+ assert.ok(await fallbackPage.locator('.smart-start [data-action=start]').isDisabled());
  assert.equal((await fallbackPage.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()))).trip.visited_poi_ids.length,0);await fallbackPage.close();
- console.log('PASS SDK timeout: schematic route/POIs, archive and manual arrival remain usable');
+ console.log('PASS SDK timeout: schematic route and arrived-places panel remain available');
  assert.deepEqual(errors,[]);console.log('PASS mobile browser: 320/390/430/760, landscape, EN/ZH, drag and keyboard sheet, form focus, retained map/navigation/order, arrival/visit/refresh, desktop dual panel. Emulation only; real device acceptance pending.');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1)});
 """

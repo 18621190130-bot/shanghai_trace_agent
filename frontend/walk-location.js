@@ -19,7 +19,7 @@ export class WalkLocationController {
   if(this.navigation.headingTracker?.permissionState==='granted'&&!this.navigation.headingTracker.enabled)this.navigation.headingTracker.enable();
   if(trip.status==='PLANNED')this.navigation.open=true;
   const ready=trip.status==='PLANNED'&&this.ready();if(ready&&!this.wasReady)queueMicrotask(()=>globalThis.document?.querySelector('.start-ready')?.scrollIntoView({block:'nearest'}));this.wasReady=ready;
-  if(!this.watching){this.watching=true;const token=this.epoch;queueMicrotask(()=>{if(token!==this.epoch||!this.watching)return;this.browser.start(p=>this.receive(p,token),error=>{if(token!==this.epoch)return;this.sequence++;this.error=error;this.state.userLocation=null;this.render();});});}
+  if(!this.watching){this.watching=true;const token=this.epoch;queueMicrotask(()=>{if(token!==this.epoch||!this.watching)return;this.browser.start(p=>this.receive(p,token),error=>{if(token!==this.epoch)return;this.sequence++;this.error=({gpsDenied:'walkGpsDenied',gpsTimeout:'walkGpsTimeout',gpsUnavailable:'walkGpsUnavailable'})[error]||error;this.state.userLocation=null;this.render();});});}
  }
  stop(){this.epoch++;this.sequence++;this.browser.stop();this.watching=false;clearTimeout(this.expiry);}
  retry(){this.stop();this.error=null;this.initialized=false;this.render();}
@@ -38,5 +38,5 @@ export class WalkLocationController {
    }else this.render();
   }catch(err){if(token!==this.epoch||seq!==this.sequence)return;this.error=err.code==='location_outside'?'locationOutside':'gpsUnavailable';this.state.userLocation=null;this.render();}
  }
- panel(){return '<div class="map-location-tools">'+(this.error?'<p role="alert">'+e(this.t(this.error))+'</p>':!this.state.userLocation?'<p role="status">'+e(this.t('gpsWaiting'))+'</p>':'')+'</div>';}
+ panel(){return '<div class="map-location-tools">'+(this.error?'<p role="alert">'+e(this.t(this.error))+'</p>':!this.state.userLocation?'<p role="status">'+e(this.t('startNeedsLocation'))+'</p>':'')+'</div>';}
 }

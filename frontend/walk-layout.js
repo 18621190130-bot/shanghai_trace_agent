@@ -17,8 +17,10 @@ export function smartStart({location,search,expanded,form,link,status,arrival,la
 export function walkDivider(label,sidebarId,mapId){
  return `<div class="workspace-divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="${e(label)}" aria-controls="${e(sidebarId)} ${e(mapId)}"></div>`;
 }
-export function walkHeading({eyebrow,title,description,metrics,weather='',extra=''}){
- return `<div class="route-heading"><div class="route-eyebrow"><span class="eyebrow">${e(eyebrow)}</span>${weather}</div><h1>${e(title)}</h1>${description?`<p>${e(description)}</p>`:''}<div class="route-metrics">${metrics.map(([value,label])=>`<span><strong>${e(value)}</strong>${e(label)}</span>`).join('')}</div>${extra}</div>`;
+export function walkHeading({eyebrow,title,description,metrics,weather='',extra='',titleAction='',metricAction=''}){
+ return `<div class="route-heading"><div class="route-eyebrow"><span class="eyebrow">${e(eyebrow)}</span>${weather}</div>
+ <div class="walk-heading-title"><h1>${e(title)}</h1>${titleAction}</div>${description?`<p>${e(description)}</p>`:''}
+ <div class="walk-heading-stats"><div class="route-metrics">${metrics.map(([value,label])=>`<span><strong>${e(value)}</strong>${e(label)}</span>`).join('')}</div>${metricAction}</div>${extra}</div>`;
 }
 
 export function walkCurrentStop({label,name,action=''}){

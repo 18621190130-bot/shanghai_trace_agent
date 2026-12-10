@@ -262,6 +262,9 @@ class Accounts:
         elif kind=='trip':valid=bool(self.db.conn.execute('SELECT 1 FROM trips WHERE id=? AND owner=?',(target,session['owner'])).fetchone())
         else:valid=False
         if not valid:raise AccountError('not_found')
+        self.set_favorite(session,kind,target,saved)
+
+    def set_favorite(self,session,kind,target,saved):
         if saved:self.db.conn.execute('INSERT OR IGNORE INTO favorites VALUES(?,?,?,?)',(session['owner'],kind,target,self.clock()))
         else:self.db.conn.execute('DELETE FROM favorites WHERE owner=? AND kind=? AND target=?',(session['owner'],kind,target))
     def restore(self,session,body):
