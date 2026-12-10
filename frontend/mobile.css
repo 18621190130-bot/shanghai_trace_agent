@@ -38,8 +38,6 @@
   .smart-start h2{font-size:26px}.transport-options{gap:8px}.transport-option{padding:12px;overflow-wrap:anywhere}
   .map-controls{top:12px;right:12px}.map-controls button{width:44px;height:44px}
   .map-location-tools{right:12px;bottom:42px;max-width:190px}.map-location-tools .button{min-height:44px}
-  .map-arrival-history{left:12px;top:12px;max-width:calc(100% - 80px);width:auto}
-  .map-arrival-history summary{font-size:14px;padding:10px 12px}
   .map-guidance-ui:not(:empty){top:64px;left:12px;max-width:calc(100% - 80px);max-height:32%;overflow:auto}
   .map-legend{bottom:12px;left:12px;font-size:11px;max-width:calc(100% - 70px)}
   .map-top-label{display:none}.map-state{left:12px;right:68px;bottom:48px;font-size:12px}
@@ -57,9 +55,8 @@
 .map-overlay-stack{display:contents}
 @media(max-width:760px), (max-width:1024px) and (pointer:coarse){
  .map-overlay-stack{display:flex;flex-direction:column;gap:8px;position:absolute;top:12px;left:12px;right:68px;max-height:calc(100% - 28px);overflow-y:auto;overscroll-behavior:contain;z-index:170;scrollbar-width:thin}
- .map-overlay-stack .map-arrival-history,.map-overlay-stack .map-guidance-ui:not(:empty){position:relative;inset:auto;width:100%;max-width:none;max-height:none;flex-shrink:0;margin:0;box-shadow:none}
+ .map-overlay-stack .map-guidance-ui:not(:empty){position:relative;inset:auto;width:100%;max-width:none;max-height:none;flex-shrink:0;margin:0;box-shadow:none}
  .map-overlay-stack .map-guidance-ui:empty{display:none}
- .map-overlay-stack .arrived-history[open]{max-height:none}
  .map-overlay-stack .map-guidance-ui .button{min-height:44px;white-space:normal;margin:4px 0;width:100%}
 }
 

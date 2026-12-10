@@ -532,6 +532,8 @@ def references(s):
         row['brand_key'] = row.get('brand_key') or brand_profile(row)['key']
         if row.get('intent')=='functional_request':
             row['action']='known'
+        elif row.get('action')=='later':
+            row['action']='shown'  # Saving for later conveys exposure, not dislike.
         output.append(row)
     # In the walk UI, shown/passed cards live in discovery_log, not history.
     # Treat exposure as familiarity, never as a positive preference signal.

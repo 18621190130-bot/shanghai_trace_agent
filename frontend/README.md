@@ -59,7 +59,11 @@ Entrance cache: `data/poi_arrival_locations.json`, generated from existing ident
 
 ### Arrival feedback revision
 
-Start from the cover at `/` (do not append `#plan` when presenting the whole demo). Reached cards are under **Arrived Places** in the map's upper-left corner. On mobile the itinerary shortcut opens this map archive. Entrance **Show on map** uses a square teal arrow marker and never opens an external page.
+Start from the cover at `/` (do not append `#plan` when presenting the whole demo). Reached and passed-but-unvisited stops are shown in the Your Walk itinerary, not in a separate map overlay. Reaching the final stop offers a choice to end and view the record or keep walking; the End walk action remains available. Entrance **Show on map** uses a square teal arrow marker and never opens an external page.
+
+The AI walk assistant has separate Chat and Discoveries tabs. Discoveries retains the original recommendation facts and bundle grouping; expanding a card shows the saved record. Explore rechecks the chosen POI and calculates a new path from the current location. No background refresh of historical POIs is required.
+
+For user-requested nearby search the same assistant uses the shared Amap POI 2.0 adapter with free keywords and optional trusted typecodes. The active-search tool defaults to an 800 m radius, permits up to 3 km and uses up to eight candidate walking checks per search. Its per-turn limits are eight model rounds, twelve tool calls and forty map calls. The discovery ranking policy is independent. The developer discovery report includes `assistant_search` diagnostics. Monetary estimates are available only when the deployment supplies `TRACEMATE_AMAP_COST_PER_CALL_CNY`, `TRACEMATE_LLM_INPUT_PER_MILLION_CNY` and `TRACEMATE_LLM_OUTPUT_PER_MILLION_CNY`; otherwise the estimate is unknown, and actual request and token counts remain visible.
 
 Arrival content may additionally contain `arrival_point: {reviewed: true, location: {lat, lng, coordinate_system: "GCJ02"}}` and `entrance_image: {src: "/assets/entrances/pXX.webp", reviewed: true, alt: {en: "...", zh: "..."}}`. Explicit `source: "CURATED"` also qualifies an entrance image. Generic POI photos are never used as entrance images. Anchor Cultural Bridge and all POIs' What to Notice now have visible compact pending sections.
 

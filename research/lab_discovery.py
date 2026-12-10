@@ -381,7 +381,7 @@ class Discovery:
             # Validate a task view without completed-prefix checks, once for
             # the identical remaining sequence.
             view={**s,'progress':[],'arrived_nodes':[],'active_version':None}
-            base_remaining=self.validator.validate(view,remaining).get('total_minutes')
+            base_remaining=self.validator.validate(view,remaining).get('total_minutes') if remaining else 0
         path_checks=0
         for i,row in enumerate(rows):
             if (legacy and i>=6) or (not legacy and (i>=policy.fallback_path_limit or (i>=policy.path_limit and len(results)>=2))):
@@ -419,7 +419,7 @@ class Discovery:
             diagnostics.append(diagnostic)
             if reason:rejections.append(self.rejection(row,reason,diagnostic));continue
             # One proposed insertion before the same remaining node, never skips route items.
-            idx=next(i for i,x in enumerate(active) if x['node_id']==d['reentry_node_id'])
+            idx=next((i for i,x in enumerate(active) if x['node_id']==d['reentry_node_id']),len(active))
             stops=deepcopy(active);stops.insert(idx,{'node_id':row['node_id'],'extra_stay_minutes':extra_stay})
             why=[{'kind':'category_match','value':row['category'],'evidence_refs':row['evidence_refs']},
                  {'kind':'detour','value':extra,'evidence_refs':[],'source':'amap_walking'}]

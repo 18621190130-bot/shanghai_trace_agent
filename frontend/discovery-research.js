@@ -31,6 +31,12 @@ export function discoveryResearchReport(task){
   bundle_exposure:task.bundle_exposure_ms||{},member_exposure:task.card_exposure_ms||{},
   retained_discoveries:(task.discovery_hints||[]).map(item),
   shown_history:Object.values(task.discovery_log||{}),
+  assistant_search:{
+   searches:(task.trace||[]).filter(x=>x.stage==='assistant_local_search').slice(-30),
+   tools:(task.trace||[]).filter(x=>x.stage==='assistant').slice(-60),
+   turns:(task.trace||[]).filter(x=>x.stage==='assistant_turn').slice(-30),
+   model_usage:(task.usage||[]).filter(x=>x.stage==='walk_assistant').slice(-60)
+  },
   latest_comparison:task.comparisons?.length?{
    ...Object.fromEntries(Object.entries(task.comparisons.at(-1)).filter(([k])=>!['snapshot','results','feedback'].includes(k))),
    candidate_count:task.comparisons.at(-1).snapshot?.recall_count,

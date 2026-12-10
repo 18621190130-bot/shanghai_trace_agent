@@ -7,6 +7,17 @@ test('developer report supports empty and older persisted walks',()=>{
  assert.equal(report.ranking,null);
  assert.equal(report.latest_comparison,null);
  assert.deepEqual(report.shown_history,[]);
+ assert.deepEqual(report.assistant_search.turns,[]);
+});
+
+test('developer report includes bounded universal searches, path comparisons and turn costs',()=>{
+ const search={stage:'assistant_local_search',keywords:'花店',radius:800,compared:[{name:'示例花店',walk_minutes:3,typecode:'060000'}]};
+ const turn={stage:'assistant_turn',map_calls:4,tool_calls:2,model_calls:3,estimated_cost_cny:null};
+ const report=discoveryResearchReport({trace:[search,{stage:'assistant',tool:'add_to_route',status:'needs_confirmation'},turn],
+  usage:[{stage:'walk_assistant',prompt_tokens:5}]});
+ assert.deepEqual(report.assistant_search.searches,[search]);assert.deepEqual(report.assistant_search.turns,[turn]);
+ assert.equal(report.assistant_search.tools[0].status,'needs_confirmation');
+ assert.equal(report.assistant_search.model_usage[0].prompt_tokens,5);
 });
 
 test('developer report preserves diagnostic parts, ETA, filters and comparison costs',()=>{

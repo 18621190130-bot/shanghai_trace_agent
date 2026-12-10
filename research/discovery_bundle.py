@@ -10,6 +10,7 @@ from .lab_discovery import filter_candidate
 from .mine_walk import business_time, usable_fix
 from .lab_maps import distance
 from .serendipity import references, score, time_context, value_filter, rerank, history_entry, detour_band
+from .discovery_records import capture, preserve_records
 
 
 def select_bundle(items,reference,clock,policy,config):
@@ -60,6 +61,7 @@ class DiscoveryBundleMixin:
             item['bundle_id']=event_id;item['shown_real']=event['shown_real']
             plan=item['detour'].get('timing',{})
             s.setdefault('discovery_log',{})[item['node_id']]={**history_entry(item,'shown',clock),'status':'shown',
+                'snapshot':capture(s,item),
                 'bundle_id':event_id,'bundle_index':index,'candidate_found_m':plan.get('front_m'),'displayed_m':front,
                 'displayed_location':event['displayed_location'],'decision_seconds':item.get('decision_seconds'),
                 'turn_m':plan.get('turn_m'),'score':item['score'],'metrics':item['metrics'],
@@ -80,11 +82,13 @@ class DiscoveryBundleMixin:
             s['discovery_status']='upcoming'
 
     def remove_member(self,s,item,reason,visible_ms=0,*,archive=True):
+        preserve_records(s)
         nid=item['node_id']
         s['recommendations']=[x for x in s.get('recommendations',[]) if x['node_id']!=nid]
         s['discovery_hints']=[x for x in s.get('discovery_hints',[]) if x['node_id']!=nid]
         if archive:
             log=s.setdefault('discovery_log',{}).setdefault(nid,{'node_id':nid,'poi_id':item.get('poi_id'),'extra_minutes':item['detour']['extra_minutes']})
+            if 'snapshot' not in log:log['snapshot']=capture(s,item)
             log.update(status='passed' if reason.startswith('passed') else 'no_longer_on_route',
                        reason=reason,expired_at=business_time(s),expired_m=self.forward_progress(s),
                        visible_ms=max(visible_ms,log.get('visible_ms',0)))
@@ -274,7 +278,7 @@ class DiscoveryBundleMixin:
     def schedule(self,s,visible_ms=0):
         self.sync_context(s)
         self.expire_old_cards(s)
-        if s.get('branch') or not s.get('active_discovery'):return
+        if s.get('branch') or s.get('route_completion') or not s.get('active_discovery'):return
         event=self.bundle(s);front=self.forward_progress(s);clock=business_time(s)
         if event and event['status']=='deferred':self.resume_bundle(s)
         event=self.bundle(s)

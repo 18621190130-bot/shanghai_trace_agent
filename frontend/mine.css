@@ -28,7 +28,6 @@
 .mine-page .mine-file-input{position:absolute;width:1px!important;height:1px;opacity:0;padding:0!important}
 .mine-file-button{cursor:pointer}
 label:focus-within .mine-file-button{outline:2px solid currentColor}
-.mine-chat .mine-discovery-log{max-height:25%;overflow:auto}
 .mine-discovery a{font-size:.875rem}
 @media(max-width:760px),(max-width:1024px) and (pointer:coarse){
  .smart-origin-actions{display:grid;grid-template-columns:1fr 1fr}
@@ -59,7 +58,6 @@ label:focus-within .mine-file-button{outline:2px solid currentColor}
  .chat-launcher-label{display:none}
  .chat-launcher-short{display:inline}
  .walk-workspace .mine-sim-badge{top:66px;left:12px}
- .walk-workspace .map-arrival-history{left:78px;max-width:calc(100% - 142px)}
 }
 
 @media(min-width:761px){.walk-workspace .map-location-tools{bottom:140px}}
@@ -87,19 +85,50 @@ label:focus-within .mine-file-button{outline:2px solid currentColor}
 .walk-heading-stats .route-metrics{min-width:0;gap:clamp(8px,1.6vw,26px)}
 .walk-heading-stats .route-metrics>span{min-width:0}
 .walk-heading-stats .route-metrics strong{white-space:nowrap}
-.walk-arrival-overlay{position:absolute;top:20px;left:20px;z-index:28;display:flex;flex-direction:column;gap:8px;width:min(290px,calc(100% - 100px))}
-.walk-workspace .walk-arrival-overlay .map-arrival-history{position:relative;inset:auto;width:100%;max-width:none}
 .walk-workspace .mine-map-shell .map-top-label{display:none}
-.walk-arrival-overlay .mine-sim-badge{position:static;align-self:flex-start}
-.walk-arrival-overlay .arrived-history ul,.mine-discovery-log ul{list-style:none;padding:0;margin:8px 0 0}
-.walk-arrival-overlay .arrived-history ul{padding:0 16px 10px}
-.walk-arrival-overlay .arrived-history li,.mine-discovery-log li{padding:6px 0}
-.mine-discovery-log li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px}
 .discovery-heading .text-link{font-size:.8rem;min-height:36px;white-space:nowrap}
 .mine-discovery p:empty{display:none}
+.mine-chat-tabs{display:flex;gap:6px;padding:8px 0 0;border-bottom:1px solid var(--line);flex:none}
+.mine-chat-tabs button{flex:1;border:0;border-bottom:2px solid transparent;padding:10px 8px 9px;background:transparent;color:var(--muted);font:inherit;font-size:.88rem;font-weight:600;cursor:pointer}
+.mine-chat-tabs button[aria-selected=true]{border-bottom-color:#9364ac;color:var(--ink)}
+.mine-chat-tabs button span{display:inline-block;margin-left:4px;font-size:.72rem;color:var(--muted)}
+.mine-chat-pane{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}
+.mine-chat-pane[hidden]{display:none}
+.mine-discovery-history{flex:1;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 2px 8px;scrollbar-width:thin}
+.discovery-history-group{margin:0 0 14px}
+.discovery-history-group-heading{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;padding:4px 2px 8px;color:var(--muted);font-size:.74rem}
+.discovery-history-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:8px;overflow:hidden}
+.discovery-history-card details{margin:0;padding:0;border:0}
+.discovery-history-summary{display:flex;align-items:flex-start;gap:10px;padding:11px;cursor:pointer;list-style:none;min-width:0}
+.discovery-history-summary::-webkit-details-marker{display:none}
+.discovery-history-photo.image-slot{position:relative;flex:none;display:grid;place-items:center;width:58px;height:58px;aspect-ratio:1;border-radius:8px;background:#eee9ef;overflow:hidden}
+.discovery-history-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.discovery-photo-label{font-size:.62rem;color:var(--muted);text-align:center;padding:4px}
+.discovery-history-text{flex:1;display:grid;gap:3px;min-width:0}
+.discovery-history-text strong{font-size:.91rem;line-height:1.36;font-weight:650;overflow-wrap:anywhere}
+.discovery-history-meta{font-size:.75rem;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.discovery-history-reason{font-size:.78rem;line-height:1.45;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.discovery-history-chevron{font-size:1.15rem;line-height:1;color:var(--muted);flex:none;margin-top:2px}
+.discovery-history-card details[open] .discovery-history-chevron{transform:rotate(180deg)}
+.discovery-history-detail{border-top:1px solid var(--line);padding:10px 12px 8px;font-size:.78rem;line-height:1.55;overflow-wrap:anywhere}
+.discovery-history-detail p{margin:0 0 7px}
+.discovery-history-label{font-weight:600;color:var(--ink);font-size:.77rem}
+.discovery-history-detail dl{display:grid;grid-template-columns:minmax(70px,auto) minmax(0,1fr);gap:5px 9px;margin:10px 0}
+.discovery-history-detail dt{color:var(--muted)}.discovery-history-detail dd{margin:0}
+.discovery-history-detail small,.discovery-history-note{color:var(--muted);font-size:.74rem;line-height:1.5}
+.discovery-history-recheck{margin-top:10px;padding:8px;background:var(--paper,#f5f3ee);border-radius:8px}
+.discovery-history-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 10px 9px;flex-wrap:wrap}
+.discovery-history-state{margin-right:auto;color:var(--muted);font-size:.72rem}
+.discovery-history-actions .button,.discovery-history-actions .text-link{font-size:.74rem;min-height:36px;padding:7px 10px;white-space:normal;margin:0}
+.discovery-history-note{margin:0 11px 10px}
+.discovery-history-empty{font-size:.84rem;color:var(--muted);padding:12px 6px;line-height:1.65}
+#mine-end-dialog .dialog-actions{flex-wrap:wrap}
 @media(max-width:760px),(max-width:1024px) and (pointer:coarse){
- .walk-arrival-overlay{top:12px;left:76px;width:min(248px,calc(100% - 142px))}
- .walk-arrival-overlay .arrived-history[open]{max-height:min(28dvh,150px)}
+ .mine-chat-tabs button{min-height:42px}
+ .discovery-history-summary{gap:8px;padding:9px}
+ .discovery-history-photo.image-slot{width:52px;height:52px}
+ .discovery-history-actions{gap:6px;padding:0 9px 7px}
+ .discovery-history-actions .button,.discovery-history-actions .text-link{min-height:40px}
 }
 @container(max-width:390px){
  .walk-heading-title,.walk-heading-stats{gap:8px}

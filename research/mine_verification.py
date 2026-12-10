@@ -76,7 +76,7 @@ def approach_path(maps, origin, entry):
     return path
 
 
-def choose_entrance(maps, name, rows, before=None, after=None):
+def choose_entrance(maps, name, rows, before=None, after=None, max_paths=8):
     """Use provider identities and pedestrian paths. None means an ordinary point."""
     explicit_metro = metro_request(name)
     explicit_gate = gate_request(name)
@@ -123,7 +123,7 @@ def choose_entrance(maps, name, rows, before=None, after=None):
 
     ranked.sort(key=lambda choice: (sum(distance(p, choice[2]) for p in (before, after) if p), choice[0]['poi_id']))
     usable = []
-    for row, basis, entry in ranked[:8]:
+    for row, basis, entry in ranked[:max_paths]:
         lanes = [(start, end) for start, end in ((before, entry), (entry, after)) if start and end]
         paths = [approach_path(maps, start, end) for start, end in lanes]
         if all(path is not None for path in paths):

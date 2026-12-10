@@ -72,11 +72,11 @@ class DiscoveryJobs:
         jobs=work.get('discovery_jobs',[])
         if jobs and (not base.get('discovery_jobs') or jobs[-1]!=base['discovery_jobs'][-1]):
             s.setdefault('discovery_jobs',[]).append(deepcopy(jobs[-1]));s['discovery_jobs']=s['discovery_jobs'][-80:]
-        stale=(s.get('mine_status')!='walking' or not s.get('active_discovery') or key!=d.context_key(s))
+        stale=(s.get('mine_status')!='walking' or s.get('route_completion') or not s.get('active_discovery') or key!=d.context_key(s))
         if stale or error:
             s['discovery_prefetch']={'status':'discarded' if stale else 'failed','reason':'context_changed' if stale else error}
             s['trace'].append({'stage':'rolling_prefetch_discarded','reason':s['discovery_prefetch']['reason']})
-            if not s.get('recommendations'):s['discovery_status']='upcoming' if stale else 'service_error'
+            if not s.get('recommendations'):s['discovery_status']='route_finished' if s.get('route_completion') else 'upcoming' if stale else 'service_error'
             lab.store.save(s,expected);return
         live=d.state(s);fetched=d.state(work)
         v=next((x for x in s['versions'] if x['id']==s['active_version']),None)

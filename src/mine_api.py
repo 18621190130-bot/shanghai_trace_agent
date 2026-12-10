@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from research.lab_server import SCHEMAS,Command,Preference
 from research.mine_service import CardExposure,DiscoveryUI,MineLab,public_task
 from research.lab_domain import active_stops
-from research.mine_walk import usable_fix
+from research.mine_walk import usable_fix, sync_route_progress, geometry, project
 from research.mine_verification import VERIFICATION_VERSION
 from .http_api import APIContext
 from .mine_classic import sync_classic
@@ -64,7 +64,7 @@ def mount_mine(app,lab=None):
         try:svc.check_owner(owner,tid)
         except KeyError:raise HTTPException(404,'not_found')
         debug=request.query_params.get('debug')=='1'
-        stored=svc.store.get(tid)
+        stored=svc.reconcile_simulation(tid) if not debug else svc.store.get(tid)
         if (not debug and stored.get('mode')=='make_it_mine' and stored.get('mine_status')=='review' and stored['original']
                 and stored.get('automatic_verification_version',0)<VERIFICATION_VERSION
                 and (stored.get('job') or {}).get('action')!='verify'):
@@ -221,11 +221,17 @@ def mount_mine(app,lab=None):
                     result=await run_in_threadpool(confirm_classic,svc,ctx,session,s,revision,data['proposal_id'])
                     return ctx.send(200,public_task(result),cookie=token)
                 if not s.get('simulation_of') and action=='position' and trip['status']=='ACTIVE':
-                    def commit_gps(poi_id):
-                        return ctx.app.request_route(session,'commit_mine_gps',{'revision':s['classic_revision'],'poi_id':poi_id},
+                    def commit_gps(dispositions):
+                        return ctx.app.request_route(session,'commit_mine_gps',{'revision':s['classic_revision'],'dispositions':dispositions},
                                                      expected_trip_id=s['classic_trip_id'])
                     data['_commit_gps']=commit_gps
-                if not s.get('simulation_of') and action in ('start','end','undo','verify','import','select_point','segment','review_ocr'):
+                if not s.get('simulation_of') and action=='end':
+                    def commit_end():
+                        operation='finish' if not trip['remaining_poi_ids'] and trip['visited_poi_ids'] else 'abandon'
+                        return ctx.app.request_route(session,'action',{'revision':s['classic_revision'],'action':operation},
+                            expected_trip_id=s['classic_trip_id'])['trip']
+                    data['_commit_end']=commit_end
+                if not s.get('simulation_of') and action in ('start','undo','verify','import','select_point','segment','review_ocr'):
                     raise ValueError('classic_trip_action_required')
             if action=='simulation':
                 if s['revision']!=revision or tid in svc.busy:raise ValueError('stale_task_revision')
@@ -255,6 +261,11 @@ def confirm_classic(svc,ctx,session,s,revision,proposal_id):
         s.update(classic_revision=snapshot['state_revision'],current_node=next((x['node_id'] for x in version['stops'] if x['node_id'] not in s['progress']),None),
                  assistant_proposal=None,job=None,spine_progress_m=0.,motion={},last_discovery=None)
         s.pop('projection',None)
+        s.pop('route_fix',None);s.pop('segment_progress',None);s.pop('arrival_confirmation',None)
+        sync_route_progress(s)
+        if usable_fix(s):
+            s['projection']=project(s['position']['location'],geometry(s)[0])
+            if s['projection'] and s['projection']['gap']<=60:s['spine_progress_m']=s['projection']['along']
         svc.discovery.reset_route(s)
         svc.store.save(s,revision)
         return s

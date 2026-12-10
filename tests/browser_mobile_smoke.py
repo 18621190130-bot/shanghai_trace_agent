@@ -85,10 +85,10 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await fallbackPage.route('https://**/*',()=>{});
  await fallbackPage.addInitScript(()=>{const original=setTimeout;window.setTimeout=(fn,delay,...args)=>original(fn,delay===15000?30:delay,...args);});
  await fallbackPage.goto('http://127.0.0.1:8825/#plan');await fallbackPage.waitForSelector('#setup-form');await fallbackPage.locator('[data-action=interest][data-value=architecture]').click();await fallbackPage.locator('[data-action=interest][data-value=local_life]').click();await fallbackPage.locator('.setup-more summary').click();await fallbackPage.locator('[data-input=zone]').selectOption('wukang_fuxing_xujiahui');await fallbackPage.locator('#setup-form button[type=submit]').click();
- await fallbackPage.waitForSelector('[data-map-ready=fallback]');assert.ok(await fallbackPage.locator('.map-surface').isVisible());assert.ok(await fallbackPage.locator('.route-marker').count()>0);assert.equal(await fallbackPage.locator('.map-arrival-history').count(),1);
+ await fallbackPage.waitForSelector('[data-map-ready=fallback]');assert.ok(await fallbackPage.locator('.map-surface').isVisible());assert.ok(await fallbackPage.locator('.route-marker').count()>0);assert.equal(await fallbackPage.locator('.map-arrival-history').count(),0);
  assert.ok(await fallbackPage.locator('.smart-start [data-action=start]').isDisabled());
  assert.equal((await fallbackPage.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()))).trip.visited_poi_ids.length,0);await fallbackPage.close();
- console.log('PASS SDK timeout: schematic route and arrived-places panel remain available');
+ console.log('PASS SDK timeout: schematic route remains available without the removed arrival overlay');
  assert.deepEqual(errors,[]);console.log('PASS mobile browser: 320/390/430/760, landscape, EN/ZH, drag and keyboard sheet, form focus, retained map/navigation/order, arrival/visit/refresh, desktop dual panel. Emulation only; real device acceptance pending.');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1)});
 """

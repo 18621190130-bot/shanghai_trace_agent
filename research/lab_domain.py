@@ -200,12 +200,13 @@ class Validator:
                     if usable(middle):paths.append(combine([first,middle,second]))
         return min(paths,key=lambda x:x['minutes']) if paths else {'status':'unknown','error':'skipped_street_still_on_path'}
 
-    def validate(self,s,stops,avoid_segments=(),constraints=None):
+    def validate(self,s,stops,avoid_segments=(),constraints=None,start_from_position=False):
         errors=[];warnings=[];legs=[];total_walk=0.;total_distance=0.;stay=0.;previous=None;seen=[]
         prior=None
         current=active_stops(s)
         existing_pairs={(a['node_id'],b['node_id']) for a,b in zip(current,current[1:])}
         old_version=next((v for v in s['versions'] if v['id']==s['active_version']),None)
+        old_legs={(x['to_node'],x['kind']):x for x in (old_version or {}).get('validation',{}).get('legs',[])}
         previous_links={x['to_node']:x for x in (old_version or {}).get('validation',{}).get('legs',[])
                         if x['kind']=='connector' and x.get('basis')=='amap_walking_via_named_junction'}
         constraints=constraints or {}
@@ -213,6 +214,11 @@ class Validator:
         avoided=[pool_node(s,nid) for nid in avoid_segments]
         named_avoided=[{'name':name,'kind':'segment','spatial':{}} for name in limits['avoid_streets'] or ()]
         progress=set(s['progress']+s.get('arrived_nodes',[]));future_stay=0
+        actual_origin=None
+        if start_from_position and s.get('mine_status')=='walking':
+            from .mine_walk import usable_fix
+            if usable_fix(s,100):actual_origin=s['position']['location']
+        first_future=next((x['node_id'] for x in stops if x['node_id'] not in progress),None)
         def error(code,nid=None):errors.append(dict(code=code,node_id=nid,severity='error'))
         if not stops:error('empty_route')
         if s['preferences'].get('unresolved_constraints'):error('explicit_constraints_unverified')
@@ -222,7 +228,7 @@ class Validator:
             except ValueError:error('invalid_node_or_fields');continue
             nid=n['node_id'];seen.append(nid);stay+=stop.extra_stay_minutes
             if nid not in progress:future_stay+=stop.extra_stay_minutes
-            if n['valid_until'] and n['valid_until']<now():error('node_expired',nid)
+            if nid not in progress and n['valid_until'] and n['valid_until']<now():error('node_expired',nid)
             if n['status']!='verified':error('node_not_verified',nid);continue
             if not n['source_refs'] or any(x not in s['evidence'] for x in n['source_refs']):error('missing_evidence',nid)
             sp=n['spatial'];entry=sp.get('entry');exit_=sp.get('exit',entry)
@@ -239,20 +245,23 @@ class Validator:
                 if event:
                     if event['status']!='known' or not s['date']:error('event_date_unknown',nid)
                     elif not event['value']['start']<=s['date']<=event['value']['end']:error('event_not_active',nid)
-            if n['attributes'].get('open_status',{}).get('value')=='closed':error('known_closed',nid)
-            if n['attributes'].get('category',{}).get('value') in s['preferences'].get('route_exclude',s['preferences'].get('exclude',[])):error('excluded_category',nid)
+            if nid not in progress and n['attributes'].get('open_status',{}).get('value')=='closed':error('known_closed',nid)
+            if nid not in progress and n['attributes'].get('category',{}).get('value') in s['preferences'].get('route_exclude',s['preferences'].get('exclude',[])):error('excluded_category',nid)
             fact_name=n['attributes'].get('name',{}).get('value',n['name'])
-            if any(t.casefold() in fact_name.casefold() for t in s['preferences'].get('route_avoid_terms',s['preferences'].get('avoid_terms',[]))):error('explicit_term_excluded',nid)
+            if nid not in progress and any(t.casefold() in fact_name.casefold() for t in s['preferences'].get('route_avoid_terms',s['preferences'].get('avoid_terms',[]))):error('explicit_term_excluded',nid)
             if n['attributes'].get('opening_hours',{}).get('status')!='known':warnings.append(dict(code='opening_unknown',node_id=nid))
-            if previous:
+            link_origin=actual_origin if nid==first_future and actual_origin else previous
+            if link_origin:
                 preserved=previous_links.get(nid,{})
-                unchanged=(prior['node_id'],nid) in existing_pairs
-                leg=preserved if unchanged and preserved.get('origin')==previous and preserved.get('destination')==entry else self.walk(s,previous,entry)
+                unchanged=bool(prior and (prior['node_id'],nid) in existing_pairs and link_origin==previous)
+                historical=old_legs.get((nid,'connector')) if unchanged and nid in progress else None
+                leg=historical or (preserved if unchanged and preserved.get('origin')==link_origin and preserved.get('destination')==entry else self.walk(s,link_origin,entry))
                 protected_streets = ([] if unchanged else avoided) + named_avoided
                 if protected_streets and nid not in progress:
-                    leg=self.around_streets(s,previous,entry,leg,protected_streets,[prior,n])
-                legs.append({**leg,'to_node':nid,'kind':'connector'})
-                if leg.get('status')!='verified':error(leg.get('error','walking_unavailable'),nid)
+                    leg=self.around_streets(s,link_origin,entry,leg,protected_streets,[prior,n])
+                legs.append({**leg,'to_node':nid,'kind':'connector','origin':leg.get('origin',link_origin) if historical else link_origin,'destination':entry})
+                if leg.get('status')!='verified' and not (historical and leg.get('status')=='estimate'):
+                    error(leg.get('error','walking_unavailable'),nid)
                 else:total_walk+=leg['minutes'];total_distance+=leg['distance_m']
             if n['kind']=='segment':
                 internal=sp.get('route',{})
@@ -303,12 +312,15 @@ class Validator:
         return dict(passed=not errors,errors=errors,warnings=warnings,legs=legs,
                     walking_minutes=round(total_walk,1) if not errors else None,
                     distance_m=round(total_distance) if not errors else None,stay_minutes=stay,total_minutes=total,
+                    remaining_walking_minutes=round(future_minutes-future_stay,1) if not errors else None,
+                    remaining_distance_m=round(future_m) if not errors else None,
+                    remaining_total_minutes=round(future_minutes,1) if not errors and not incomplete_future else None,
                     duration_complete=not incomplete,internal_area_distance='unknown' if incomplete else 'not_applicable',
                     validated_at=now())
     def propose(self,s,stops,origin='user_request',avoid_segments=(),constraints=None):
         # Even a failed proposal is reviewable, but cannot be applied.
         parsed=[Stop.model_validate(x).model_dump() for x in stops]
-        result=self.validate(s,parsed,avoid_segments,constraints);pid=uid('proposal')
+        result=self.validate(s,parsed,avoid_segments,constraints,start_from_position=origin=='walk_assistant_request');pid=uid('proposal')
         proof=proposal_fingerprint(s,parsed) if s.get('mode')=='make_it_mine' else fingerprint(s)
         s['proposals'][pid]=dict(id=pid,stops=parsed,origin=origin,validation=result,fingerprint=proof,
                                  route_fingerprint=s.get('mode')=='make_it_mine',avoid_segments=list(avoid_segments),
@@ -320,7 +332,8 @@ class Validator:
         proof=proposal_fingerprint(s,p['stops']) if p.get('route_fingerprint') else fingerprint(s)
         if p['fingerprint']!=proof:raise ValueError('stale_proposal_revalidate')
         constraints=p.get('constraints',{})
-        result=self.validate(s,p['stops'],p.get('avoid_segments',[]),constraints)
+        result=self.validate(s,p['stops'],p.get('avoid_segments',[]),constraints,
+                             start_from_position=p.get('origin')=='walk_assistant_request')
         if not result['passed']:raise ValueError('validation_failed')
         if 'required' in constraints:
             for stop in [*active_stops(s),*p['stops']]:

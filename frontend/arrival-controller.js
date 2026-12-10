@@ -52,5 +52,4 @@ export class ArrivalController {
   return '<details class="arrived-history" '+(this.historyExpanded?'open':'')+'><summary>'+e(t('arrivedPlaces'))+' <span>'+records.length+
    '</span></summary>'+(rows.length?rows.join(''):'<p>'+e(t('noArrivals'))+'</p>')+'</details>';
  }
- mapHistory(){return '<div class="map-arrival-history">'+this.historyList()+'</div>';}
 }

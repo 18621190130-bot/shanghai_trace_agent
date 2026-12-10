@@ -233,11 +233,12 @@ class WebApplication:
                 turn=dict(status=status,replan_result=result.to_dict(),error_code=None if result.committed else result.status)
                 self._feedback(session,trip,turn,'FULL_REPLAN')
                 return dict(trip=self.current_trip(session),replan=result.to_dict(),turn=turn)
-            methods={'start':'start_trip','complete':'complete_stop','skip':'skip_stop','abandon':'abandon_trip'}
+            methods={'start':'start_trip','complete':'complete_stop','skip':'skip_stop','abandon':'abandon_trip','finish':'finish_trip'}
             if action not in methods:raise ValueError('invalid_action')
             method=getattr(self.trips,methods[action])
             args=[session['trip_id']]+([body.get('poi_id')] if action in ('complete','skip') else [])
-            result=method(*args,expected_revision=revision)
+            options={'defer_completion':True} if action=='complete' and body.get('keep_walking') is True else {}
+            result=method(*args,expected_revision=revision,**options)
             turn=None
             if action=='skip':
                 turn=dict(status='success_core_action')

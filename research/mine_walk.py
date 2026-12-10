@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime,timezone,timedelta
 import math
 import time
-from .lab_domain import active_stops,pool_node,update_node,now,evidence
+from .lab_domain import active_stops,pool_node,update_node,now,evidence,uid
 import json
 from itertools import chain
 from .lab_maps import distance
@@ -17,11 +17,15 @@ def geometry(s):
     v=next((x for x in s['versions'] if x['id']==s['active_version']),None)
     if not v:return [],[]
     pts=[];ends=[];length=0.
+    first=(v['stops'] or [{}])[0].get('node_id')
+    if first and s['nodes'][first]['kind']!='segment':ends.append((first,0.))
     for leg in v['validation']['legs']:
         for p in leg.get('polyline',[]):
             if pts and p!=pts[-1]:length+=distance({'lng':pts[-1][0],'lat':pts[-1][1]},{'lng':p[0],'lat':p[1]})
             if not pts or p!=pts[-1]:pts.append(p)
         if leg.get('kind')=='segment' or s['nodes'].get(leg.get('to_node'),{}).get('kind')!='segment':ends.append((leg.get('to_node'),length))
+    if not pts and first and (entry:=s['nodes'][first]['spatial'].get('entry')):
+        pts=[[entry['lng'],entry['lat']]]
     return pts,ends
 def project(point,polyline):
     best=None;along=0.
@@ -66,7 +70,87 @@ def record_walking(s):
     metrics['seconds']+=min(elapsed,delta/.65)
     s['metric_anchor']={'fix':fix,'clock':clock}
 
-def update_progress(s):
+def sync_route_progress(s):
+    """A shared next stop and a persistent, individually dismissible arrival."""
+    remaining=next_stop(s)
+    s['current_node']=remaining['node_id'] if remaining else None
+    current=s['nodes'].get(s['current_node'],{})
+    if s['visit_state'] in ('walking','segment'):
+        s['visit_state']='segment' if current.get('kind')=='segment' else 'walking'
+    stops=active_stops(s)
+    final=stops[-1]['node_id'] if stops else None
+    arrival=next((x for x in reversed(s.get('arrival_records',[])) if x['node_id']==final),None)
+    if remaining or not arrival:
+        s.pop('route_completion',None)
+    else:
+        if not s.get('route_completion') or s['route_completion']['node_id']!=final:
+            s['route_completion']={'id':uid('arrival'),'node_id':final,'at':arrival.get('at')}
+        s.update(remaining_distance_m=0.,remaining_minutes_estimate=0.)
+
+
+def record_arrival(s,nid,clock,source):
+    if nid in s['progress']:return
+    for stop in active_stops(s):
+        previous=stop['node_id']
+        if previous==nid:break
+        if previous not in s['progress']:
+            s['progress'].append(previous)
+            s.setdefault('passed_unvisited',[]).append(previous)
+    s['progress'].append(nid)
+    s.setdefault('arrival_records',[]).append({'node_id':nid,'at':clock,'source':source})
+    s['assistant_proposal']=None
+    if (s.get('branch_preview') or {}).get('before_next'):s['branch_preview']=None
+
+
+def segment_length(s,nid):
+    version=next((x for x in s['versions'] if x['id']==s['active_version']),{})
+    line=next((leg.get('polyline',[]) for leg in version.get('validation',{}).get('legs',[])
+               if leg.get('kind')=='segment' and leg.get('to_node')==nid),[])
+    return sum(distance({'lng':a[0],'lat':a[1]},{'lng':b[0],'lat':b[1]}) for a,b in zip(line,line[1:]))
+
+
+def entry_matches_boundary(s,nid,line,end):
+    entry=s['nodes'][nid]['spatial'].get('entry')
+    return bool(entry and line and end is not None and distance(entry,route_point(line,end))<=50)
+
+
+def simulated_interval(s,step,line,p,elapsed):
+    if not step or not line or not p or step['route_version']!=s['active_version']:return None
+    start,end=step['from_m'],step['to_m'];fix=s['position']
+    if not (0<=start<=end<=p['total']+2 and end-start<=elapsed*3.2+4):return None
+    previous=(s.get('route_fix') or {}).get('along',s.get('spine_progress_m',0))
+    if abs(start-previous)>max(45,fix['accuracy']+20):return None
+    if distance(fix['location'],route_point(line,end))>max(25,fix['accuracy']+12):return None
+    return start,min(end,p['total'])
+
+
+def traversed_segment(s,nid,end,p,clock,interval=None):
+    length=segment_length(s,nid)
+    if not length or end is None or not p or p['gap']>36:return False
+    start=end-length;history=s.setdefault('segment_progress',{});trace=history.get(nid)
+    if interval:
+        left,right=interval
+        if right<start or left>end:return False
+        if not trace and left<=start+min(35,length*.28):
+            trace={'through':max(start,left),'covered':0.,'at':clock};history[nid]=trace
+        if trace and left<=trace['through']+8:
+            advance=max(0,min(end,right)-trace['through'])
+            trace.update(through=max(trace['through'],min(end,right)),covered=trace['covered']+advance,at=clock)
+            return right>=end-1 and trace['covered']>=length*.8
+        return False
+    along=min(end,max(start,p['along']))
+    if not trace:
+        if start-30<=p['along']<=start+min(35,length*.28):history[nid]={'through':along,'at':clock,'covered':0.}
+    elif clock>trace['at'] and along>trace['through']:
+        elapsed=clock-trace['at'];advance=along-trace['through']
+        if elapsed>95 or advance>max(25,elapsed*2.8+s['position']['accuracy']/2):history.pop(nid,None)
+        else:trace.update(through=along,at=clock,covered=trace['covered']+advance)
+    trace=history.get(nid)
+    return bool(trace and trace['through']>=end-8 and trace['covered']>=length*.8
+                and p['along']>=end+(8 if p['total']-end>12 else -8))
+
+
+def update_progress(s,simulation_step=None,elapsed=0):
     fix=s.get('position')
     if not fix or s.get('branch') or s.get('mine_status')!='walking':return
     pts,ends=geometry(s);p=project(fix['location'],pts)
@@ -74,53 +158,68 @@ def update_progress(s):
     if not usable_fix(s):return
     clock=business_time(s)
     last=s.get('route_fix')
-    if p and p['gap']<=60 and last and clock>last['at'] and abs(last['along']-p['along'])>max(78,(clock-last['at'])*3.2+fix['accuracy']):
-        # An isolated jump across a loop or away from the current street is not progress.
-        s['projection']=None
-        return
-    finished=None
-    stop=next_stop(s)
-    if stop:
-        nid=stop['node_id'];node=s['nodes'][nid];entry=node['spatial'].get('entry')
-        if node['kind']=='segment' and p and p['gap']<=36:
-            end=dict(ends).get(nid)
-            line=node['spatial'].get('route',{}).get('polyline',[])
-            length=sum(distance({'lng':a[0],'lat':a[1]},{'lng':b[0],'lat':b[1]}) for a,b in zip(line,line[1:]))
-            if end is not None and length>0:
-                start=end-length
-                history=s.setdefault('segment_progress',{})
-                trace=history.get(nid)
-                along=min(end,max(start,p['along']))
-                if not isinstance(trace,dict):
-                    if start-30<=p['along']<=start+min(35,length*.28):
-                        history[nid]={'through':along,'at':clock,'covered':0.}
-                elif clock>trace['at'] and along>trace['through']:
-                    elapsed=clock-trace['at'];advance=along-trace['through']
-                    if elapsed>95 or advance>max(25,elapsed*2.8+fix['accuracy']/2):
-                        history.pop(nid,None)
-                    else:
-                        trace.update(through=along,at=clock,covered=trace['covered']+advance)
-                        if p['along']>=end+(8 if p['total']-end>12 else -8) and trace['covered']>=length*.8:
-                            finished=nid
-                elif isinstance(trace,dict) and trace['through']>=end-4 and trace['covered']>=length*.8 and p['along']>=end+8:
-                    finished=nid
-        elif entry and distance(fix['location'],entry)<=max(28,min(50,fix['accuracy']+18)):
-            finished=nid
-    if finished:
-        s['progress'].append(finished)
-        s['arrival_records']=[*s.get('arrival_records',[]),{
-            'node_id':finished,'at':clock,'source':'simulation' if s.get('simulation_of') or s.get('clock',{}).get('mode')=='simulation' else 'gps'}]
-    remaining=next_stop(s)
-    s['current_node']=remaining['node_id'] if remaining else None
-    current=s['nodes'].get(s['current_node'],{})
-    if s['visit_state'] in ('walking','segment'):s['visit_state']='segment' if current.get('kind')=='segment' else 'walking'
+    simulation=s.get('clock',{}).get('mode')=='simulation'
+    interval=simulated_interval(s,simulation_step,pts,p,elapsed) if simulation else None
+    jump=bool(p and last and clock>last['at'] and abs(last['along']-p['along'])>max(78,(clock-last['at'])*3.2+fix['accuracy']))
+    boundaries=dict(ends);tolerance=max(28,min(50,fix['accuracy']+18))
+    pending=[x for x in active_stops(s) if x['node_id'] not in s['progress']]
+    finished=None;confirmation_seen=False
+    for index,stop in enumerate(pending):
+        nid=stop['node_id'];node=s['nodes'][nid];entry=node['spatial'].get('entry');end=boundaries.get(nid)
+        if node['kind']=='segment':
+            reached=traversed_segment(s,nid,end,p,clock,interval) if (index==0 or interval) and not (jump and not simulation) else False
+        else:
+            near=bool(entry and distance(fix['location'],entry)<=tolerance)
+            boundary_ok=entry_matches_boundary(s,nid,pts,end)
+            snapped_near=bool(boundary_ok and p and p['gap']<=tolerance and abs(p['along']-end)<=tolerance
+                              and distance(fix['location'],route_point(pts,end))<=tolerance)
+            crossed=bool(interval and boundary_ok and interval[0]-1<=end<=interval[1]+1)
+            if interval and end is not None and not (interval[0]-50<=end<=interval[1]+50):near=False;snapped_near=False
+            # The deterministic simulator knows exactly which route boundary
+            # was traversed. Don't stop its playback tens of metres early.
+            reached=crossed if interval and boundary_ok else near or snapped_near or crossed
+            if reached and not simulation and (index>0 or jump):
+                confirmation_seen=True
+                confirmation=s.get('arrival_confirmation',{})
+                same=confirmation.get('node_id')==nid and clock-confirmation.get('at',0)<=30 and distance(
+                    fix['location'],confirmation.get('location') or fix['location'])<=50
+                if not same:
+                    s['arrival_confirmation']={'node_id':nid,'at':clock,'location':fix['location']};reached=False
+                elif clock-confirmation['at']<2:reached=False
+        if not reached:continue
+        record_arrival(s,nid,clock,'simulation' if simulation else 'gps')
+        s.pop('arrival_confirmation',None);finished=nid
+        if not interval:break
+    if not confirmation_seen:s.pop('arrival_confirmation',None)
+    sync_route_progress(s)
+    if jump and not interval and not (simulation or finished):
+        s['projection']=None;return finished
     if not p or p['gap']>60:return
-    s['route_fix']={'along':p['along'],'at':clock}
-    s['spine_progress_m']=max(s.get('spine_progress_m',0),p['along'])
+    along=interval[1] if interval else p['along']
+    s['route_fix']={'along':along,'at':clock}
+    s['spine_progress_m']=max(s.get('spine_progress_m',0),along)
+    if s.get('route_completion'):return finished
     s['remaining_distance_m']=max(0,p['total']-s['spine_progress_m'])
     v=next((x for x in s['versions'] if x['id']==s['active_version']),None)
     s['remaining_minutes_estimate']=(round(v['validation']['walking_minutes']*s['remaining_distance_m']/p['total'],1) if v and p['total'] and v['validation'].get('walking_minutes') is not None else None)
     return finished
+
+
+def reconcile_legacy_simulation(s):
+    """Recover an old terminal playback once, without inventing intermediate visits."""
+    if s.get('clock',{}).get('mode')!='simulation' or s.get('progress_schema')==2 or s.get('branch'):return False
+    if s.get('mine_status')=='walking' and usable_fix(s):
+        pts,ends=geometry(s);stops=active_stops(s);last=s.get('route_fix') or {}
+        if stops:
+            nid=stops[-1]['node_id'];end=dict(ends).get(nid)
+            if nid not in s['progress'] and end is not None and s['nodes'][nid]['kind']!='segment' and (
+                    last.get('along',-1)>=end-2 and s.get('spine_progress_m',0)>=end-2
+                    and entry_matches_boundary(s,nid,pts,end)):
+                record_arrival(s,nid,last['at'],'simulation')
+            else:update_progress(s)
+            sync_route_progress(s)
+    s['progress_schema']=2
+    return True
 
 def update_motion(s):
     """Use displacement beyond GPS uncertainty to open the automatic discovery gate."""
@@ -281,20 +380,29 @@ class WalkDiscovery(Discovery):
     def detour(self,s,row,forward_only=True,before_next=False,origin_override=None,corridor=None):
         if not s.get('position'):return {'status':'location_required'}
         pts,_=geometry(s);p=project(s['position']['location'],pts)
-        if not p:return {'status':'route_geometry_unknown'}
-        origin=origin_override or s['position']['location'];reentry=p['location']
+        origin=origin_override or s['position']['location']
         target=next_stop(s)
-        if target is None and (before_next or forward_only):return {'status':'walk_finished'}
+        if target is None:
+            if before_next or forward_only:return {'status':'walk_finished'}
+            outbound=self.validator.walk(s,origin,row['location']);line=outbound.get('polyline') or []
+            if outbound.get('status')!='verified' or not line or distance({'lng':line[-1][0],'lat':line[-1][1]},row['location'])>50:
+                return {'status':'walking_unknown'}
+            return {'status':'verified','origin':origin,'destination':row['location'],'reentry':None,
+                    'reentry_node_id':None,'baseline_minutes':0.,'inserted_minutes':outbound['minutes'],
+                    'extra_minutes':outbound['minutes'],'legs':[outbound],'relation':'after_route'}
+        if not p and forward_only:return {'status':'route_geometry_unknown'}
+        target_node=s['nodes'][target['node_id']]
+        target_entry=target_node['spatial'].get('exit' if target_node['kind']=='segment' and target.get('direction')=='reverse' else 'entry')
+        if not target_entry:return {'status':'route_geometry_unknown'}
+        reentry=p['location'] if p and (forward_only or p['gap']<=60) else target_entry
         candidate=project(row['location'],pts)
         opportunity=self.opportunity(s,row,corridor) if forward_only else None
         if forward_only and not opportunity:return {'status':'not_ahead'}
-        on_spine=bool(candidate and candidate['gap']<15 and candidate['along']>=p['along'])
+        on_spine=bool(p and candidate and candidate['gap']<15 and candidate['along']>=p['along'])
         # Compare paths to the same forward re-entry when already on the spine.
         if opportunity or on_spine:reentry=candidate['location']
         if before_next:
-            target_node=s['nodes'][target['node_id']]
-            reentry=target_node['spatial'].get('exit' if target_node['kind']=='segment' and target.get('direction')=='reverse' else 'entry')
-            if reentry is None:return {'status':'route_geometry_unknown'}
+            reentry=target_entry
         base=self.validator.walk(s,origin,reentry);a=self.validator.walk(s,origin,row['location']);b=self.validator.walk(s,row['location'],reentry)
         if any(x.get('status')!='verified' for x in (base,a,b)):return {'status':'walking_unknown'}
         if not a.get('polyline') or distance({'lng':a['polyline'][-1][0],'lat':a['polyline'][-1][1]},row['location'])>50:return {'status':'entry_unverified'}

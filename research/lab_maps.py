@@ -57,6 +57,7 @@ class Maps:
             return [self.normalize(x) for x in data.get('pois',[]) if self.normalize(x)]
         except Exception:return []
     def normalize(self,x):
+        if not isinstance(x,dict):return None
         loc=location(x.get('location'))
         if not loc or not x.get('id') or not x.get('name'):return None
         b=x.get('business') if isinstance(x.get('business'),dict) else {}
@@ -66,24 +67,42 @@ class Maps:
             except (ValueError,TypeError):return None
         photos=[p.get('url') for p in x.get('photos',[]) if isinstance(p,dict)] if isinstance(x.get('photos'),list) else []
         photo=next((u for u in photos if isinstance(u,str) and urlsplit(u).scheme in ('http','https') and any((urlsplit(u).hostname or '').endswith('.'+h) for h in ('amap.com','autonavi.com'))),None)
+        aliases=next((v for v in (b.get('alias'),x.get('alias')) if isinstance(v,str) and v.strip()),None)
+        navigation=x.get('navi') if isinstance(x.get('navi'),dict) else {}
         return dict(poi_id=x['id'],name=x['name'],parent_id=x.get('parent') or None,official_name_en=x.get('official_name_en'),location=loc,address=x.get('address') if isinstance(x.get('address'),str) else None,photo=photo.replace('http:','https:',1) if photo else None,
                     typecode=x.get('typecode'),type=x.get('type'),category=classify(x.get('typecode')),
                     rating=num('rating',5),cost=num('cost'),opening_hours=b.get('opentime_week') or b.get('opentime_today') or None,
                     open_status='closed' if re.search(r'[（(](暂停营业|已关闭|已停业|已歇业)[）)]$',x['name']) else 'unknown',
                     opentime_today=b.get('opentime_today'),opentime_week=b.get('opentime_week'),
                     brand=next((v for v in (b.get('brand'),x.get('brand')) if isinstance(v,str) and v.strip()),None),
-                    tags=b.get('tag') if isinstance(b.get('tag'),str) else '',entry=location(x.get('entr_location') or (x.get('navi') or {}).get('entr_location')),
+                    tags=b.get('tag') if isinstance(b.get('tag'),str) else '',entry=location(x.get('entr_location') or navigation.get('entr_location')),
+                    aliases=aliases,keytag=b.get('keytag') if isinstance(b.get('keytag'),str) else None,
+                    rectag=b.get('rectag') if isinstance(b.get('rectag'),str) else None,
                     retrieved_at=now())
     def nearby(self,origin,categories,radius=800):
         types=[v for c in categories for v in CATEGORY_TYPES.get(c,[])]
         if not types:return []
-        self.calls+=1
         try:
-            d=self.client.get('/v5/place/around',{'location':Location(**origin).amap_value(),'types':'|'.join(types),'radius':radius,'show_fields':self.fields,'page_size':25,'page_num':1,'sortrule':'distance'})
-            return [self.normalize(x) for x in d.get('pois',[]) if self.normalize(x)]
-        except Exception:
+            return self.search_around(origin,types='|'.join(types),radius=radius)
+        except ValueError:
             if getattr(self,'report_nearby_errors',False):raise ValueError('nearby_unavailable') from None
             return []
+    def search_around(self,origin,*,keywords=None,types=None,radius=800,page=1,page_size=25,sort='distance'):
+        """Shared POI 2.0 adapter. Policy limits belong to the calling feature."""
+        if not (keywords or types) or keywords and len(keywords)>80 or not 1<=radius<=50000 or not (
+                1<=page and 1<=page_size<=25 and (page-1)*page_size<200) or sort not in ('distance','weight'):
+            raise ValueError('invalid_local_search')
+        params={'location':Location(**origin).amap_value(),'radius':radius,'show_fields':self.fields,
+                'page_size':page_size,'page_num':page,'sortrule':sort}
+        if keywords:params['keywords']=keywords
+        if types:params['types']=types
+        self.calls+=1
+        try:
+            data=self.client.get('/v5/place/around',params)
+            rows=data.get('pois')
+            if not isinstance(rows,list):raise ValueError('invalid_poi_response')
+            return [row for raw in rows if (row:=self.normalize(raw))]
+        except Exception:raise ValueError('nearby_unavailable') from None
     def polygon(self,bounds,categories,page=1):
         """POI 2.0 rectangular polygon (NW/SE corners); distinguish failure from empty."""
         types=sorted({v for c in categories for v in CATEGORY_TYPES.get(c,[])})

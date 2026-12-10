@@ -101,6 +101,8 @@ def sync_classic(lab,owner,trip):
                  classic_zone=route['selected_zone'],classic_visited=trip['visited_poi_ids'],
                  mine_status='walking' if trip['status']=='ACTIVE' else 'ready',
                  progress=done, current_node=found.get(trip['current_poi_id']))
+        from research.mine_walk import sync_route_progress
+        if trip['status']=='ACTIVE':sync_route_progress(s)
         if trip['status']=='ACTIVE' and not s.get('walk_started_at'):s['walk_started_at']=time.time()
         lab.store.save(s,s['revision'])
         return s
@@ -188,8 +190,13 @@ def commit_classic(app,session,body):
 def commit_gps_progress(app,session,body):
     with session['lock']:
         trip=app.store.get(session['trip_id'])
-        if trip.state_revision!=body['revision'] or trip.status!='ACTIVE' or trip.current_poi_id!=body['poi_id']:
+        if trip.state_revision!=body['revision'] or trip.status!='ACTIVE':
             raise ValueError('stale_state_conflict')
-        trip.complete_stop(body['poi_id'])
+        dispositions=body['dispositions']
+        if not dispositions or [x['poi_id'] for x in dispositions]!=trip.remaining_poi_ids[:len(dispositions)]:
+            raise ValueError('stale_state_conflict')
+        for item in dispositions:
+            method=trip.complete_stop if item['visited'] else trip.skip_stop
+            method(item['poi_id'],defer_completion=True)
         app.store.save_if_revision(trip,body['revision'])
         return app.current_trip(session)

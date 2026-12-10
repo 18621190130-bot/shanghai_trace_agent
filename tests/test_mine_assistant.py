@@ -112,11 +112,11 @@ class WalkAssistantTests(TestCase):
                 emit('厕所暂时查不到。');emit('附近有家咖啡馆。')
                 return '厕所暂时查不到。附近有家咖啡馆。',{}
         self.lab.ai.client=Client()
-        with patch.object(self.lab.maps,'services',create=True,side_effect=TimeoutError), patch.object(self.lab.maps,'nearby',return_value=[cafe]):
+        with patch.object(self.lab.maps,'search_around',create=True,side_effect=TimeoutError), patch.object(self.lab.maps,'nearby',return_value=[cafe]):
             streamed=[]
             converse(self.lab,s,'厕所查不到的话就帮我找附近咖啡馆',lambda action,data:streamed.append((action,data)))
-        self.assertEqual(s['chat'][-1]['text'],'厕所暂时查不到。附近有家咖啡馆。')
-        self.assertEqual([name for name,_ in streamed],['progress','progress','delta','delta'])
+        self.assertEqual(s['chat'][-1]['text'],'厕所暂时查不到。可以先看看附近这家咖啡馆。')
+        self.assertEqual([name for name,_ in streamed],['progress','progress','delta'])
         self.assertEqual(len(s['assistant_places']),1)
 
     def test_explicit_final_stop_removal_is_atomic_in_both_classic_modes(self):

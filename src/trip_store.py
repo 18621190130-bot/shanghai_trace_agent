@@ -104,6 +104,9 @@ class TripService:
     def abandon_trip(self, trip_id, **kwargs):
         return self._operation(trip_id, 'abandon_trip', **kwargs)
 
+    def finish_trip(self, trip_id, **kwargs):
+        return self._operation(trip_id, 'finish_trip', **kwargs)
+
     def cancel_planned_trip(self, trip_id, **kwargs):
         return self._operation(trip_id, 'cancel_planned_trip', **kwargs)
 

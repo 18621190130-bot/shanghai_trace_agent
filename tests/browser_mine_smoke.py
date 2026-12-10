@@ -22,9 +22,10 @@ class NearbyWorld(World):
         from tests.test_lab_pipeline import row
         r=row();r.update(location={'lat':31.2005,'lng':121.409,'coordinate_system':'GCJ02'},
                          rating=4.8,tags='自家烘焙;单品咖啡');return [r]
-    def services(self,origin,category):
+    def search_around(self,origin,**kwargs):
         from tests.test_lab_pipeline import row
-        return [{**row(),'name':'公共厕所','poi_id':str(i),'location':{'lng':121.404,'lat':31.202,'coordinate_system':'GCJ02'}} for i in range(3)]
+        return [{**row(),'name':'公共厕所','poi_id':str(i),'typecode':'200300','type':'公共厕所',
+                 'location':{'lng':121.404,'lat':31.202,'coordinate_system':'GCJ02'}} for i in range(3)]
 class Reply:
     def complete(self,messages,tools):
         import json
@@ -127,8 +128,7 @@ assert.equal(await page.locator('.sheet-handle').isVisible(),true);
 await page.screenshot({path:'.runtime/research/your-walk-imported-mobile.png'});
 const mobileLauncher=await mapShell.locator('.mine-chat-launcher').boundingBox(),mobileControls=await mapShell.locator('.map-controls').boundingBox();
 assert.ok(mobileLauncher.x+mobileLauncher.width<mobileControls.x);
-const arrivalChip=await mapShell.locator('.walk-arrival-overlay').boundingBox();
-assert.ok(mobileLauncher.x+mobileLauncher.width<arrivalChip.x && arrivalChip.x+arrivalChip.width<mobileControls.x);
+assert.equal(await mapShell.locator('.walk-arrival-overlay,.map-arrival-history,.arrived-history').count(),0);
 
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 await page.setViewportSize({width:1440,height:1000});
@@ -217,12 +217,14 @@ await page.waitForTimeout(1000);assert.equal(await card.count(),1);
 assert.equal(await card.locator('[data-discovery-member]').count(),2);
 await card.waitFor({state:'detached',timeout:27000});
 await page.locator('[data-mine=discovery-history]').click();
-assert.ok(await page.locator('.mine-discovery-log li').first().isVisible());
+assert.ok(await page.locator('.discovery-history-card').first().isVisible());
+assert.equal(await page.locator('#mine-tab-discoveries').getAttribute('aria-selected'),'true');
 await page.locator('.mine-chat [data-mine=chat-toggle]').click();
 await page.unroute(simUrl);await page.unroute('**/api/mine/tasks/'+simId+'/exposure');
 const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position.mode,'gps');
 await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card,[data-action=nav-demo],[data-action=settings]').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');
 await page.goto(process.env.MINE_TEST_URL+'/#route');await page.locator('#mine-map').waitFor();assert.equal(await page.locator('#mine-share').count(),0);
+if(await page.locator('[data-mine=real]').count())await page.locator('[data-mine=real]').click();
 await page.locator('[data-mine=end]').click();await page.locator('.mine-page a[href="#me"]').waitFor();
 const journal=await page.evaluate(async()=>(await(await fetch('/api/mine/history')).json()).walks);
 assert.equal(journal.length,1);assert.equal(journal[0].stops.length,2);
@@ -256,7 +258,8 @@ for(const [mode,intent] of [
  await page.context().setGeolocation({latitude:first[0],longitude:first[1],accuracy:8});
  await page.locator('.smart-start [data-action=start]').click({timeout:16000});
  await page.waitForFunction(async ()=>(await(await fetch('/api/bootstrap')).json()).trip.visited_poi_ids.length===1);
- await page.waitForFunction(()=>document.querySelector('.walk-arrival-overlay summary')?.textContent.includes('1'));
+ await page.waitForFunction(()=>document.querySelector('.itinerary-stop.past .stop-number svg'));
+ assert.equal(await page.locator('.walk-arrival-overlay,.map-arrival-history').count(),0);
  assert.equal(await page.locator('[data-action=manual-start],[data-mine=complete-classic],.arrival-card').count(),0);
  assert.ok(await page.locator('.walk-heading-title .show-walk-stop').isVisible());
  assert.equal(await page.locator('[data-mine=back-preview]').count(),0);

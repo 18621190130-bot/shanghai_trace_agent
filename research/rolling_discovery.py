@@ -89,23 +89,23 @@ def row_signature(row):
 
 
 class BudgetExhausted(ValueError):
-    def __init__(self):super().__init__('rolling_map_budget_exhausted')
+    def __init__(self,code='rolling_map_budget_exhausted'):super().__init__(code)
 
 
 class LimitedMaps:
     """Per-prefetch cap on provider calls (cache hits counted by the provider as 0)."""
-    def __init__(self,maps,limit):
-        self.base=maps;self.limit=limit;self.start=maps.calls
+    def __init__(self,maps,limit,error_code='rolling_map_budget_exhausted'):
+        self.base=maps;self.limit=limit;self.start=maps.calls;self.error_code=error_code
     @property
     def calls(self):return self.base.calls
     @property
     def used(self):return self.calls-self.start
     def __getattr__(self,name):
         fn=getattr(self.base,name)
-        if name not in ('nearby','polygon','walk','detail','search','convert'):
+        if name not in ('nearby','polygon','walk','detail','search','convert','search_around','services','assistant_detail'):
             return fn
         def limited(*args,**kw):
-            if self.used>=self.limit:raise BudgetExhausted()
+            if self.used>=self.limit:raise BudgetExhausted(self.error_code)
             return fn(*args,**kw)
         return limited
 
@@ -141,8 +141,9 @@ def spine_interval_minutes(s,start,end,direction=1):
     for leg in legs:
         line=leg.get('polyline',[])
         if not line:continue
-        if previous and distance({'lng':previous[0],'lat':previous[1]},{'lng':line[0][0],'lat':line[0][1]})>8:
-            return None
+        if previous:
+            gap=distance({'lng':previous[0],'lat':previous[1]},{'lng':line[0][0],'lat':line[0][1]})
+            if gap>0:lengths.append((gap,None if gap>8 else 0.))
         length=polyline_length(line);previous=line[-1]
         if length<=0:continue
         minutes=leg.get('minutes') if leg.get('status')=='verified' else None
@@ -196,7 +197,7 @@ class RollingWalkDiscovery(DiscoveryBundleMixin,WalkDiscovery):
         # its verified entrance and forward re-entry, not the old probe origin.
         row={**row,'location':row.get('entry') or row['location']}
         front=self.forward_progress(s)
-        if planned and front is not None and not kw.get('before_next'):
+        if planned and next_stop(s) and front is not None and not kw.get('before_next'):
             line,_,total=self.travel_geometry(s);direction=self.state(s)['direction']
             choices=[p for p in self.actual_plans(planned)
                      if p['timing'].get('direction')==direction and p['timing']['turn_m']>=front-20]
@@ -453,6 +454,7 @@ class RollingWalkDiscovery(DiscoveryBundleMixin,WalkDiscovery):
     def ready(self,s,manual,clock):
         if manual:return Discovery.ready(self,s,True,clock)
         if s.get('branch'):return 'branch_active'
+        if s.get('route_completion'):return 'route_finished'
         if not s.get('position'):return 'location_required'
         if not s.get('active_version'):return 'confirmed_route_required'
         if not s.get('active_discovery'):return 'disabled'
