@@ -13,7 +13,7 @@ from collections import Counter
 
 from src.services.opening_hours import parse_opening_intervals, shanghai_time
 from src.services.opening_hours_evaluator import OpeningHoursEvaluator
-from .lab_maps import ADJACENT, distance
+from .lab_maps import ADJACENT, CATEGORY_TYPES, distance
 
 
 @dataclass(frozen=True)
@@ -382,6 +382,8 @@ def long_detour_opt_in(text):
 
 
 def effective_relevance(category, prefs):
+    if category in prefs.get('exclude', []):
+        return 0.
     need = prefs.get('current_need') or []
     if category in need:
         return 1.
@@ -389,6 +391,8 @@ def effective_relevance(category, prefs):
         return .65 if need else 1.
     if prefs.get('adjacent', True) and any(category in ADJACENT.get(x, []) for x in prefs.get('include', [])):
         return .5
+    if not prefs.get('include') and not need and category in CATEGORY_TYPES:
+        return .65  # Open exploration: a neutral prior, not an explicit match.
     return 0.
 
 

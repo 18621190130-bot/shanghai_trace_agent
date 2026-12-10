@@ -264,6 +264,11 @@ def mount_mine(app,lab=None):
                 if s['revision']!=revision or tid in svc.busy:raise ValueError('stale_task_revision')
                 result=await run_in_threadpool(svc.fork_simulation,s,owner)
                 return ctx.send(200,public_task(result),cookie=token)
+            if action in ('prepare_walk','discard_preview') or (action=='preferences' and not data.get('text') and s['mine_status']!='walking'):
+                # These commands only persist local preview/discovery state. No
+                # model/map job is necessary, and the next click sees the same revision.
+                result=await run_in_threadpool(preview_state_edit,svc,tid,revision,action,data)
+                return ctx.send(200,public_task(result),cookie=token)
             if action in ('start','end','access_fix','start_search','start_place','discover','branch','position','chat','state','return','cancel_branch','arrive_node','complete_node') and not s.get('classic_trip_id') and not s.get('simulation_of') and (action in ('start','end','access_fix','start_search','start_place') or s.get('mine_status')=='walking'):
                 _,session=ctx.session()
                 if session.get('mine_task')!=tid:raise ValueError('inactive_walk')
@@ -272,6 +277,17 @@ def mount_mine(app,lab=None):
         except ValidationError:raise HTTPException(400,'invalid_input')
         except ValueError as exc:raise HTTPException(409,str(exc))
     app.include_router(router)
+
+
+def preview_state_edit(svc,tid,revision,action,data):
+    with svc.lock:
+        current=svc.store.get(tid)
+        if tid in svc.busy or current['revision']!=revision:
+            raise ValueError('stale_task_revision')
+        svc.dispatch(current,action,data)
+        current['job']=None
+        svc.store.save(current,revision)
+        return current
 
 
 def confirm_classic(svc,ctx,session,s,revision,proposal_id):

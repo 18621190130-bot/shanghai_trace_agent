@@ -16,6 +16,10 @@ from src.services.walking_route_service import WalkingRouteService
 from src.llm_client import LLMClientError
 from src.asgi_server import ASGIServer as ThreadingHTTPServer
 from web_server import handler_for
+from research.mine_service import MineLab
+from research.lab_service import Store
+from research.lab_import import Importer
+from tests.test_mine_verification import World
 
 def parse(**args):
     if 'invalid extraction' in args['user_text']:return {}
@@ -26,7 +30,9 @@ folder=tempfile.TemporaryDirectory()
 repo=POIRepository();client=Mock();client.structured_parse.side_effect=parse
 app=WebApplication(repository=repo,db_path=Path(folder.name)/'setup.sqlite3',
     entry=RouteEntryService(repo,client,walking_service=WalkingRouteService()))
-server=ThreadingHTTPServer(('127.0.0.1',8828),handler_for(app))
+lab=MineLab(Store(Path(folder.name)/'preview.sqlite3'),World(),importer=Importer(Path(folder.name)/'imports'),background_prefetch=False)
+asgi=handler_for(app);asgi.state.mine=lab
+server=ThreadingHTTPServer(('127.0.0.1',8828),asgi)
 thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
 code=r"""
 const {chromium}=require('playwright');const assert=require('node:assert/strict');
@@ -36,12 +42,15 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   const p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route('https://**/*',r=>r.abort());
   let submitted; p.on('request',r=>{if(r.url().endsWith('/api/generate'))submitted=r.postDataJSON();});
+  const continuePreview=async mode=>{await p.waitForSelector('.route-preview-page #mine-map');assert.equal(new URL(p.url()).hash,'#preview');
+   assert.match(await p.locator('.preview-source [aria-current=true]').innerText(),mode);assert.equal(await p.locator('#mine-adjust').isVisible(),false);
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await p.locator('[data-mine=start]').click();await p.waitForSelector('.smart-start');};
   await p.goto('http://127.0.0.1:8828/#plan');await p.waitForSelector('#setup-form');
   assert.equal(await p.locator('.interest-chips .selected').count(),0);
   assert.equal(await p.locator('[data-action=time][data-value="180"]').getAttribute('aria-pressed'),'true');
   await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.setup-field-error');
   await p.locator('[data-input=text]').fill('A quiet architectural walk for two hours.');
-  await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.smart-start');
+  await p.locator('#setup-form [type=submit]').click();await continuePreview('Plan for me');
   const walkSections=()=>p.locator('.walk-workspace > #route-itinerary > *').evaluateAll(els=>els.map(x=>x.className));
   const sharedSections=await walkSections();
   assert.ok(sharedSections.includes('route-heading')&&sharedSections.includes('itinerary-list'));
@@ -50,7 +59,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   await p.locator('[data-action=plan]').first().click();await p.waitForSelector('#setup-form');
   await p.locator('[data-action=time][data-value="240"]').click();
   await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('#clarify-form');
-  await p.locator('input[name=available_minutes]').first().check();await p.locator('#clarify-form [type=submit]').click();await p.waitForSelector('.smart-start');
+  await p.locator('input[name=available_minutes]').first().check();await p.locator('#clarify-form [type=submit]').click();await continuePreview('Plan for me');
   await p.locator('[data-action=plan]').first().click();await p.locator('[data-action=mode][data-value=places_in_mind]').click();
   await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.setup-field-error');
   const data=await p.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()));
@@ -73,7 +82,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   assert.ok(await p.locator('#place-picker [data-action=setup-poi][data-value=p28]').count());
   // Browsing a different zone cannot silently change selected requirements.
   assert.equal(await p.locator('.selected-places [data-value=p13]').count(),1);
-  await p.locator('#setup-form [type=submit]').click();await p.waitForSelector('.smart-start');
+  await p.locator('#setup-form [type=submit]').click();await continuePreview('Places in mind');
   assert.deepEqual(await walkSections(),sharedSections);
   assert.deepEqual(submitted.intent.must_go_poi_ids,['p13']);assert.equal(submitted.intent.preferred_zone,other.zone_id);
   await p.locator('[data-action=plan]').first().click();await p.locator('[data-action=mode][data-value=plan_for_me]').click();
@@ -101,4 +110,4 @@ env=os.environ.copy();env['NODE_PATH']=r'C:\Users\huawei\.cache\codex-runtimes\c
 try:
     result=subprocess.run(['node','-'],input=code,text=True,encoding="utf-8",env=env,timeout=180)
     if result.returncode:raise SystemExit(result.returncode)
-finally:server.shutdown();server.server_close();thread.join();app.database.conn.close();folder.cleanup()
+finally:server.shutdown();server.server_close();thread.join();lab.shutdown();app.database.conn.close();folder.cleanup()

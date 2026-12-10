@@ -7,10 +7,10 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from src.amap_category_mapping import AmapCategoryMapping
-from .lab_domain import Strict, active_stops, add_mention, evidence, pool_node
+from .lab_domain import Strict, planning_stops as active_stops, planning_next_stop as next_stop, add_mention, evidence, pool_node
 from .lab_maps import CATEGORY_TYPES, distance
 from .mine_verification import canonical, grounded_point, needs_verification, choose_entrance
-from .mine_walk import next_stop, usable_fix, business_time, geometry, project, route_point
+from .mine_walk import usable_fix, business_time, geometry, project, route_point
 from .serendipity import opening_at, rating_of
 
 
@@ -188,6 +188,14 @@ def resolve_anchor(lab,s,args):
 def remaining_corridor(s,radius):
     if not next_stop(s):return None
     line,ends=geometry(s)
+    if not line and s.get('mine_status')=='review':
+        # Search around the automatically verified imported original, not an
+        # unconfirmed AI proposal (and never synthesize a street geometry).
+        original=active_stops(s)
+        review=next((p for p in s['proposals'].values() if p['validation']['passed']
+                     and [x['node_id'] for x in p['stops']]==[x['node_id'] for x in original]),None)
+        if review:
+            line,ends=geometry({**s,'active_version':review['id'],'versions':[review]})
     if len(line)<2:return None
     # Use the last disposed route boundary and current projection, while
     # retaining the confirmed direction and avoiding already-walked streets.

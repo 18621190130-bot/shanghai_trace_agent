@@ -13,7 +13,7 @@ import time
 
 from .lab_discovery import Discovery, filter_candidate
 from .lab_domain import Validator, active_stops, digest, evidence, now, pool_node, update_node
-from .lab_maps import ADJACENT, distance
+from .lab_maps import ADJACENT, CATEGORY_TYPES, distance
 from .mine_walk import WalkDiscovery, business_time, geometry, project, route_point, usable_fix, next_stop, update_progress
 from .serendipity import early_value_filter, meal_period, time_context, score, value_filter, references, rerank
 from .discovery_bundle import DiscoveryBundleMixin
@@ -234,12 +234,16 @@ class RollingWalkDiscovery(DiscoveryBundleMixin,WalkDiscovery):
         return look
 
     def preferences(self,s,request_text=''):
-        prefs=super().preferences(s,request_text)
+        # Preserve the user's actual selection. The old fixed-window arm
+        # remains unchanged for historical comparison.
+        prefs=Discovery.preferences(self,s,request_text)
         # Nightlife is adjacent to dinner/art, not a mandatory interest.
         return prefs
 
     def categories(self,prefs):
-        cats=set(prefs['include'])
+        # An empty selection means open exploration, not no interest in any
+        # place. Continue through the same quality and diversity gates.
+        cats=set(prefs['include'] or CATEGORY_TYPES)
         if prefs.get('adjacent'):cats|={x for c in list(cats) for x in ADJACENT.get(c,[])}
         return sorted(cats-set(prefs['exclude']))
 

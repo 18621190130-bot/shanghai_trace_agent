@@ -25,10 +25,12 @@ test('guide preview presents its sequence and confirmation once',()=>{
  const stops=[{node_id:'a'}];
  const task={mine_status:'review',versions:[],proposals:{test:{id:'test',stops,validation:{passed:true,distance_m:1400,walking_minutes:20}}},original:stops,roles:[],nodes:{a:n},preferences:{include:[]}};
  const html=mineView({task,state:{screen:'plan',lang:'en'}});
- assert.match(html,/<header class="mine-heading"><h1>Your guide<\/h1><p>Wukang Road/);
+ assert.match(html,/<h1>Route Preview<\/h1>/);
+ assert.match(html,/<h2 class="preview-theme">Wukang Road · Street wander/);
+ assert.match(html,/data-preview-stop="a"/);
  assert.equal((html.match(/data-mine="confirm"/g)||[]).length,1);
- assert.match(html,/<div class="mine-start"><button[^>]+data-mine="confirm"/);
- assert.doesNotMatch(html,/<h2>Route preview/);
+ assert.match(html,/<div class="mine-start preview-actions">[^]*?<button[^>]+data-mine="confirm"/);
+ assert.doesNotMatch(html,/<details id="route-preview-adjust"[^>]*\bopen\b/);
  assert.match(html,/\(Optional\)/);
  const empty=mineView({state:{screen:'plan',lang:'en'}});
  assert.match(empty,/Choose files/);

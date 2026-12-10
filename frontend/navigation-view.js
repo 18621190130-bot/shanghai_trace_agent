@@ -3,7 +3,7 @@ import {icon} from './components.js';
 
 export function siteNavigation({state,t}){
  const zh=state.lang==='zh';
- const item=(page,desktop,mobile,symbol,extra='')=>`<a href="#${page}" class="nav-${page} ${extra}" ${page==='plan'?'data-action="plan"':''} ${state.screen===page?'aria-current="page"':''}>${icon(symbol)}<span class="nav-label-desktop">${e(desktop)}</span><span class="nav-label-mobile">${e(mobile)}</span></a>`;
+ const item=(page,desktop,mobile,symbol,extra='')=>`<a href="#${page}" class="nav-${page} ${extra}" ${page==='plan'?'data-action="plan"':''} ${state.screen===page||page==='plan'&&state.screen==='preview'?'aria-current="page"':''}>${icon(symbol)}<span class="nav-label-desktop">${e(desktop)}</span><span class="nav-label-mobile">${e(mobile)}</span></a>`;
  return `<nav aria-label="${e(t('menu'))}">
   ${item('explore',t('explore'),zh?'探索':'Explore','compass',state.screen==='curated'?'mobile-active':'')}
   ${item('curated',zh?'精选漫游':'Curated walks','','route')}

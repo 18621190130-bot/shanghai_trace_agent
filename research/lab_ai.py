@@ -113,7 +113,7 @@ class AI:
             {k:v for k,v in row.items() if k not in ('route_context','estimated_context','brand_hint','hours_observed_at','brand_observation')}
             for row in rows] if legacy else rows}
         if not legacy:
-            instruction+=('以值得探索而非顺路为目标。每条候选的estimated_context包括上海当前时间、估计到达时间、'
+            instruction+=('以值得探索而非顺路为目标。include 为空表示用户开放探索，没有明确的类别偏好；按真实体验价值和情境评估相关性，保留 matched_interests 为空，不能假称符合已选兴趣。每条候选的estimated_context包括上海当前时间、估计到达时间、'
                           '时段、到达营业状态及用户明确需求；到达时间只是初估，context_fit评估情境匹配，不代替营业核验。'
                           '识别大众连锁、本地特色品牌、独立商铺或未知。品牌词库brand_hint优先；品牌识别只是判断，'
                           'brand_name要来自真实名称或品牌属性，brand_evidence逐字引用name/brand/tags/type中的原始文字。'

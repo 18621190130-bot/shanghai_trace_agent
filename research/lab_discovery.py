@@ -22,9 +22,10 @@ LEGACY_LOOKAHEAD_WEIGHTS={'relevance':.35,'novelty':.20,'quality':.15,'timing':.
 
 
 def category_relevance(category,prefs):
+    if category in prefs.get('exclude',[]):return 0.
     if category in prefs['include']:return 1.
     if prefs.get('adjacent',True) and any(category in ADJACENT.get(x,[]) for x in prefs['include']):return .5
-    return 0.
+    return .65 if not prefs['include'] and category in CATEGORY_TYPES else 0.
 
 
 def filter_candidate(row,s,clock,prefs=None):
@@ -149,7 +150,7 @@ class Discovery:
         reason=self.ready(s,manual,clock)
         if reason:return {'status':reason,'items':[]}
         prefs=self.preferences(s,request_text)
-        cats=set(prefs['include'])
+        cats=set(prefs['include'] or CATEGORY_TYPES)
         if prefs.get('adjacent'):cats|={x for c in list(cats) for x in ADJACENT.get(c,[])}
         cats-=set(prefs['exclude'])
         if not cats:return {'status':'choose_interests','items':[]}

@@ -15,7 +15,10 @@ def stop_location(stop):
 
 def interests(tags):
     aliases={'local_food':['snack','restaurant'],'food':['snack','restaurant'],
-             'coffee':['cafe'],'coffee_and_dessert':['cafe','dessert'],'literature':['bookshop'],'shopping':['fashion','craft']}
+             'coffee':['cafe'],'coffee_and_dessert':['cafe','dessert'],'literature':['bookshop'],
+             'local_life':['snack','restaurant','craft'],'shopping':['fashion','craft'],'shopping_lifestyle':['fashion','craft'],
+             'modern_city':['architecture','photography'],'parks':['photography'],'waterfront':['photography'],'gardens':['photography'],
+             'industrial_heritage':['architecture'],'music':['art']}
     from research.lab_maps import CATEGORY_TYPES
     return list(dict.fromkeys(c for tag in tags for c in aliases.get(tag,[tag]) if c in CATEGORY_TYPES))
 
@@ -28,7 +31,7 @@ def sync_classic(lab,owner,trip):
                 WHERE o.owner=? AND json_extract(t.data,'$.classic_trip_id')=?
                 AND json_extract(t.data,'$.simulation_of') IS NULL LIMIT 1""",(owner,trip['trip_id'])).fetchone()
         s=lab.store.get(row[0]) if row else lab.owned_new(owner)
-        if s.get('classic_revision')==trip['state_revision'] or s['id'] in lab.busy:return s
+        if (s.get('classic_revision')==trip['state_revision'] and s.get('preview_schema')==1) or s['id'] in lab.busy:return s
         by_poi={n.get('classic_id'):n for n in s['nodes'].values() if n.get('classic_id')}
         found={}
         for stop in route['ordered_pois']:
@@ -88,18 +91,29 @@ def sync_classic(lab,owner,trip):
             s.pop('route_fix',None)
             lab.discovery.reset_route(s)
         if not s['original_sealed']:s.update(original=deepcopy(stops),original_sealed=True)
-        if not s.get('classic_trip_id'):s['preferences']['include']=interests(trip['current_intent'].get('interest_tags',[]))
+        intent=trip['current_intent']
+        planning_tags=list(dict.fromkeys(intent.get('interest_tags',[])+intent.get('culture_tags',[])+intent.get('experience_tags',[])))
+        if not s.get('classic_trip_id'):
+            s['preferences']['include']=interests(planning_tags)
+        s['planning_interests']=planning_tags
+        from research.lab_maps import CATEGORY_TYPES
+        s['preferences'].setdefault('route_exclude',deepcopy(s['preferences']['exclude']) if s.get('classic_trip_id') else [x for x in intent.get('avoid_tags',[]) if x in CATEGORY_TYPES])
+        if 'avoid_terms' in s['preferences']:s['preferences'].setdefault('route_avoid_terms',deepcopy(s['preferences']['avoid_terms']))
+        s['planning_constraints']={key:deepcopy(intent[key]) for key in ('avoid_poi_ids','avoid_tags','preferred_zone','travel_pace',
+            'willing_to_buy_tickets','allow_mode_downgrade','visit_mode_overrides','environment_preference','avoid_crowds') if key in intent}
         policy=trip.get('interaction_policy') or {}
         constraints=route.get('composition_diagnostics',{})
         walking_km=trip['current_intent'].get('max_walking_km')
         s['preferences'].update(target_minutes=trip['remaining_minutes'],
                                 hard_minutes=trip['remaining_minutes'] if policy.get('time_constraint_mode')=='hard' else None,
                                 max_walking_m=1000*walking_km if walking_km is not None else None,
+                                start_id=found.get(intent.get('start_poi_id')),
                                 destination_id=found.get(constraints.get('walk_destination_poi_id')),
                                 avoid_streets=constraints.get('walk_avoid_streets',[]))
         s.update(classic_trip_id=trip['trip_id'],classic_revision=trip['state_revision'],
                  classic_zone=route['selected_zone'],classic_visited=trip['visited_poi_ids'],
-                 planning_mode=trip['current_intent'].get('route_mode'),
+                 planning_mode=trip['current_intent'].get('route_mode'),preview_schema=1,
+                 curated_walk_id=trip.get('curated_walk_id'),
                  mine_status='walking' if trip['status']=='ACTIVE' else 'ready',
                  progress=done, current_node=found.get(trip['current_poi_id']))
         from research.mine_walk import sync_route_progress
@@ -166,10 +180,15 @@ def commit_classic(app,session,body):
     with session['lock']:
         trip=app.store.get(session['trip_id'])
         if trip.state_revision!=body['revision'] or trip.status not in ('PLANNED','ACTIVE'):raise ValueError('stale_state_conflict')
-        route=confirmed_route(body['task'],body['version'],trip)
+        route=deepcopy(confirmed_route(body['task'],body['version'],trip))
         intent=trip.current_intent
         intent['must_go_poi_ids']=[stop['poi_id'] for stop in route['ordered_pois'] if stop['must_go']]
+        route['request']['must_go_poi_ids']=list(intent['must_go_poi_ids'])
         constraints=body['version'].get('constraints',{})
+        if 'start_id' in constraints:
+            nid=constraints['start_id']
+            intent['start_poi_id']=body['task']['nodes'][nid].get('classic_id') if nid else None
+            route['request']['start_poi_id']=intent['start_poi_id']
         policy=trip.to_dict().get('interaction_policy') or {'time_constraint_mode':'soft','target_deadline':trip.original_minutes,'hard_deadline':None}
         if 'max_walking_m' in constraints:
             intent['max_walking_km']=constraints['max_walking_m']/1000

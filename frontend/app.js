@@ -50,7 +50,8 @@ Object.assign(mine,{
  classicStart:()=>navigation.panel(),
  walkWeather:()=>weatherContext(mine.weatherData?.id===mine.task?.id?mine.weatherData.data:state.reality?.weather,mine.weatherLoading===mine.task?.id),
  classicEnd:()=>dispatch('end'),
- syncClassicTrip:async()=>{const data=await api.bootstrap();applyBootstrap(data);state.realityKey=null;walkLocation.initialized=false;loadReality();},
+ syncClassicTrip:async()=>{const data=await api.bootstrap();applyBootstrap(data);state.realityKey=null;walkLocation.initialized=false;if(state.screen==='route')loadReality();},
+ backToPlanning:mode=>{selectPlanningMode(mode);navigate('plan');},
  onSettled:showSettlement,exploredIds
 });
 arrivals.onArrival=(id,source)=>{
@@ -62,6 +63,8 @@ arrivals.onArrival=(id,source)=>{
 function photo(id,cls=''){return imageSlot(resolvePoiImage(id,{manifest:state.imageManifest,curated:state.content?.pois,poi:getPoi(id),lang:state.lang}),name(id),cls,`poi-${id}`);}
 function announce(text){document.querySelector('#announcement').textContent=text;}
 function navigate(screen){state.error=null;state.entry=null;state.detail=null;if(location.hash===`#${screen}`){state.screen=screen;render();}else location.hash=screen;window.scrollTo({top:0});}
+function selectPlanningMode(mode){if(state.form.mode!==mode){state.forms[state.form.mode]=state.form;state.form=state.forms[mode]||newSetup(mode);}}
+const screens=['home','plan','preview','explore','curated','route','me'];
 
 function header(){return `<header class="site-header ${state.screen==='route'?'workspace-header':''}"><a class="wordmark" href="#home" aria-label="TraceMate · Home"><img src="/assets/brand.jpg" alt="">TraceMate<span class="brand-local">沪迹</span></a>${siteNavigation({state,t})}<div class="header-right"><button class="language-switch" data-action="language" aria-label="${e(t('language'))}"><span class="${state.lang==='en'?'current':''}">EN</span><span class="slash">/</span><span class="${state.lang==='zh'?'current':''}">${state.lang==='en'?'ZH':'中文'}</span></button></div></header>`;}
 function errorBanner(){return state.error?`<div class="error-banner ${state.screen==='plan'?'setup-error-banner':''}" role="alert"><span>${e(t(state.error))}</span><button data-action="clear-error" aria-label="${e(t('close'))}">${icon('close')}</button></div>`:'';}
@@ -152,9 +155,16 @@ function replaceApp(markup,workspace){
 }
 function render(){
  const showingSettlement=state.screen==='route'&&!!state.settlement;
- if(state.screen==='route'&&state.trip&&!showingSettlement)mine.attachClassic();
+ if((state.screen==='route'&&!showingSettlement||state.screen==='preview'&&mine.previewKind==='classic')&&state.trip)mine.attachClassic();
+ if(state.screen==='route'&&!showingSettlement&&mine.needsClassicPreview){mine.openClassicPreview(state.trip);return;}
+ if(state.screen==='route'&&!showingSettlement&&state.trip?.status==='PLANNED'&&!state.trip.curated_walk_id&&!mine.classic){
+  // A generated walk must finish preview before exposing Smart Start. Wait
+  // for its shared task, or return to the preview's retry surface.
+  if(mine.classicUnavailable===state.trip.trip_id+':'+state.trip.state_revision){mine.openClassicPreview(state.trip);mine.previewError=true;return;}
+  mine.suspend();walkLocation.stop();navigation.cancelGps?.();root.innerHTML=header()+generating();bind();return;
+ }
  if(mine.isActive()){
-  if(mine.classic&&mine.task.mine_status==='ready'&&!mine.task.simulation_of){
+  if(state.screen==='route'&&mine.classic&&mine.task.mine_status==='ready'&&!mine.task.simulation_of){
    navigation.sync();walkLocation.sync();
    if(state.userLocation)queueMicrotask(()=>mine.classicPosition(state.userLocation));
   }else {walkLocation.stop();navigation.cancelGps?.();}
@@ -198,7 +208,7 @@ async function dispatch(action,value){
  if(action.startsWith('nav-'))return navigation.action(action,value);
  if(action==='account-favorite'&&value?.startsWith('mine:'))return mine.toggleFavorite(value.slice(5));
  if(action==='open-saved-guide'){
-  try{const task=await mine.request('/tasks/'+value);mine.draft=task;state.form.mode='make_it_mine';navigate('plan');}
+  try{const task=await mine.request('/tasks/'+value);if(task.settlement?.id)await accountController.call('restore_record',{record_id:task.settlement.id});else{selectPlanningMode('make_it_mine');mine.openImportedPreview(task);}}
   catch{state.error='server_error';render();}return;
  }
  if(action==='arrival-history-place'){
@@ -208,10 +218,10 @@ async function dispatch(action,value){
  }
  if(action.startsWith('account-')){await accountController.action(action,value);return;}switch(action){
  case 'language':state.lang=state.lang==='en'?'zh':'en';localStorage.setItem('tracemate-language',state.lang);render();return;
- case 'plan':navigate('plan');return;
+ case 'plan':if(mine.draft?.original?.length||state.screen==='preview'&&mine.previewKind==='mine')mine.draft=null;navigate('plan');return;
  case 'replace-walk':{const body=state.modal.body;state.modal=null;await runGeneration(()=>api.generate(body));return;}
  case 'motion':state.motionPaused=!state.motionPaused;render();return;
- case 'mode':if(state.form.mode!==value){state.forms[state.form.mode]=state.form;state.form=state.forms[value]||newSetup(value);}state.error=null;state.entry=null;render();return;
+ case 'mode':selectPlanningMode(value);state.error=null;state.entry=null;render();return;
  case 'time':state.form.time=Number(value);markExplicit(state.form,'available_minutes');render();return;
  case 'pace':state.form.pace=value;markExplicit(state.form,'travel_pace');render();return;
  case 'interest':state.form.error=null;state.form.interests=state.form.interests.includes(value)?state.form.interests.filter(v=>v!==value):[...state.form.interests,value];render();return;
@@ -258,7 +268,7 @@ function selectPoi(id){if(id==='__entrance__'){map?.focus(id);return;}state.sele
 async function generate(){if(state.busy)return;const f=state.form,text=f.mode==='plan_for_me'?f.text.trim():'';f.error=setupError(f);if(f.error){render();document.querySelector('.setup-field-error')?.focus();return;}
  const intent={route_mode:f.mode,available_minutes:f.mode==='places_in_mind'?null:f.time,travel_pace:f.pace,preferred_zone:f.zone||null,interest_tags:f.mode==='plan_for_me'?f.interests:[],must_go_poi_ids:f.mode==='places_in_mind'?f.places:[]};
  const body={text,intent,explicit_fields:f.explicit};if(active()){state.modal={type:'replace',body:{...body,replace_active:true,expected_trip_id:state.trip.trip_id,expected_revision:state.trip.state_revision}};render();return;}await runGeneration(()=>api.generate(body));}
-async function runGeneration(call){if(mine.active&&mine.walk?.mine_status==='walking'&&!confirm(state.lang==='zh'?'用新路线替换当前漫游？':'Replace your current walk with a new route?'))return;state.busy=true;state.error=null;state.entry=null;state.detail=null;render();try{const result=await call();state.busy=false;if(result.entry?.status==='success'){mine.useClassic();state.settlement=null;state.trip=result.trip;state.turnResult=null;state.chatText='';state.walkChatPrompt='';state.walkChatError=false;state.walkChatOpen=false;state.selected=null;mapViewport=null;state.reality=null;state.realityKey=null;state.mobileView='map';state.sheetStop=52;navigate('route');loadReality();}else{state.entry=result.entry;render();}}catch(error){state.busy=false;state.error=error.code||'server_error';render();}announce(state.error?t(state.error):t('yourWalk'));}
+async function runGeneration(call){if(mine.active&&mine.walk?.mine_status==='walking'&&!confirm(state.lang==='zh'?'用新路线替换当前漫游？':'Replace your current walk with a new route?'))return;state.busy=true;state.error=null;state.entry=null;state.detail=null;render();try{const result=await call();state.busy=false;if(result.entry?.status==='success'){mine.useClassic();state.settlement=null;state.trip=result.trip;state.turnResult=null;state.chatText='';state.walkChatPrompt='';state.walkChatError=false;state.walkChatOpen=false;state.selected=null;mapViewport=null;state.reality=null;state.realityKey=null;state.mobileView='map';state.sheetStop=52;if(state.trip.curated_walk_id){navigate('route');loadReality();}else mine.openClassicPreview(state.trip);}else{state.entry=result.entry;render();}}catch(error){state.busy=false;state.error=error.code||'server_error';render();}announce(state.error?t(state.error):t('yourWalk'));}
 async function act(action,extra={}){if(state.busy)return;const revision=state.trip.state_revision;state.modal=null;state.busy=true;state.error=null;render();try{const result=await api.action({action,revision,...extra});state.busy=false;if(result.settlement){await showSettlement(result.settlement);return;}state.trip=result.trip;if(result.turn)state.turnResult=result.turn;if(result.replan&&!['success','no_change'].includes(result.replan.status)&&!result.replan.committed)state.error='replanFailed';state.realityKey=null;render();loadReality();}catch(error){state.busy=false;state.error=error.code||'server_error';if(error.code==='stale_state_conflict'){const data=await api.bootstrap();applyBootstrap(data);await mine.restore();}render();}}
 async function loadReality(force=false){if(state.settlement||!['PLANNED','ACTIVE'].includes(state.trip?.status))return;const key=`${state.trip.trip_id}:${state.trip.state_revision}`;if(!force&&state.realityKey===key)return;state.realityKey=key;const token=++realityRequest;state.realityBusy=true;if(state.screen==='route'&&!state.busy)render();try{const result=await api.reality(state.gps?{current_location:state.gps}:{});if(token!==realityRequest)return;state.reality=result;const point=result.weather?.resolved_location?.location;if(state.locatePending&&point?.coordinate_system==='GCJ02'){if(point.lat>=30&&point.lat<=32&&point.lng>=120&&point.lng<=123)state.userLocation={...point,...state.gpsMeta};else state.error='locationOutside';}}catch{if(token!==realityRequest)return;state.reality=null;state.error='contextError';}state.realityBusy=false;if(state.screen==='route'&&!state.busy)render();if(state.locatePending&&state.userLocation)map?.focus('__user__');state.locatePending=false;}
 async function loadNearby(){
@@ -274,7 +284,7 @@ function locate(){if(state.userLocation&&Date.now()-state.userLocation.timestamp
 function animateOrbit(){if(mobileCoverQuery.matches)return;const hero=document.querySelector('.hero'),cards=[...document.querySelectorAll('[data-orbit]')];const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const start=performance.now();function frame(time){const width=hero.clientWidth,height=hero.clientHeight,small=width<700;const elapsed=(state.motionPaused||reduced?0:(time-start)/110000)*Math.PI*2;cards.forEach((card,i)=>{const angle=i/cards.length*Math.PI*2+elapsed-Math.PI/2;const x=Math.cos(angle)*width*(small?.53:.46),y=Math.sin(angle)*height*(small?.40:.365);const rotate=Math.sin(angle*1.5+i)*7;card.style.transform=`translate(${width/2+x}px,${height/2+y-20}px) translate(-50%,-50%) rotate(${rotate}deg)`;});if(!state.motionPaused&&!reduced&&state.screen==='home')orbitFrame=requestAnimationFrame(frame);}frame(start);}
 
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.detail){dispatch('close-detail');}if(event.key==='Tab'&&state.detail){const panel=document.querySelector('.poi-detail'),items=[...panel.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"],summary')].filter(el=>!el.disabled&&el.getClientRects().length);if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items.at(-1)?.focus();}else if(!event.shiftKey&&document.activeElement===items.at(-1)){event.preventDefault();items[0]?.focus();}}});
-window.addEventListener('hashchange',()=>{const page=location.hash.slice(1);if(page==='how'){document.querySelector('#how')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}state.screen=['home','plan','explore','curated','route','me'].includes(page)?page:'home';state.detail=null;state.entry=null;state.error=null;render();if(state.screen==='route'&&state.trip)loadReality();if(state.screen==='me')refreshAccount();});
+window.addEventListener('hashchange',async()=>{const page=location.hash.slice(1);if(page==='how'){document.querySelector('#how')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}if(page==='plan'&&state.screen==='preview'&&mine.previewKind==='mine')mine.draft=null;state.screen=screens.includes(page)?page:'home';state.detail=null;state.entry=null;state.error=null;if(state.screen==='preview')await mine.restorePreview();if(location.hash.slice(1)!==page)return;render();if(state.screen==='route'&&state.trip&&!mine.needsClassicPreview)loadReality();if(state.screen==='me')refreshAccount();});
 
 function serviceName(p){if(state.lang==='zh')return p.name;const value=p.name_en||p.name;if(!hasCJK(value))return value;const latin=value.replace(/[\u3400-\u9fff]+/gu,' ').replace(/[（）]/g,' ').trim();return latin&&/[a-z]/i.test(latin)?latin:`${t(p.primary_category)} · ${t('nameEnglishUnavailable')}`;}
 function exploredIds(){try{const a=JSON.parse(localStorage.getItem('tracemate-explored')||'[]');return Array.isArray(a)?a.filter(id=>pois().some(p=>p.id===id)):[];}catch{return [];}}
@@ -321,7 +331,7 @@ async function sendTurn(body){if(state.busy)return;const requestTrip=state.trip.
  if(body.text){state.walkChatPrompt=body.text;state.chatText='';state.turnResult=null;}
  state.walkChatError=false;state.modal=null;state.turnBusy=true;state.busy=true;state.error=null;render();try{const result=await api.turn({revision:state.trip.state_revision,...body});if(state.trip.trip_id!==requestTrip){state.turnBusy=false;state.busy=false;render();return;}state.turnBusy=false;state.trip=result.trip;state.turnResult=result.turn;state.realityKey=null;state.busy=false;mapViewport=null;render();loadReality();}catch(error){state.turnBusy=false;state.busy=false;state.walkChatError=true;if(body.text&&!state.chatText)state.chatText=body.text;state.error=error.code||'server_error';if(error.code==='stale_state_conflict')state.trip=(await api.bootstrap()).trip;render();}}
 
-async function boot(){try{const [data,content,images,curated]=await Promise.all([api.bootstrap(),api.content(),fetch('/api/poi-images').then(r=>r.ok?r.json():null).catch(()=>null),api.curated().catch(()=>({walks:[]}))]);state.curated=curated.walks;state.imageManifest=images;state.content=content;applyBootstrap(data);await mine.restore();const page=location.hash.slice(1)||'home';state.screen=['home','plan','explore','curated','route','me'].includes(page)?page:'home';state.error=null;render();if(state.screen==='route'&&state.trip)loadReality();if(state.screen==='me')refreshAccount();}catch{root.innerHTML=header()+`<main id="main" class="result-page"><h1>${e(t('errorTitle'))}</h1><p>${e(t('networkError'))}</p>${button(t('retry'),'retry-bootstrap')}</main>`;bind();}}
+async function boot(){try{const [data,content,images,curated]=await Promise.all([api.bootstrap(),api.content(),fetch('/api/poi-images').then(r=>r.ok?r.json():null).catch(()=>null),api.curated().catch(()=>({walks:[]}))]);state.curated=curated.walks;state.imageManifest=images;state.content=content;applyBootstrap(data);await mine.restore();const page=location.hash.slice(1)||'home';state.screen=screens.includes(page)?page:'home';if(state.screen==='preview')await mine.restorePreview();state.error=null;render();if(state.screen==='route'&&state.trip&&!mine.needsClassicPreview)loadReality();if(state.screen==='me')refreshAccount();}catch{root.innerHTML=header()+`<main id="main" class="result-page"><h1>${e(t('errorTitle'))}</h1><p>${e(t('networkError'))}</p>${button(t('retry'),'retry-bootstrap')}</main>`;bind();}}
 boot();
 
 function extraModal(){return `<dialog id="action-dialog" aria-labelledby="modal-title"><div class="dialog-top">${iconButton('close',t('close'),'close-modal')}</div><h2 id="modal-title">${e(t('replaceTitle'))}</h2><p>${e(t('replaceCopy'))}</p><div class="dialog-actions">${button(t('cancel'),'close-modal','secondary')}${button(t('replaceWalk'),'replace-walk')}</div></dialog>`;}

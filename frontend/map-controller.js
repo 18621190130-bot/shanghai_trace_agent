@@ -3,16 +3,19 @@ import {serviceIcon,visibleServices} from './service-markers.js';
 import {SDKMapController} from './amap-sdk.js';
 import {project,unproject,escapeHTML as e,poiName} from './lib.js';
 import {icon} from './components.js';
+import {routeFitPoints,fitRouteViewport} from './map-fit.js';
 export class MapController {
- constructor(host,{stops=[],legs=[],nearby=[],catalogue=[],lang='en',t,live=false,jsKey='',userLocation=null,entrance=null,selected=null,onSelect,onHover,onLocate,viewport=null,guidance=null,discoveryPreview=[],pickPoint=false,onPoint,heading=null}) {
-  if(jsKey)return new SDKMapController(host,{stops,legs,nearby,catalogue,lang,t,live,jsKey,userLocation,entrance,selected,onSelect,onHover,onLocate,viewport,guidance,discoveryPreview,pickPoint,onPoint,heading});
+ constructor(host,{stops=[],legs=[],nearby=[],catalogue=[],lang='en',t,live=false,jsKey='',userLocation=null,entrance=null,selected=null,onSelect,onHover,onLocate,viewport=null,guidance=null,discoveryPreview=[],pickPoint=false,onPoint,heading=null,routePreview=false}) {
+  if(jsKey)return new SDKMapController(host,{stops,legs,nearby,catalogue,lang,t,live,jsKey,userLocation,entrance,selected,onSelect,onHover,onLocate,viewport,guidance,discoveryPreview,pickPoint,onPoint,heading,routePreview});
   if(lang==='en')live=false;
-  Object.assign(this,{host,stops,legs,nearby,catalogue,lang,t,live,userLocation,entrance,selected,onSelect,onHover,onLocate,guidance,discoveryPreview,pickPoint,onPoint,heading});
+  Object.assign(this,{host,stops,legs,nearby,catalogue,lang,t,live,userLocation,entrance,selected,onSelect,onHover,onLocate,guidance,discoveryPreview,pickPoint,onPoint,heading,routePreview});
   this.center=viewport?.center||[121.47,31.23];this.zoom=viewport?.zoom||13;this.failed=viewport?.failed||false;
   this.host.innerHTML=`<div class="map-surface" tabindex="0" role="region" aria-label="${e(t('map'))}"><img class="basemap" alt="" hidden><svg class="map-lines" aria-hidden="true"></svg><div class="map-markers"></div><div class="map-state" role="status"></div></div>
-  <div class="map-top-label"><span class="map-dot"></span>${e(t('location'))}</div><div class="map-controls">${[['plus','zoomIn'],['minus','zoomOut'],['fit','fitRoute'],['location','locate']].map(([ico,label])=>`<button aria-label="${e(t(label))}" title="${e(t(label))}" data-map="${ico}">${icon(ico)}</button>`).join('')}</div><div class="map-legend"><span></span>${e(t(legs.some(l=>l.status==='AVAILABLE')?'mapReal':'mapEstimate'))}</div><small class="map-attribution">${e(t('mapAttribution'))}</small>`;
+  <div class="map-top-label"><span class="map-dot"></span>${e(t('location'))}</div><div class="map-controls">${[['plus','zoomIn'],['minus','zoomOut'],['fit','fitRoute'],...(!routePreview?[['location','locate']]:[])].map(([ico,label])=>`<button aria-label="${e(t(label))}" title="${e(t(label))}" data-map="${ico}">${icon(ico)}</button>`).join('')}</div><div class="map-legend"><span></span>${e(t(legs.some(l=>l.status==='AVAILABLE')?'mapReal':'mapEstimate'))}</div><small class="map-attribution">${e(t('mapAttribution'))}</small>`;
   this.surface=host.querySelector('.map-surface');this.markerLayer=host.querySelector('.map-markers');this.img=host.querySelector('img');this.lines=host.querySelector('svg.map-lines');
-  this.resize=new ResizeObserver(()=>{if(!this.width){this.measure();if(!viewport)this.fit(false);}this.measure();this.draw();this.loadBase();});this.resize.observe(host);
+  this.resize=new ResizeObserver(()=>{const width=this.width,height=this.height;this.measure();
+   if(!width&&!viewport||this.routePreview&&(width!==this.width||height!==this.height))this.fit(false);
+   else this.draw();this.loadBase();});this.resize.observe(host);
   host.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{const a=b.dataset.map;if(a==='location')return this.onLocate?.();if(a==='fit')this.fit();else {this.zoom=Math.max(10,Math.min(17,this.zoom+(a==='plus'?1:-1)));this.draw();this.loadBase();}});
   this.surface.onpointerdown=event=>{if(event.target.closest('button'))return;if(this.pickPoint){const rect=this.surface.getBoundingClientRect(),c=project(...this.center,this.zoom),p=unproject(c[0]+(event.clientX-rect.left)*this.width/rect.width-this.width/2,c[1]+(event.clientY-rect.top)*this.height/rect.height-this.height/2,this.zoom);this.onPoint?.({lng:p[0],lat:p[1],coordinate_system:'GCJ02'});return;}this.drag={x:event.clientX,y:event.clientY,center:project(...this.center,this.zoom)};this.surface.setPointerCapture(event.pointerId);};
   this.surface.onpointermove=event=>{if(!this.drag)return;const x=(event.clientX-this.drag.x)*this.width/host.clientWidth,y=(event.clientY-this.drag.y)*this.height/host.clientHeight;this.center=unproject(this.drag.center[0]-x,this.drag.center[1]-y,this.zoom);this.img.style.transform=`translate(${event.clientX-this.drag.x}px,${event.clientY-this.drag.y}px)`;this.draw();};
@@ -23,16 +26,19 @@ export class MapController {
  update(options){const old=JSON.stringify(this.guidance);Object.assign(this,options);this.measure();this.draw();if(this.guidance&&old!==JSON.stringify(this.guidance)){const r=this.guidance;if(!r.origin||!r.destination)return;this.center=[(r.origin.lng+r.destination.lng)/2,(r.origin.lat+r.destination.lat)/2];for(let z=16;z>=10;z--){const a=project(r.origin.lng,r.origin.lat,z),b=project(r.destination.lng,r.destination.lat,z);this.zoom=z;if(Math.abs(a[0]-b[0])<this.width*.6&&Math.abs(a[1]-b[1])<this.height*.6)break;}this.draw();this.loadBase();}}
  measure(){this.width=Math.max(100,Math.min(1024,this.host.clientWidth));this.height=Math.max(100,Math.min(1024,this.host.clientHeight));}
  points(){return this.stops.map((s,i)=>{const p=this.catalogue.find(p=>p.id===s.poi_id);const coords=s.estimated_coordinates||p?.coordinates;return coords?{id:s.poi_id,coords:[coords[1],coords[0]],number:i+1,name:poiName(p||s,this.lang)}:null;}).filter(Boolean);}
- fit(load=true){const points=this.points();
-  if(['route_proposal','start_access'].includes(this.guidance?.kind))for(const leg of this.guidance.segments){
-   if(leg.polyline?.length)points.push({coords:leg.polyline[0]},{coords:leg.polyline.at(-1)});
-  }
-  if(!points.length)return;this.measure();const xs=points.map(p=>p.coords[0]),ys=points.map(p=>p.coords[1]);this.center=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];this.zoom=16;
-  for(let z=16;z>=10;z--){const p=points.map(p=>project(...p.coords,z)),dx=Math.max(...p.map(a=>a[0]))-Math.min(...p.map(a=>a[0])),dy=Math.max(...p.map(a=>a[1]))-Math.min(...p.map(a=>a[1]));if(dx<this.width*.64&&dy<this.height*.64){this.zoom=z;break;}}
+ fit(load=true){
+  const extra=['route_proposal','start_access'].includes(this.guidance?.kind)?this.guidance.segments:[];
+  const points=routeFitPoints(this.stops,this.catalogue,this.legs,extra);
+  this.fitPoints(points,load);
+ }
+ fitPoints(points,load=true){
+  this.measure();const view=fitRouteViewport(points.map(p=>Array.isArray(p)?p:[p.lng,p.lat]),this.width,this.height);if(!view)return;
+  Object.assign(this,view);
   this.draw();if(load)this.loadBase();
  }
  pos(point){const c=project(...this.center,this.zoom),p=project(...(Array.isArray(point)?point:[point.lng,point.lat]),this.zoom);return [p[0]-c[0]+this.width/2,p[1]-c[1]+this.height/2];}
  draw(){if(!this.width)return;this.lines.setAttribute('viewBox',`0 0 ${this.width} ${this.height}`);this.lines.setAttribute('preserveAspectRatio','none');
+  if(this.routePreview)this.host.querySelector('.map-legend').innerHTML=`<span></span>${e(this.t(this.legs.length&&this.legs.every(l=>l.status==='AVAILABLE')?'mapReal':'mapEstimate'))}`;
   this.lines.innerHTML=this.legs.map(leg=>{let points=leg.status==='AVAILABLE'?leg.polyline:null;const fallback=!points?.length;if(fallback&&leg.origin&&leg.destination)points=[[leg.origin.lng,leg.origin.lat],[leg.destination.lng,leg.destination.lat]];
     if(!points?.length)return '';return `<polyline points="${points.map(p=>this.pos(p).join(',')).join(' ')}" class="route-line ${fallback?'estimated':''} ${leg.to_poi_id===this.selected?'selected':''}"/>`;}).join('');
   if(this.guidance?.availability==='AVAILABLE')this.lines.innerHTML+=this.guidance.segments.filter(s=>s.polyline?.length).map(s=>`<polyline class="guidance-line ${this.guidance.kind}" points="${s.polyline.map(p=>this.pos(p).join(',')).join(' ')}"/>`).join('');

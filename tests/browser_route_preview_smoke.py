@@ -1,0 +1,182 @@
+"""Real Chrome layout/client acceptance with isolated, replayed backend states.
+
+Requests are fulfilled in the browser; this does not require a loopback server,
+real account, Amap key, or live model. Backend behavior is asserted separately
+in test_route_preview.py using the same planner and tool-call fixtures.
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from research.mine_service import public_task
+from tests.test_route_preview import RoutePreviewTests
+
+
+def states():
+    test=RoutePreviewTests();test.setUp()
+    try:
+        empty=test.app.bootstrap(test.app.session()[1]);out={'empty':empty,'modes':{}}
+        empty['capabilities'].update(live_world=False,map_js_key='')
+        for mode in ('plan_for_me','places_in_mind','make_it_mine'):
+            session,s,trip=test.prepare(mode)
+            initial=public_task(s)
+            s=test.adjust(s,'把起点换成测试新增起点');adjusted=public_task(s)
+            s=test.confirm(session,s,s['assistant_proposal'])
+            out['modes'][mode]={'initial':initial,'adjusted':adjusted,'confirmed':public_task(s),
+                'trip':trip,'confirmedTrip':test.app.current_trip(session) if trip else None}
+        return out
+    finally:test.doCleanups()
+
+
+SCRIPT=r'''
+const fs=require('node:fs');const path=require('node:path');const assert=require('node:assert/strict');
+const {chromium}=require('./research/node_modules/playwright');
+const fixture=JSON.parse(fs.readFileSync(process.env.PREVIEW_FIXTURE,'utf8'));
+const frontend=path.resolve('frontend'),base='http://tracemate-preview.test';
+const clone=x=>structuredClone(x);
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp'};
+(async()=>{
+ const browser=await chromium.launch({channel:process.env.PREVIEW_BROWSER||'chrome',headless:true});
+ try{
+  for(const mode of Object.keys(fixture.modes)){
+   const spec=fixture.modes[mode],boot=clone(fixture.empty),errors=[],requests=[];
+   let task=null;
+   function restoreTask(key){
+    const old=task;task=clone(spec[key]);
+    if(old){for(const k of ['include','exclude','adjacent','willing_detour'])task.preferences[k]=old.preferences[k];task.active_discovery=old.active_discovery;task.revision=Math.max(task.revision,old.revision+1);}
+   }
+   function responseTask(){return {...task,current_classic_trip:boot.trip?.trip_id||null,current_mine_task:boot.mine_task||null};}
+   const context=await browser.newContext({viewport:{width:1440,height:980}});
+   await context.route('**/*',async route=>{
+    const url=new URL(route.request().url());if(url.origin!==base)return route.abort();
+    const p=url.pathname,body=route.request().method()==='POST'?route.request().postDataJSON():null;
+    const send=(value,status=200)=>route.fulfill({status,json:value});
+    if(p==='/api/bootstrap')return send(boot);
+    if(p==='/api/curated')return send({walks:[]});
+    if(p==='/api/poi-images')return send({});
+    if(p==='/api/generate'){
+     assert.equal(body.intent.route_mode,mode);boot.trip=clone(spec.trip);restoreTask('initial');requests.push('generate');
+     return send({entry:{status:'success'},trip:boot.trip});
+    }
+    if(p==='/api/mine/classic'){
+     assert.equal(body.trip_id,boot.trip.trip_id);if(!task)restoreTask('initial');return send(responseTask());
+    }
+    if(p==='/api/mine/tasks'&&body){restoreTask('initial');return send(responseTask());}
+    if(p==='/api/mine/history')return send({walks:[],favorites:[]});
+    if(p.startsWith('/api/mine/tasks/')){
+     const action=p.split('/')[5];
+     if(action==='weather')return send({status:'unavailable'});
+     if(!action)return send(responseTask());
+     if(action==='import'){requests.push('import');return send(responseTask());}
+     if(action==='preferences'){
+      requests.push('preferences');assert.equal(body.revision,task.revision);Object.assign(task.preferences,{include:body.include,exclude:body.exclude,adjacent:body.adjacent,willing_detour:body.willing_detour});task.active_discovery=body.enabled;task.revision++;return send(responseTask());
+     }
+     if(action==='preview_adjust'){
+      assert.equal(body.revision,task.revision);assert.match(body.text,/测试新增起点/);requests.push(action);restoreTask('adjusted');return send(responseTask());
+     }
+     if(action==='confirm'){
+      assert.equal(body.proposal_id,task.assistant_proposal);assert.equal(body.revision,task.revision);requests.push(action);restoreTask('confirmed');
+      if(spec.confirmedTrip)boot.trip=clone(spec.confirmedTrip);return send(responseTask());
+     }
+     if(action==='prepare_walk'){
+      assert.equal(body.revision,task.revision);assert.equal(task.active_discovery,false);assert.deepEqual(task.preferences.include,['bookshop']);requests.push(action);
+      task.preview_confirmed_version=task.active_version;task.revision++;return send(responseTask());
+     }
+     if(action==='activate'){boot.mine_task=task.id;boot.trip=null;requests.push(action);return send({active:task.id});}
+     if(action==='discovery-ui')return send({saved:true});
+     if(action==='access'||action==='access_fix'||action==='position')return send(responseTask());
+     return send({error:'unhandled_fixture_command'},409);
+    }
+    if(p==='/api/reality')return send({weather:{status:'unavailable'}});
+    if(p.startsWith('/api/'))return send({error:'unavailable'},409);
+    const file=path.resolve(frontend,'.'+(p==='/'?'/index.html':decodeURIComponent(p)));
+    if(!file.startsWith(frontend+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:'Not found'});
+    return route.fulfill({status:200,body:fs.readFileSync(file),contentType:types[path.extname(file)]||'application/octet-stream'});
+   });
+   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
+   await page.addInitScript(()=>{
+    navigator.geolocation.getCurrentPosition=(_ok,err)=>setTimeout(()=>err({code:1}),0);
+    navigator.geolocation.watchPosition=(_ok,err)=>{setTimeout(()=>err({code:1}),0);return 1;};
+    navigator.geolocation.clearWatch=()=>{};
+   });
+   await page.goto(base+'/#plan');await page.locator('[data-action=mode][data-value='+mode+']').click();
+   if(mode==='make_it_mine'){
+    await page.locator('#mine-share').fill('isolated guide fixture');await page.locator('[data-mine=import]').click();
+   }else{
+    if(mode==='plan_for_me')await page.locator('[data-action=interest][data-value=architecture]').click();
+    else{
+     const place=boot.pois.find(x=>x.id==='p28');await page.locator('[data-input=query]').fill(place.name_zh);await page.locator('[data-action=place][data-value=p28]').click();
+    }
+    await page.locator('#setup-form [type=submit]').click();
+   }
+   await page.locator('.route-preview-page #mine-map').waitFor();assert.equal(new URL(page.url()).hash,'#preview');
+   assert.equal(await page.locator('#mine-adjust').isVisible(),false);
+   assert.equal(await page.locator('.preview-source [aria-current=true]').count(),1);
+   const stops=()=>page.locator('[data-preview-stop]').evaluateAll(els=>els.map(el=>el.dataset.previewStop));
+   const initialStops=await stops();
+   assert.ok(initialStops.length>=2);
+   const fit=()=>page.waitForFunction(()=>{
+    const host=document.querySelector('#mine-map'),box=host.getBoundingClientRect(),ids=[...document.querySelectorAll('[data-preview-stop]')].map(el=>el.dataset.previewStop);
+    return ids.length>0&&ids.every(id=>{const marker=host.querySelector('[data-marker="'+id+'"]');if(!marker)return false;const r=marker.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom;});
+   });
+   const align=async()=>{
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    const heading=await page.locator('.preview-heading').boundingBox(),workspace=await page.locator('.preview-workspace').boundingBox();
+    assert.ok(Math.abs(heading.x-workspace.x)<2,'Heading and workspace must share the left edge');
+   };
+   for(const width of [1440,440,320]){
+    await page.setViewportSize({width,height:980});await align();await fit();
+    const rail=page.locator('[data-preview-timeline]');
+    if(await rail.evaluate(el=>el.scrollWidth>el.clientWidth+1)){
+     await page.locator('[data-preview-scroll="1"]').click();await page.waitForFunction(()=>document.querySelector('[data-preview-timeline]').scrollLeft>0);
+    }
+    await page.screenshot({path:path.join(process.env.PREVIEW_SCREENSHOTS,mode+'-'+width+'.png'),fullPage:true});
+   }
+   await page.locator('[data-mine=preview-interests]').click();await page.waitForFunction(()=>document.querySelector('.preview-workspace').dataset.sheet==='88');
+   await page.locator('.sheet-handle').press('ArrowDown');
+   await page.setViewportSize({width:1440,height:980});
+   await page.locator('[data-preview-stop]').nth(1).click();
+   assert.equal(await page.locator('[data-preview-stop]').nth(1).getAttribute('aria-pressed'),'true');
+   const id=initialStops[1];assert.ok(await page.locator('[data-marker="'+id+'"].selected').count());
+   await page.locator('[data-action=language]').click();assert.match(await page.locator('.preview-heading h1').innerText(),/路线预览/);await align();
+   await page.locator('[data-action=language]').click();
+   // Actual checkbox handlers persist each edit; nothing changes the spine.
+   for(const input of await page.locator('[name=mine-interest]').all()){
+    const desired=await input.getAttribute('value')==='bookshop';if(await input.isChecked()!==desired)await input.setChecked(desired);
+   }
+   await page.locator('#mine-active').uncheck();await page.waitForFunction(()=>!document.querySelector('#mine-active').checked);
+   await page.waitForTimeout(300);assert.deepEqual(await stops(),initialStops);
+   assert.deepEqual(task.preferences.include,['bookshop']);assert.equal(task.active_discovery,false);
+   await page.locator('#route-preview-adjust summary').click();await page.locator('#mine-adjust').fill('把起点换成测试新增起点');
+   await page.locator('[data-mine=improve]').click();await page.locator('.preview-change-note').waitFor();await fit();
+   const revisedStops=await stops();assert.notEqual(revisedStops[0],initialStops[0]);assert.deepEqual(revisedStops.slice(1),initialStops.slice(1));
+   assert.equal(await page.locator('[data-mine=start]').count(),0);
+   await page.reload();await page.locator('.preview-change-note').waitFor();assert.deepEqual(await stops(),revisedStops);
+   assert.equal(await page.locator('#mine-active').isChecked(),false);
+   await page.locator('[data-mine=confirm]').click();await page.locator('[data-mine=start]').waitFor();
+   await page.locator('[data-mine=start]').click();await page.locator('.smart-start').waitFor();
+   assert.equal(new URL(page.url()).hash,'#route');assert.equal(await page.locator('.route-preview-page').count(),0);
+   assert.ok(requests.includes('preview_adjust')&&requests.includes('confirm')&&requests.includes('prepare_walk'));
+   if(mode==='make_it_mine')assert.ok(requests.includes('activate'));
+   await page.locator('[data-mine=back-preview]').click();await page.locator('.route-preview-page #mine-map').waitFor();
+   await page.locator(mode==='make_it_mine'?'[data-mine=new]':'[data-mine=back-planning]').click();
+   await page.locator(mode==='make_it_mine'?'#mine-share':'#setup-form').waitFor();
+   assert.equal(new URL(page.url()).hash,'#plan');assert.equal(await page.locator('[data-action=mode][data-value='+mode+']').getAttribute('aria-pressed'),'true');
+   assert.deepEqual(errors,[]);console.log('PASS browser '+mode+' · 1440/440/320 · EN/ZH · map focus · AI preview · reload · preferences · Smart Start');
+   await context.close();
+  }
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exit(1)});
+'''
+
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory() as tmp:
+        fixture=Path(tmp)/'preview.json';fixture.write_text(json.dumps(states(),ensure_ascii=False),encoding='utf-8')
+        screenshots=ROOT/'.runtime/research/route-preview-smoke';screenshots.mkdir(parents=True,exist_ok=True)
+        env={**os.environ,'PREVIEW_FIXTURE':str(fixture),'PREVIEW_SCREENSHOTS':str(screenshots)}
+        subprocess.run(['node','-'],input=SCRIPT,text=True,encoding='utf-8',cwd=ROOT,env=env,check=True,timeout=180)

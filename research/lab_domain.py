@@ -74,14 +74,14 @@ def update_node(s,n,status):
 def fingerprint(s):
     return digest({k:s[k] for k in ('nodes','pool_revision','preference_revision','preferences','active_version','progress','date','position')})
 
-ROUTE_LIMITS=('hard_minutes','target_minutes','max_walking_m','destination_id','avoid_streets')
+ROUTE_LIMITS=('hard_minutes','target_minutes','max_walking_m','start_id','destination_id','avoid_streets')
 
 
 def proposal_fingerprint(s,stops):
-    ids={x['node_id'] for x in [*active_stops(s),*stops]}
+    ids={x['node_id'] for x in [*planning_stops(s),*stops]}
     ids.update(anchor for nid in tuple(ids) for anchor in s['nodes'].get(nid,{}).get('spatial',{}).get('anchor_ids',[]))
     prefs=s['preferences']
-    constraint_keys=(*ROUTE_LIMITS,'unresolved_constraints')
+    constraint_keys=(*(k for k in ROUTE_LIMITS if k!='start_id' or prefs.get(k) is not None),'unresolved_constraints')
     return digest({'active':s['active_version'],'progress':s['progress'],'reached':s.get('arrived_nodes',[]),'date':s['date'],
         'constraints':{k:prefs.get(k) for k in constraint_keys},
         'exclude':prefs.get('route_exclude',prefs.get('exclude')), 'avoid':prefs.get('route_avoid_terms',prefs.get('avoid_terms')),
@@ -90,6 +90,15 @@ def proposal_fingerprint(s,stops):
 
 def active_stops(s):
     return next((deepcopy(v['stops']) for v in s['versions'] if v['id']==s['active_version']),[])
+
+
+def planning_stops(s):
+    """The imported, unconfirmed original is reviewable, never a live walk."""
+    return active_stops(s) or (deepcopy(s['original']) if s.get('mine_status')=='review' else [])
+
+
+def planning_next_stop(s):
+    return next((x for x in planning_stops(s) if x['node_id'] not in s['progress']),None)
 
 
 def apply_operations(s,operations):
@@ -203,7 +212,7 @@ class Validator:
     def validate(self,s,stops,avoid_segments=(),constraints=None,start_from_position=False):
         errors=[];warnings=[];legs=[];total_walk=0.;total_distance=0.;stay=0.;previous=None;seen=[]
         prior=None
-        current=active_stops(s)
+        current=planning_stops(s)
         existing_pairs={(a['node_id'],b['node_id']) for a,b in zip(current,current[1:])}
         old_version=next((v for v in s['versions'] if v['id']==s['active_version']),None)
         old_legs={(x['to_node'],x['kind']):x for x in (old_version or {}).get('validation',{}).get('legs',[])}
@@ -247,6 +256,7 @@ class Validator:
                     elif not event['value']['start']<=s['date']<=event['value']['end']:error('event_not_active',nid)
             if nid not in progress and n['attributes'].get('open_status',{}).get('value')=='closed':error('known_closed',nid)
             if nid not in progress and n['attributes'].get('category',{}).get('value') in s['preferences'].get('route_exclude',s['preferences'].get('exclude',[])):error('excluded_category',nid)
+            if nid not in progress and n.get('classic_id') in s.get('planning_constraints',{}).get('avoid_poi_ids',[]) and not n.get('must_go'):error('excluded_place',nid)
             fact_name=n['attributes'].get('name',{}).get('value',n['name'])
             if nid not in progress and any(t.casefold() in fact_name.casefold() for t in s['preferences'].get('route_avoid_terms',s['preferences'].get('avoid_terms',[]))):error('explicit_term_excluded',nid)
             if n['attributes'].get('opening_hours',{}).get('status')!='known':warnings.append(dict(code='opening_unknown',node_id=nid))
@@ -291,6 +301,8 @@ class Validator:
         required=constraints.get('required',[x['node_id'] for x in current if s['nodes'][x['node_id']].get('must_go')])
         for nid in required:
             if nid not in seen:error('must_go_removed',nid)
+        if limits['start_id'] and not progress and (not seen or seen[0]!=limits['start_id']):
+            error('specified_start_changed',limits['start_id'])
         if limits['destination_id'] and (not seen or seen[-1]!=limits['destination_id']):
             error('specified_destination_changed',limits['destination_id'])
         incomplete=any(w['code']=='area_internal_distance_unknown' for w in warnings)
@@ -336,7 +348,7 @@ class Validator:
                              start_from_position=p.get('origin')=='walk_assistant_request')
         if not result['passed']:raise ValueError('validation_failed')
         if 'required' in constraints:
-            for stop in [*active_stops(s),*p['stops']]:
+            for stop in [*planning_stops(s),*p['stops']]:
                 node=pool_node(s,stop['node_id'])
                 node['must_go']=stop['node_id'] in constraints['required']
         if updates:= {key:constraints[key] for key in ROUTE_LIMITS if key in constraints}:

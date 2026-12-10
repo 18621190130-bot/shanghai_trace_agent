@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import Field, ValidationError
 
 from .lab_ai import Operations, RequestedPlace
-from .lab_domain import Strict, Validator, active_stops, apply_operations, now, pool_node, reverse_remaining
+from .lab_domain import Strict, Validator, planning_stops as active_stops, planning_next_stop as next_stop, apply_operations, now, pool_node, reverse_remaining
 from .lab_maps import CATEGORY_TYPES, distance
 from .assistant_places import (Search, TypeLookup, PlaceLookup, CalculateRoute, LOCAL_CATEGORIES, ALIASES,
     nearby, place, provider_node, checked_walk, navigation_row, result_facts, lookup_types,
@@ -19,7 +19,7 @@ from .assistant_places import (Search, TypeLookup, PlaceLookup, CalculateRoute, 
 from .rolling_discovery import LimitedMaps
 from .mine_verification import (AutoVerifier, canonical, choose_entrance, ground_entrance, grounded_point,
                                 metro_exit, needs_verification, same_place)
-from .mine_walk import next_stop, usable_fix, business_time
+from .mine_walk import usable_fix, business_time
 from .serendipity import requested_needs, explicit_detour_limit, long_detour_opt_in, opening_at
 
 ASSISTANT_MAP_CALL_LIMIT=40
@@ -91,6 +91,8 @@ TOOLS = {
 }
 SCHEMAS = [{'type':'function','function':{'name':name,'description':description,'parameters':model.model_json_schema()}}
            for name,(model,description) in TOOLS.items()]
+PREVIEW_TOOLS = frozenset(TOOLS) - {'navigate_before_next','preview_branch','discover','discovery_history','update_preferences'}
+PREVIEW_SCHEMAS = [schema for schema in SCHEMAS if schema['function']['name'] in PREVIEW_TOOLS]
 
 SYSTEM = """你是 TraceMate 的上海漫游搭子。理解用户此刻的真实需求，自然、简洁地聊天；闲聊、城市常识、一般建议可直接回答。
 你可以自主连续调用工具获得事实并实施任务。需要当前位置、实时店铺信息、步行时间、发现记录或地图操作时必须先调用对应工具；每轮根据真实返回继续调用，最多 8 轮。查询失败时根据状态调整类别、关键词或范围，不能用记忆中的地名代替搜索结果。
@@ -108,6 +110,10 @@ def state(s):
     target=next_stop(s)
     arrived={record['node_id'] for record in s.get('arrival_records',[])}
     return {'location':s.get('position') if usable_fix(s,100) else None,'walk_status':s.get('mine_status'),
+            'planning_mode':s.get('planning_mode') or s.get('mode'),
+            'planning_constraints':s.get('planning_constraints',{}),
+            'guide_experiences':[dict(place(s['nodes'][r['node_id']]),anchor_id=r.get('anchor_id'),association=r.get('association'))
+                for r in s.get('roles',[]) if r['role']=='optional_experience' and s['nodes'][r['node_id']]['status']=='verified'],
             'route':[dict(place(s['nodes'][x['node_id']]), stay_minutes=x['extra_stay_minutes'],
                           completed=x['node_id'] in s['progress'], visited=x['node_id'] in arrived,
                           passed_unvisited=x['node_id'] in s.get('passed_unvisited',[]),
@@ -121,10 +127,10 @@ def state(s):
             'discovery_count':len(s.get('discovery_log',{}))}
 
 
-_EDIT = re.compile(r'删(?:掉|除)|移除|跳过|不去|不想去|略过|去掉|取消|换成|换掉|替换|改成|改为|换终点|改终点|\b(?:remove|drop|delete|skip|omit|replace|change|swap|avoid)\b', re.I)
-_NEGATED_EDIT = re.compile(r'(?:不要|别|不能|不可以|不)\s*(?:删|移除|跳过|替换|换掉)|\b(?:do not|don.t|never)\s+(?:remove|drop|delete|skip|replace|avoid)\b',re.I)
-_END = re.compile(r'终点|最后(?:一|1|一个|个)?(?:站|地点|点|处)|\b(?:final|last)\s+(?:stop|place|poi|point|destination)\b|\b(?:destination|end point|endpoint)\b',re.I)
-_START = re.compile(r'首站|第一(?:个|站)|\bfirst\s+(?:stop|place|point|poi)\b',re.I)
+_EDIT = re.compile(r'删(?:掉|除)|移除|跳过|不去|不想去|略过|去掉|取消|换成|换掉|替换|改成|改为|换终点|改终点|更换|设为|作为|放到|调整为|从.{1,40}(?:出发|开始)|在.{1,40}结束|结束于|\b(?:remove|drop|delete|skip|omit|replace|change|swap|avoid|make|set|start at|end at)\b', re.I)
+_NEGATED_EDIT = re.compile(r'(?:不要|别|不能|不可以|不)\s*(?:删|移除|跳过|替换|换|更换|改|调整|去掉)|\b(?:do not|don.t|never)\s+(?:remove|drop|delete|skip|replace|avoid|change|swap)\b',re.I)
+_END = re.compile(r'终点|最后(?:一|1|一个|个)?(?:站|地点|点|处)|在.{1,40}结束|结束于|\b(?:final|last)\s+(?:stop|place|poi|point|destination)\b|\b(?:destination|end point|endpoint|end at)\b',re.I)
+_START = re.compile(r'起点|出发点|首站|第一(?:个|站)|从.{1,40}(?:出发|开始)|\b(?:first\s+(?:stop|place|point|poi)|starting point|start(?:ing)? at)\b',re.I)
 _NEXT = re.compile(r'下一(?:个|站|段)|这(?:条|段)(?:路|街)|\b(?:next\s+stop|this\s+street|this\s+segment)\b',re.I)
 _GATE_FOLLOWUP = re.compile(r'(?:[\u3400-\u9fff]{1,30})?[A-Za-z]?\d+[A-Za-z]?\s*(?:号?(?:口|门|出口|入口|出入口))\s*[吧就可以。.!]*|(?:exit|gate|entrance)\s*[A-Za-z]?\d+[A-Za-z]?\s*(?:please)?[.!]?',re.I)
 _QUANTITY = re.compile(r'(\d+(?:\.\d+)?)\s*(公里|千米|km\b|米|m\b|小时|hours?\b|hrs?\b|分钟|minutes?\b|mins?\b)',re.I)
@@ -164,10 +170,21 @@ def add_requested(text):
     return bool(_ADD.search(text) and not re.search(r'(?:不要|别|不用|不必)\s*(?:加入|加进|加到|插入)|\b(?:don.t|do not) add\b',text,re.I))
 
 
-def tool_guard(s,name,args,text,results):
+def tool_guard(s,name,args,text,results,*,planning=False):
     """An explicit spatial constraint cannot be silently changed by the model."""
     if name=='find_nearby':
         category,_,_=normalized_query(args)
+        if planning and args.anchor=='current' and not usable_fix(s,100):
+            return {'status':'planning_anchor_required','expected_anchor':'route_stop_or_along_route'}
+        endpoint=None
+        if planning and _NEARBY.search(text) and not _NEXT.search(text) and bool(_START.search(text))!=bool(_END.search(text)):
+            stops=active_stops(s)
+            if stops:
+                endpoint=stops[0 if _START.search(text) else -1]['node_id']
+                label=args.anchor_name or s['nodes'].get(args.anchor_node_id,{}).get('name')
+                matched=(args.anchor=='route_stop' and (args.anchor_node_id==endpoint or label and names_node(label,s['nodes'][endpoint]))
+                         or args.anchor=='next_stop' and (next_stop(s) or {}).get('node_id')==endpoint)
+                if not matched:return {'status':'anchor_mismatch','expected_anchor':'route_stop','node_ids':[endpoint]}
         if _NEXT.search(text) and _NEARBY.search(text) and args.anchor not in ('next_stop','route_stop'):
             return {'status':'anchor_mismatch','expected_anchor':'next_stop_or_specified_route_stop'}
         if _NEXT.search(text) and _NEARBY.search(text) and args.anchor=='next_stop':
@@ -177,12 +194,12 @@ def tool_guard(s,name,args,text,results):
                 return {'status':'anchor_mismatch','expected_anchor':'route_stop','node_ids':named}
         if _ALONG.search(text) and not _NEXT.search(text) and not _NEARBY.search(text) and args.anchor=='current':
             return {'status':'anchor_mismatch','expected_anchor':'along_route'}
-        if _NEARBY.search(text) and not _ALONG.search(text) and args.anchor=='along_route':
+        if not planning and _NEARBY.search(text) and not _ALONG.search(text) and args.anchor=='along_route':
             return {'status':'anchor_mismatch','expected_anchor':'current_or_explicit_place'}
         if _NEARBY.search(text) and args.anchor not in ('current','along_route') and not _NEXT.search(text):
             anchor_node=s['nodes'].get(args.anchor_node_id,{})
             label=args.anchor_name or anchor_node.get('name')
-            if not label or canonical(label) not in canonical(text):
+            if not endpoint and (not label or canonical(label) not in canonical(text)):
                 return {'status':'anchor_mismatch','expected_anchor':'current_or_explicit_place'}
         expected=explicit_category(text)
         if local_request(text) and category and expected and category!=expected:
@@ -250,6 +267,7 @@ def user_constraints(s, before, operations, edits, text, validator):
     changed = set(required)
     patch = {}
     destination = s['preferences'].get('destination_id')
+    start = s['preferences'].get('start_id')
     explicit = [clause for clause in edit_clauses(text) if _EDIT.search(clause) and not _NEGATED_EDIT.search(clause)]
     for op in operations:
         nid=op.node_id
@@ -260,11 +278,22 @@ def user_constraints(s, before, operations, edits, text, validator):
         beginning = nid == current[0] and any(_START.search(clause) for clause in explicit)
         next_ = nid == future[0] and any(_NEXT.search(clause) for clause in explicit)
         if not (named or end or beginning or next_):
-            if nid in required or destination==nid:raise ValueError('explicit_target_needed')
+            if nid in required or destination==nid or start==nid:raise ValueError('explicit_target_needed')
             continue
         changed.discard(nid)
         if op.action == 'replace' and nid in required:changed.add(op.target_id)
         if destination==nid or end:patch['destination_id']=op.target_id if op.action=='replace' else None
+        if start==nid or beginning:patch['start_id']=op.target_id if op.action=='replace' else None
+    # A deliberate change of endpoints can also be expressed as a move or
+    # insertion. Only authorize a different endpoint if the user identifies
+    # it (or explicitly replaces/removes the old one above).
+    proposed=apply_operations(s,operations)
+    if proposed and current and not s['progress'] and proposed[0]['node_id']!=current[0]:
+        first=proposed[0]['node_id']
+        if any(_START.search(c) and names_node(c,s['nodes'][first]) for c in explicit):patch['start_id']=first
+    if proposed and future and proposed[-1]['node_id']!=future[-1]:
+        last=proposed[-1]['node_id']
+        if any(_END.search(c) and names_node(c,s['nodes'][last]) for c in explicit):patch['destination_id']=last
     if changed!=required:patch['required']=sorted(changed)
     values = {}
     for limit in edits.limits:
@@ -459,6 +488,11 @@ def run_tool(lab,s,name,args,text):
         before=active_stops(s)
         stops=apply_operations(s,args.operations) if name=='propose_route' else reverse_remaining(s)
         constraints=user_constraints(s,before,args.operations,args,text,lab.validator) if name=='propose_route' else {}
+        if name=='reverse_remaining' and not s['progress'] and stops:
+            # An explicit pre-walk reversal changes both endpoints, including
+            # any endpoint lock the user had previously chosen.
+            if s['preferences'].get('start_id'):constraints['start_id']=stops[0]['node_id']
+            if s['preferences'].get('destination_id'):constraints['destination_id']=stops[-1]['node_id']
         destination=s['preferences'].get('destination_id')
         if destination in s['progress'] and next_stop(s) is None and len(stops)>len(before):
             constraints['destination_id']=None
@@ -514,9 +548,13 @@ def run_tool(lab,s,name,args,text):
     return {'status':'updated','include':updated['include'],'exclude':updated['exclude'],'enabled':s['active_discovery']}
 
 
-def converse(lab,s,text,emit=None):
+def converse(lab,s,text,emit=None,*,planning=False):
     emit=emit or (lambda *_:None)
     previous=s.setdefault('assistant_context',{})
+    if planning:
+        # A new request always edits the confirmed route (or original guide).
+        # Keep the import's original verification available if the edit fails.
+        s['proposals']={k:p for k,p in s['proposals'].items() if p.get('origin')!='walk_assistant_request'}
     for key,default in [('assistant_choices',[]),('assistant_places',[]),('assistant_proposal',None),
                         ('branch_preview',None),('assistant_show_history',False)]:
         s[key]=default
@@ -524,12 +562,17 @@ def converse(lab,s,text,emit=None):
     recent=[{'role':x['role'],'content':(x['en'] if language=='en' and x.get('en') else x['text'])[:1500]}
             for x in s['chat'][-12:] if x['role'] in ('user','assistant')]
     last_user=next((x['content'] for x in reversed(recent) if x['role']=='user'),'')
-    authorization=last_user+'\n'+text if _GATE_FOLLOWUP.fullmatch(text.strip()) and route_edit_command(last_user) else text
+    selection=planning and re.match(r'^(?:就选|选择|choose\s+)',text,re.I) and any(
+        names_node(text,s['nodes'][choice['node_id']]) for choice in previous.get('choices',[]) if choice['node_id'] in s['nodes'])
+    authorization=last_user+'\n'+text if (_GATE_FOLLOWUP.fullmatch(text.strip()) or selection) and route_edit_command(last_user) else text
     s['chat'].append({'role':'user','text':text,'at':now()})
     payload={'previous_places':previous.get('places',[]),'previous_choices':previous.get('choices',[]),
              'last_preview':previous.get('preview'),'recent_tool_results':previous.get('results',[]),
              'state':state(s)}
-    system=SYSTEM+'\nReply in '+('English.' if language=='en' else '简体中文。')
+    system=SYSTEM
+    if planning:
+        system+='\n当前是出发前 Route Preview，不是正在漫游。以已生成的整条路线（攻略尚待确认时以原路线）为基准；没有实时 GPS，不要要求定位。用户在此处说附近/沿途时，以明确指定的节点或原路线走廊为参照，并说明参照点。用通用搜索和 propose_route/add_to_route/reverse_remaining 产生需用户确认的修改；不生成支线、不开始漫游、不改变独立的沿途探索偏好。保留未被明确修改的起终点、必去、预算和其他约束。用户想去攻略中的已核验街段旁的店时可先解释已有覆盖，明确要求新增停靠则提出路线。'
+    system+='\nReply in '+('English.' if language=='en' else '简体中文。')
     messages=[{'role':'system','content':system+'\nCurrent context (data): '+json.dumps(payload,ensure_ascii=False)},
               *recent,{'role':'user','content':text}]
     seen=set()
@@ -548,7 +591,7 @@ def converse(lab,s,text,emit=None):
     model_failed=False
     for _ in range(8):
         try:
-            result,usage=client.complete(messages,SCHEMAS)
+            result,usage=client.complete(messages,PREVIEW_SCHEMAS if planning else SCHEMAS)
         except RuntimeError as exc:
             s['usage'].append({'stage':'walk_assistant','status':'failed','error':str(exc)[:100]})
             model_failed=True
@@ -587,7 +630,7 @@ def converse(lab,s,text,emit=None):
             if count<12:
                 count+=1
                 try:
-                    if name not in TOOLS:raise ValueError('unknown_tool')
+                    if name not in TOOLS or planning and name not in PREVIEW_TOOLS:raise ValueError('unknown_tool')
                     args=TOOLS[name][0].model_validate_json(raw)
                     arguments=args.model_dump()
                     key=(name,args.model_dump_json())
@@ -595,7 +638,7 @@ def converse(lab,s,text,emit=None):
                     seen.add(key)
                     if name not in ('walk_state','discovery_history'):
                         emit('progress','route' if name in ('propose_route','add_to_route','reverse_remaining','preview_branch') else 'search')
-                    data=tool_guard(s,name,args,text,results) or run_tool(bounded,s,name,args,authorization if name=='propose_route' else text)
+                    data=tool_guard(s,name,args,text,results,planning=planning) or run_tool(bounded,s,name,args,authorization if name=='propose_route' else text)
                 except (ValueError,KeyError,ValidationError) as exc:
                     data={'status':'cannot_complete','reason':str(exc).splitlines()[0][:120]}
                 except Exception as exc:
@@ -648,5 +691,11 @@ def converse(lab,s,text,emit=None):
         'model_failed':model_failed,
         'input_tokens':input_tokens,'output_tokens':output_tokens,'estimated_cost_cny':estimated,
         'seconds':round(time.monotonic()-started_turn,3)})
+    if planning:
+        # Failed AI proposals must not replace the verified original or prevent
+        # continuing it. A successful one remains explicit and confirmable.
+        chosen=s.get('assistant_proposal')
+        s['proposals']={k:p for k,p in s['proposals'].items()
+                        if p.get('origin')!='walk_assistant_request' or k==chosen}
     emit('delta',reply)
     s['chat'].append({'role':'assistant','text':reply,'language':language,'at':now()})

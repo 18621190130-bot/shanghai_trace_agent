@@ -107,7 +107,8 @@ class MineLab(Lab):
         self.discovery=RollingWalkDiscovery(self.maps,self.ai,self.validator,rolling_config,policy=self.discovery.policy)
         self.background_prefetch=background_prefetch;self.discovery_jobs=DiscoveryJobs(self)
         self.chat_events={}
-        self.schemas={'start':WalkStart,'access':Command,'access_fix':AccessFix,'start_search':StartSearch,'start_place':StartPlace,'preview':BranchCommand,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare}
+        self.schemas={'start':WalkStart,'access':Command,'access_fix':AccessFix,'start_search':StartSearch,'start_place':StartPlace,'preview':BranchCommand,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare,
+                      'preview_adjust':WalkChat,'discard_preview':Command,'prepare_walk':Command}
         with store.db() as c:
             c.execute('CREATE TABLE IF NOT EXISTS mine_owners(task_id TEXT PRIMARY KEY,owner TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS mine_card_exposure(task_id TEXT, node_id TEXT, milliseconds INTEGER, PRIMARY KEY(task_id,node_id))')
@@ -258,7 +259,17 @@ class MineLab(Lab):
             # Experience preferences never mutate the spine.
             before=deepcopy(s['original'])
             old_preferences=deepcopy(s['preferences'])
-            super().dispatch(s,action,a)
+            if a.get('text'):
+                super().dispatch(s,action,a)
+            else:
+                # Checkboxes control Serendipity only. Keep the route constraints
+                # (including any historical explicit exclusions) independent.
+                prefs=s['preferences']
+                prefs.setdefault('route_exclude',deepcopy(prefs['exclude']))
+                if 'avoid_terms' in prefs:prefs.setdefault('route_avoid_terms',deepcopy(prefs['avoid_terms']))
+                prefs.update(include=list(dict.fromkeys(a['include'])),exclude=list(dict.fromkeys(a['exclude'])),
+                             adjacent=a['adjacent'],willing_detour=a['willing_detour'])
+                s['preference_revision']+=1
             assert s['original']==before
             # A category checkbox is not a request to remove hard route limits
             # or an explicitly stated exclusion/current need from the assistant.
@@ -267,9 +278,8 @@ class MineLab(Lab):
                     if key in old_preferences:s['preferences'][key]=old_preferences[key]
                 s['preferences']['current_need']=[c for c in s['preferences'].get('current_need',[]) if c in s['preferences']['include']]
                 old_willing=bool(old_preferences.get('willing_detour') or old_preferences.get('explicit_long_detour'))
-                if a['willing_detour']==old_willing:
-                    for key in ('explicit_long_detour','extra_walk_limit_minutes'):
-                        if key in old_preferences:s['preferences'][key]=old_preferences[key]
+                if a['willing_detour']!=old_willing:
+                    s['preferences'].update(explicit_long_detour=False,extra_walk_limit_minutes=None)
             s.setdefault('lookahead',{}).pop('candidates',None)
             s['last_discovery']=None
             include=s['preferences']['include'];exclude=s['preferences']['exclude']
@@ -278,10 +288,28 @@ class MineLab(Lab):
                     category=s['nodes'][role['node_id']]['attributes'].get('category',{}).get('value')
                     role['preference_score']=1 if category in include else 0;role['excluded']=category in exclude
             s['active_discovery']=a.get('enabled',True)
-            if s['proposals']:
+            # An interest-only edit does not change a route fingerprint or
+            # require walking API calls. Natural-language route constraints do.
+            if a.get('text') and s['proposals']:
                 previous=list(s['proposals'].values())[-1]
                 s['proposals']={}
                 self.validator.propose(s,previous['stops'],previous['origin'],previous.get('avoid_segments',()),previous.get('constraints'))
+            return
+        if action=='preview_adjust':
+            if s['mine_status'] not in ('review','ready') or s.get('simulation_of'):
+                raise ValueError('route_preview_not_available')
+            from .mine_assistant import converse
+            s['chat_language']=a.get('language','zh')
+            return converse(self,s,a['text'],planning=True)
+        if action=='discard_preview':
+            if s['mine_status'] not in ('review','ready'):raise ValueError('route_preview_not_available')
+            s['proposals']={k:p for k,p in s['proposals'].items() if not s['active_version'] and p.get('origin')=='automatic_import_review'}
+            s.update(assistant_proposal=None,assistant_places=[],assistant_choices=[])
+            return
+        if action=='prepare_walk':
+            if s['mine_status']!='ready' or not s['active_version'] or s['proposals'] or s.get('extraction_review'):
+                raise ValueError('route_not_ready')
+            s['preview_confirmed_version']=s['active_version']
             return
         if action=='confirm':
             before=active_stops(s) or s['original'];walking=s.get('mine_status')=='walking';super().dispatch(s,action,a);s['mine_status']='walking' if walking else 'ready'

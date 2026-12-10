@@ -133,7 +133,7 @@ assert.equal(await mapShell.locator('.walk-arrival-overlay,.map-arrival-history,
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 await page.setViewportSize({width:1440,height:1000});
 
-await page.locator('[data-mine=back-preview]').click();await page.locator('#mine-adjust').waitFor();
+await page.locator('[data-mine=back-preview]').click();await page.locator('.route-preview-page #mine-map').waitFor();assert.equal(await page.locator('#mine-adjust').isVisible(),false);
 await page.locator('[data-mine=start]').click();
 await page.waitForFunction(()=>document.querySelector('.workspace-divider')?.getAttribute('aria-valuenow')==='27');
 
@@ -247,6 +247,9 @@ for(const [mode,intent] of [
  assert.equal(generated.entry.status,'success',JSON.stringify(generated.entry.errors));
  await page.goto(process.env.MINE_TEST_URL+'/#route');
  await page.reload();
+ await page.locator('.route-preview-page #mine-map').waitFor();assert.equal(new URL(page.url()).hash,'#preview');
+ assert.equal(await page.locator('#mine-adjust').isVisible(),false);
+ await page.locator('[data-mine=start]').click();await page.locator('.smart-start').waitFor();
  await page.locator('#mine-map').waitFor();
  assert.match(await page.locator('.route-heading h1').innerText(),/→/);
  assert.equal(await page.locator('[data-action=nav-demo],[data-action=settings],.arrival-card').count(),0);
