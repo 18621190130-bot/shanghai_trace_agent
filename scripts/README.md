@@ -5,6 +5,7 @@
 | 类型 | 例子 | 使用目的 |
 | --- | --- | --- |
 | 审核与检查 | `audit_*`、`verify_*`、`check_*` | 检查数据或页面；是否读取实时接口以脚本参数为准 |
+| 沿途探索回放 | `replay_serendipity.py` | 相同合成路线、候选和轨迹，离线比较实际展示、质量、多样性与调用量；可选只读历史模拟卡片 |
 | 页面检查 | `test_*.cjs`、`accept_*.cjs` | 需要 Node.js、Playwright 和脚本指定端口的网站；部分是历史界面验收 |
 | 图片与文案 | `enrich_poi_images.py`、`import_editorial_content.py` | enrichment、审核候选或导入已提供的内容 |
 | 历史导出 | `export_*`、`write_*`、`report_*` | 复现报告及审核文件；报告输出路径已适配归档目录 |

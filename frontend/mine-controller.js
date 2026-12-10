@@ -6,6 +6,7 @@ import {MapController} from './map-controller.js';
 import {bindMobileSheet} from './mobile-sheet.js';
 import {HeadingTracker} from './location-heading.js';
 import {WalkSimulator,samplePath,meters} from './walk-simulator.js';
+import {discoveryResearchReport} from './discovery-research.js';
 const independentActions=new Set(['focus','fit','chat-toggle','sheet-map','sheet-plan','sheet-list','expand-discovery','discovery-history','history-place','branch','reject','later','simulation']);
 function markerCategory(n){
  const code=String(n.attributes.typecode?.value||'');
@@ -188,13 +189,14 @@ export class MineController{
   this.autoAccess=this.walk.id;
   queueMicrotask(()=>{if(this.state.screen==='route'&&this.visible)this.click('access').catch(err=>this.showError(err));});
  }
- const inputs=root.querySelectorAll('[name=mine-interest],#mine-active');
+ const inputs=root.querySelectorAll('[name=mine-interest],#mine-active,#mine-willing');
  for(const el of inputs)el.onchange=()=>{
   const include=[...root.querySelectorAll('[name=mine-interest]:checked')].map(x=>x.value);
-  this.prefEdit={id:this.task.id,include,enabled:root.querySelector('#mine-active').checked};
+  this.prefEdit={id:this.task.id,include,enabled:root.querySelector('#mine-active').checked,
+   willing:root.querySelector('#mine-willing')?.checked??!!this.task.preferences.willing_detour};
   this.saveInterests().catch(err=>this.showError(err));
  };
- if(this.prefEdit?.id===this.task?.id&&this.prefEdit)for(const el of inputs)el.checked=el.id==='mine-active'?this.prefEdit.enabled:this.prefEdit.include.includes(el.value);
+ if(this.prefEdit?.id===this.task?.id&&this.prefEdit)for(const el of inputs)el.checked=el.id==='mine-active'?this.prefEdit.enabled:el.id==='mine-willing'?this.prefEdit.willing:this.prefEdit.include.includes(el.value);
  root.querySelector('#mine-chat-form')?.addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('mine-chat-text');const text=input.value.trim();if(text&&!this.pendingChat){input.value='';this.sendChat(text);}});
  root.querySelector('#mine-click-mode')?.addEventListener('change',e=>{this.clickMode=e.target.checked;this.updateMap()});this.simControls(root);const history=root.querySelector('.mine-chat-history');if(history)history.scrollTop=history.scrollHeight;if(focus){const el=document.getElementById(focus);el?.focus({preventScroll:true});if(selection!=null)try{el.setSelectionRange(selection,selection)}catch{}}
  }
@@ -211,7 +213,7 @@ export class MineController{
    const edit=this.prefEdit;
    if(this.task?.id!==edit.id){this.prefEdit=null;break;}
    if(this.busy()){await new Promise(r=>setTimeout(r,150));continue;}
-   await this.action('preferences',{text:'',include:edit.include,exclude:this.task.preferences.exclude||[],adjacent:true,willing_detour:false,enabled:edit.enabled});
+   await this.action('preferences',{text:'',include:edit.include,exclude:this.task.preferences.exclude||[],adjacent:true,willing_detour:!!edit.willing,enabled:edit.enabled});
    while(this.task?.id===edit.id&&this.busy()){
     await new Promise(r=>setTimeout(r,160));
     const fresh=await this.request('/tasks/'+edit.id);
@@ -422,7 +424,13 @@ export class MineController{
   return;
  }
 if(action==='focus')return this.focusPlace(id);if(action==='fit')return this.map?.fit();if(action==='chat-toggle'){this.chatOpen=!this.chatOpen;this.refresh();document.querySelector(this.chatOpen?'.mine-chat-grip':'.mine-chat-launcher')?.focus({preventScroll:true});return;}if(action==='gps')return this.task?.mine_status==='ready'?this.click('access'):this.gps();if(action==='new'){this.sim.pause();this.draft=null;this.state.form.mode='make_it_mine';this.navigate('plan');return this.refresh();}
- if(action==='debug'||action==='ocr-view'){const data=await this.request('/tasks/'+this.task.id+'?debug=1');const target=document.getElementById('mine-debug-output');target.textContent=JSON.stringify(action==='ocr-view'?Object.values(data.evidence).filter(x=>x.source==='ocr'):data,null,2);target.closest('details').open=true;return;}
+ if(['debug','ocr-view','discovery-debug'].includes(action)){
+  const taskId=this.task.id,data=await this.request('/tasks/'+taskId+'?debug=1');
+  if(this.task?.id!==taskId)return;
+  const output=JSON.stringify(action==='ocr-view'?Object.values(data.evidence).filter(x=>x.source==='ocr'):action==='discovery-debug'?discoveryResearchReport(data):data,null,2);
+  this.debugOutput={taskId,text:output};
+  const target=document.getElementById('mine-debug-output');if(target){target.textContent=output;target.closest('details').open=true;}return;
+ }
  if(action==='real'){this.sim.pause();this.stopGps();this.autoWatch=null;this.closeChatStream();this.pendingChat=null;this.chatOpen=false;this.task=await this.request('/tasks/'+this.task.simulation_of);this.message='';this.persist();return this.refresh();}
  if(action==='import'){if(this.sending)return;const files=[...document.getElementById('mine-files').files];if(files.length>9||files.reduce((n,f)=>n+f.size,0)>12000000)throw Error('截图最多9张，总计12MB');const share=document.getElementById('mine-share').value,text=document.getElementById('mine-text').value;if(!share.trim()&&!text.trim()&&!files.length)throw Error('请提供攻略内容');const images=await Promise.all(files.map(f=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(f)})));this.task=await this.request('/tasks',{});await this.action('import',{share,text,images});return;}
  if(action==='match')return this.action('select_point',{node_id:id,poi_id:document.getElementById('mine-match-'+id).value,entry_confirmed:document.getElementById('mine-entry-'+id).checked});
@@ -441,7 +449,7 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit')return this.map
  if(action==='start_place')return this.action('start_place',{poi_id:id});
  if(action==='start-walking'&&this.importStartReady())return this.action('start');
  if(['branch','later','reject'].includes(action))return this.sendDiscoveryAction(action,id);
- if(action.startsWith('compare-'))return this.action('compare',{manual:true,mode:'hybrid',cache_mode:action.endsWith('cold')?'cold':'warm'});
+ if(action.startsWith('compare-'))return this.action('compare',{manual:true,mode:'hybrid',suite:'serendipity',cache_mode:action.endsWith('cold')?'cold':'warm'});
  if(action==='toggle-discovery')return this.action('state',{state:this.task.visit_state,enabled:!this.task.active_discovery});
  if(action==='discover')return this.action('discover',{manual:true,mode:'hybrid'});if(action==='simulation'){this.sim.pause();await this.submitPriority('simulation',{operation:'fork'});return;}
  if(action==='end'&&this.classic&&!this.task.simulation_of)return this.classicEnd?.();

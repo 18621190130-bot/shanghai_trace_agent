@@ -131,12 +131,14 @@ class WalkTests(unittest.TestCase):
     def test_discovery_waits_for_window_then_holds_through_drift_and_simulation_speed(self):
         s=self.lab.fork_simulation(self.s,'test')
         pos=lambda lng:{'lng':lng,'lat':31.2,'coordinate_system':'GCJ02'}
-        row={'poi_id':'sample','name':'前方咖啡店','category':'cafe','location':pos(121.405)}
+        row={'poi_id':'sample','name':'前方咖啡店','category':'cafe','location':pos(121.405),
+             'rating':4.8,'tags':'自家烘焙;单品咖啡','typecode':'050500','address':'测试地址'}
         ref=evidence(s,row['name']);node=add_mention(s,row['name'],'point',ref,row['name'])
         node_id=node['node_id'];row['node_id']=node_id
-        plan={'turn_m':450,'front_m':10,'on_spine':False,'decision_seconds':420}
-        item={'node_id':node_id,'row':row,'metrics':{'relevance':1,'novelty':.8,'quality':.7,'timing':0,'detour':.1},
-              'detour':{'timing':plan,'extra_minutes':1},'route_version':s['active_version'],'searched_at':business_time(s)}
+        plan={'turn_m':450,'front_m':10,'on_spine':False,'decision_seconds':420,'probe_origin_m':420}
+        item={'algorithm':'serendipity_v2','node_id':node_id,'poi_id':row['poi_id'],'category':'cafe','row':row,
+              'detour':{'timing':plan,'extra_minutes':1,'legs':[{'minutes':1}]},
+              'route_version':s['active_version'],'preference_revision':s['preference_revision'],'searched_at':business_time(s)}
         s['lookahead']={'candidates':{node_id:item}}
         s['motion']={'status':'moving','speed':1.25}
         def sample(meters,elapsed,accuracy=8,exposure=0):

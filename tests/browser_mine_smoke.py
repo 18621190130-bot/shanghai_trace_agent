@@ -20,7 +20,8 @@ ROOT=Path(__file__).resolve().parents[1]
 class NearbyWorld(World):
     def nearby(self,*args):
         from tests.test_lab_pipeline import row
-        r=row();r['location']={'lat':31.2005,'lng':121.409,'coordinate_system':'GCJ02'};return [r]
+        r=row();r.update(location={'lat':31.2005,'lng':121.409,'coordinate_system':'GCJ02'},
+                         rating=4.8,tags='自家烘焙;单品咖啡');return [r]
     def services(self,origin,category):
         from tests.test_lab_pipeline import row
         return [{**row(),'name':'公共厕所','poi_id':str(i),'location':{'lng':121.404,'lat':31.202,'coordinate_system':'GCJ02'}} for i in range(3)]

@@ -10,6 +10,7 @@ from .lab_domain import Strict,ROUTE_LIMITS,evidence,active_stops,pool_node,now
 from .mine_verification import AutoVerifier,initialize_mine
 from .providers import ROOT
 from .mine_walk import WalkDiscovery,update_progress,update_motion,business_time,geometry,record_walking,next_stop,usable_fix
+from .serendipity import history_entry,time_context
 from .lab_server import Command,Position,Compare
 from pydantic import Field
 from typing import Literal
@@ -69,7 +70,7 @@ class MineLab(Lab):
     def __init__(self,store=None,maps=None,**kw):
         store=store or Store(ROOT/'data/private/make_it_mine.sqlite3')
         super().__init__(store,maps or CachedMaps(store),**kw)
-        self.discovery=WalkDiscovery(self.maps,self.ai,self.validator)
+        self.discovery=WalkDiscovery(self.maps,self.ai,self.validator,policy=self.discovery.policy)
         self.chat_events={}
         self.schemas={'start':WalkStart,'access':Command,'access_fix':AccessFix,'start_search':StartSearch,'start_place':StartPlace,'preview':BranchCommand,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare}
         with store.db() as c:
@@ -139,8 +140,22 @@ class MineLab(Lab):
             return
         if action=='preferences':
             # Experience preferences never mutate the spine.
-            before=deepcopy(s['original']);super().dispatch(s,action,a)
+            before=deepcopy(s['original'])
+            old_preferences=deepcopy(s['preferences'])
+            super().dispatch(s,action,a)
             assert s['original']==before
+            # A category checkbox is not a request to remove hard route limits
+            # or an explicitly stated exclusion/current need from the assistant.
+            if not a.get('text'):
+                for key in ('hard_minutes','avoid_terms','unresolved_constraints','current_need','current_need_at'):
+                    if key in old_preferences:s['preferences'][key]=old_preferences[key]
+                s['preferences']['current_need']=[c for c in s['preferences'].get('current_need',[]) if c in s['preferences']['include']]
+                old_willing=bool(old_preferences.get('willing_detour') or old_preferences.get('explicit_long_detour'))
+                if a['willing_detour']==old_willing:
+                    for key in ('explicit_long_detour','extra_walk_limit_minutes'):
+                        if key in old_preferences:s['preferences'][key]=old_preferences[key]
+            s.setdefault('lookahead',{}).pop('candidates',None)
+            s['last_discovery']=None
             include=s['preferences']['include'];exclude=s['preferences']['exclude']
             for role in s.get('roles',[]):
                 if role['role']=='optional_experience':
@@ -230,6 +245,7 @@ class MineLab(Lab):
         if action=='discover':
             try:
                 manual=a.get('manual',False)
+                self.discovery.discard_legacy_cache(s)
                 if s.get('classic_trip_id') and not s.get('simulation_of') and s.get('position'):
                     version=next((v for v in s['versions'] if v['id']==s['active_version']),None)
                     if version and not version['validation']['passed']:
@@ -239,7 +255,7 @@ class MineLab(Lab):
                             s['discovery_status']='service_error';return
                         version['validation']=result
                         s['spine_progress_m']=0;s.pop('route_fix',None);update_progress(s)
-                snapshot=self.discovery.collect(s,manual);s['last_snapshot']=snapshot
+                snapshot=self.discovery.collect(s,manual,request_text=a.get('request_text',''));s['last_snapshot']=snapshot
                 if snapshot['status']!='ok':s['discovery_status']=snapshot['status'];return
                 result=self.discovery.rank(s,snapshot,a['mode']);s['last_ranking']=result
                 if not manual:
@@ -254,8 +270,10 @@ class MineLab(Lab):
                         _,_,candidate,front=opportunity
                         item['detour']['timing']={'turn_m':candidate['along'],'poi_along_m':candidate['along'],'front_m':front}
                     s['recommendations']=[item];s['discovery_status']='shown'
-                    s.setdefault('discovery_log',{})[item['node_id']]={'node_id':item['node_id'],'status':'shown',
-                        'at':business_time(s),'extra_minutes':item['detour']['extra_minutes'],'displayed_m':s.get('spine_progress_m')}
+                    s.setdefault('discovery_log',{})[item['node_id']]={**history_entry(item,'shown',business_time(s)),
+                        'status':'shown','displayed_m':s.get('spine_progress_m'),'score':item['score'],'metrics':item['metrics'],
+                        'novelty_components':item.get('novelty_components'),'time_context':item.get('time_context'),
+                        'brand':item.get('brand'),'diversity':item.get('diversity')}
                 elif not s.get('recommendations'):s['discovery_status']='no_suitable_candidates'
                 return
             except ValueError as error:
@@ -290,6 +308,8 @@ class MineLab(Lab):
             before_next=preview.get('node_id')==n['node_id'] and preview.get('before_next',False)
             d=self.discovery.detour(s,row,forward_only=False,before_next=before_next)
             if d['status']!='verified':raise ValueError('walking_unavailable')
+            if recommendation and time_context(row,self.discovery.preferences(s),business_time(s),self.discovery.arrival_minutes(s,d))['open_at_arrival']=='closed':
+                raise ValueError('known_closed_at_arrival')
             hard=s['preferences'].get('hard_minutes')
             if hard is not None:
                 update_progress(s)
@@ -301,7 +321,11 @@ class MineLab(Lab):
                 if n['node_id'] in s.get('discovery_log',{}):s['discovery_log'][n['node_id']]['status']='accepted'
             if record:=s.get('discovery_log',{}).get(n['node_id']):record.update(status='accepted',extra_minutes=d['extra_minutes'])
             s['branch']={'kind':'nearby_detour','node_id':n['node_id'],'origin':d['origin'],'destination':row['location'],'segments':[d['legs'][0]],'return_path':d['legs'][1], 'reentry':d['reentry'],'availability':'AVAILABLE','phase':'outbound','extra_minutes':d['extra_minutes']}
-            s['visit_state']='heading_to_discovery';s['history'].append({'node_id':n['node_id'],'poi_id':n.get('provider_id'),'category':n['attributes'].get('category',{}).get('value'),'tags':'','action':'accept','at':business_time(s)})
+            s['visit_state']='heading_to_discovery'
+            experience=bool(recommendation or record)
+            history_item=recommendation or {'node_id':n['node_id'],'poi_id':n.get('provider_id'),'category':n['attributes'].get('category',{}).get('value'),
+                'row':{**row,'category':n['attributes'].get('category',{}).get('value'),'tags':n['attributes'].get('tags',{}).get('value') or ''},'detour':d}
+            s['history'].append({**history_entry(history_item,'accept',business_time(s)),'intent':'experience' if experience else 'functional_request'})
             return
         if action=='return':
             b=s.get('branch')
@@ -315,7 +339,7 @@ class MineLab(Lab):
             ended=business_time(s)
             s['summary']={'ended_at':ended,'elapsed_minutes':round(max(0,ended-s['walk_started_at'])/60),
                           'progress_m':round(s['walk_metrics']['distance_m']) if s.get('walk_metrics') else None,
-                          'discoveries':len({h['node_id'] for h in s['history'] if h.get('action')=='accept'}),
+                          'discoveries':len({h['node_id'] for h in s['history'] if h.get('action')=='accept' and h.get('intent','experience')=='experience'}),
                           'stops':[s['nodes'][x['node_id']]['name'] for x in active_stops(s)]}
             s.update(mine_status='ended',branch=None,active_discovery=False)
             return
@@ -324,9 +348,12 @@ class MineLab(Lab):
             nid=a['node_id'];node=pool_node(s,nid);record=s.get('discovery_log',{}).get(nid)
             if not record:raise ValueError('discovery_not_found')
             if record['status']==a['feedback']:return
-            matching=next((item['row'] for item in s.get('recommendations',[]) if item['node_id']==nid),{})
-            s['history'].append({'node_id':nid,'poi_id':node.get('provider_id'),'category':matching.get('category'),
-                                 'tags':matching.get('tags',''),'action':a['feedback'],'at':business_time(s)})
+            matching=next((item for item in s.get('recommendations',[]) if item['node_id']==nid),None)
+            if matching:
+                entry=history_entry(matching,a['feedback'],business_time(s))
+            else:
+                entry={**record,'node_id':nid,'poi_id':node.get('provider_id'),'action':a['feedback'],'at':business_time(s)}
+            s['history'].append(entry)
             s['recommendations']=[item for item in s.get('recommendations',[]) if item['node_id']!=nid]
             s.get('lookahead',{}).get('candidates',{}).pop(nid,None)
             record['status']=a['feedback'];s['discovery_status']='upcoming'

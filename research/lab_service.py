@@ -13,6 +13,7 @@ from .lab_maps import Maps,candidates,select_point,verify_segment,CATEGORY_TYPES
 from .lab_import import Importer
 from .lab_ai import AI
 from .lab_discovery import Discovery,business_time
+from .serendipity import DiscoveryPolicy, history_entry, time_context
 from .providers import ROOT
 
 class Store:
@@ -41,9 +42,9 @@ class Store:
         return [dict(id=x[0],revision=x[1],updated=x[2]) for x in rows]
 
 class Lab:
-    def __init__(self,store=None,maps=None,ai=None,importer=None):
+    def __init__(self,store=None,maps=None,ai=None,importer=None,discovery_policy=None):
         self.store=store or Store(ROOT/'data/private/research/lab.sqlite3');self.maps=maps or Maps();self.ai=ai or AI();self.importer=importer or Importer()
-        self.validator=Validator(self.maps);self.discovery=Discovery(self.maps,self.ai,self.validator)
+        self.validator=Validator(self.maps);self.discovery=Discovery(self.maps,self.ai,self.validator,discovery_policy or DiscoveryPolicy.configured())
         self.lock=threading.RLock();self.executor=ThreadPoolExecutor(max_workers=1);self.busy=set()
         for row in self.store.recent():
             s=self.store.get(row['id'])
@@ -126,7 +127,14 @@ class Lab:
             prev=next(v for v in s['versions'] if v['id']==current['previous'])
             p=self.validator.propose(s,prev['stops'],'undo_review');self.validator.confirm(s,p['id']);s['visit_state']='walking'
         elif action in ('discover','compare'):
-            snapshot=self.discovery.collect(s,a['manual']);s['last_snapshot']=snapshot
+            if action=='compare':
+                # Do not consume the live prefetch window or replace a card
+                # merely because a developer ran a comparison.
+                original_last=deepcopy(s.get('last_discovery'));original_lookahead=deepcopy(s.get('lookahead',{}))
+                try:snapshot=self.discovery.collect(s,a['manual'],comparison=True)
+                finally:s['last_discovery']=original_last;s['lookahead']=original_lookahead
+            else:snapshot=self.discovery.collect(s,a['manual'])
+            s['last_snapshot']=snapshot
             if snapshot['status']!='ok':
                 s['discovery_status']=snapshot['status']
                 if not s.get('free_roam'):s['recommendations']=[]
@@ -134,12 +142,15 @@ class Lab:
             if action=='compare':
                 # Rank all arms from independent copies of the identical initial pool/history.
                 base=deepcopy(s);results=[];warmup_calls=0
+                modes=('legacy','hybrid') if a.get('suite')=='serendipity' else ('distance','rules','legacy','hybrid','agent')
                 if a.get('cache_mode','warm')=='warm':
                     view=deepcopy(base);view['walking_cache']=s['walking_cache'];before_warmup=self.maps.calls
                     self.validator.validate(view,active_stops(view))
-                    for row in snapshot['rows']:self.discovery.detour(view,row)
+                    for legacy in (False,True):
+                        for row in snapshot.get('legacy_rows' if legacy else 'rows',[]):
+                            self.discovery.candidate_detour(view,row,{**snapshot,'legacy':legacy})
                     warmup_calls=self.maps.calls-before_warmup
-                for mode in ('distance','rules','hybrid','agent'):
+                for mode in modes:
                     view=deepcopy(base);view['walking_cache']=s['walking_cache'] if a.get('cache_mode','warm')=='warm' else {}
                     enabled=getattr(self.maps,'cache_enabled',True)
                     try:
@@ -148,10 +159,17 @@ class Lab:
                     finally:self.maps.cache_enabled=enabled
                     result['cache_mode']=a.get('cache_mode','warm');results.append(result)
                     s['usage'].extend(view['usage'][len(base['usage']):])
-                s['comparisons'].append({'id':uid('comparison'),'snapshot':snapshot,'results':results,'feedback':[],'cache_mode':a.get('cache_mode','warm'),'warmup_map_calls':warmup_calls});s['discovery_status']='comparison_ready';return
+                    s['evidence'].update({k:v for k,v in view['evidence'].items() if k not in base['evidence']})
+                s['comparisons'].append({'id':uid('comparison'),'snapshot':snapshot,'results':results,'feedback':[],
+                    'suite':a.get('suite','all'),'cache_mode':a.get('cache_mode','warm'),'warmup_map_calls':warmup_calls,
+                    'common_recall_map_calls':snapshot.get('collect_map_calls'),
+                    'common_recall_seconds':snapshot.get('collect_seconds'),
+                    'comparison_basis':'one_recalled_universe_legacy_and_v2_shortlists_independent_ranking'})
+                if not s.get('recommendations'):s['discovery_status']='comparison_ready'
+                return
             result=self.discovery.rank(s,snapshot,a['mode']);s['recommendations']=result['items'];s['last_ranking']=result;s['discovery_status']='ready' if result['items'] else 'no_suitable_candidates'
             for item in result['items']:
-                s['history'].append({'node_id':item['node_id'],'poi_id':item['poi_id'],'category':item['category'],'tags':item['row'].get('tags',''),'action':'shown','at':business_time(s)})
+                s['history'].append(history_entry(item,'shown',business_time(s)))
             s['recommendation_fingerprint']=fingerprint(s)
         elif action=='feedback':
             item=next((x for x in s['recommendations'] if x['node_id']==a['node_id']),None)
@@ -161,9 +179,11 @@ class Lab:
                 fresh=self.discovery.detour(s,item['row'])
                 if fresh['status']!='verified':raise ValueError('detour_revalidation_failed')
                 if abs(fresh['extra_minutes']-item['detour']['extra_minutes'])>1:raise ValueError('detour_changed_refresh_and_confirm')
+                if time_context(item['row'],self.discovery.preferences(s),business_time(s),self.discovery.arrival_minutes(s,fresh))['open_at_arrival']=='closed':
+                    raise ValueError('known_closed_at_arrival')
                 p=self.validator.propose(s,item['stops'],'accepted_discovery');self.validator.confirm(s,p['id']);s['visit_state']='heading_to_discovery'
             if a['feedback']=='reject':s['cooldown_until']=time.time()+600
-            s['history'].append({'node_id':a['node_id'],'poi_id':item['poi_id'],'category':item['category'],'tags':item['row'].get('tags',''), 'action':a['feedback'],'at':time.time()})
+            s['history'].append(history_entry(item,a['feedback'],business_time(s)))
             s['recommendations']=[x for x in s['recommendations'] if x['node_id']!=a['node_id']]
         elif action=='comparison_feedback':
             c=next((x for x in s['comparisons'] if x['id']==a['comparison_id']),None)

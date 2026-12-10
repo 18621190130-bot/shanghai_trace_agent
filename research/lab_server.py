@@ -71,12 +71,13 @@ class Discover(Command):
     mode:Literal['hybrid','rules','distance','agent']='hybrid'
 class Compare(Discover):
     cache_mode:Literal['warm','cold']='warm'
+    suite:Literal['serendipity','all']='serendipity'
 class Feedback(Command):
     node_id:str
     feedback:Literal['accept','reject','later']
 class CompareFeedback(Command):
     comparison_id:str
-    mode:Literal['hybrid','rules','distance','agent']
+    mode:Literal['hybrid','rules','distance','agent','legacy']
     relevance:int=Field(ge=1,le=5)
     novelty:int=Field(ge=1,le=5)
     accuracy:int=Field(ge=1,le=5)

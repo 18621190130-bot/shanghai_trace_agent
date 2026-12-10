@@ -1,5 +1,5 @@
 """Free-walk progress, optional branches and a business clock independent of API time."""
-from dataclasses import dataclass,field
+from dataclasses import dataclass
 from datetime import datetime,timezone,timedelta
 import math
 import time
@@ -8,6 +8,9 @@ import json
 from itertools import chain
 from .lab_maps import distance
 from .lab_discovery import Discovery,filter_candidate
+from .serendipity import (
+    score, time_context, value_filter, references, rerank, history_entry,
+)
 
 def business_time(s):return s.get('clock',{}).get('now') if s.get('clock',{}).get('mode')=='simulation' else time.time()
 def geometry(s):
@@ -154,7 +157,6 @@ class DiscoveryTiming:
     candidate_lifetime_s: int = 900
     card_visible_s: int = 15
     pass_samples: int = 2
-    weights: dict = field(default_factory=lambda:{'relevance':.35,'novelty':.20,'quality':.15,'timing':.15,'detour':.15})
 
 
 def route_point(line,metres):
@@ -169,9 +171,15 @@ def route_point(line,metres):
 
 
 class WalkDiscovery(Discovery):
-    def __init__(self,maps,ai,validator,timing=None):
-        super().__init__(maps,ai,validator)
+    def __init__(self,maps,ai,validator,timing=None,policy=None):
+        super().__init__(maps,ai,validator,policy)
         self.timing=timing or DiscoveryTiming()
+
+    def preferences(self,s,request_text=''):
+        prefs=super().preferences(s,request_text)
+        if not prefs['include']:
+            prefs['include']=['cafe','bookshop','restaurant']
+        return prefs
 
     def speed(self,s):
         speed=s.get('motion',{}).get('speed') or 1.22
@@ -188,30 +196,64 @@ class WalkDiscovery(Discovery):
         line,_=geometry(s);front=self.forward_progress(s)
         if not line or front is None:return []
         horizon=min(self.timing.lookahead_max_m,max(self.timing.lookahead_min_m,self.speed(s)*self.timing.horizon_s))
-        # Search around a future position, then constrain to the actual remaining corridor.
+        corridor=self.policy.corridor(s['preferences'])
+        # Three bounded lookups: the original forward centre plus both sides of
+        # the street corridor. A single larger radius with distance sorting
+        # still fills Amap's first page with the nearest main-street shops.
         center=route_point(line,front+horizon*.8)
-        rows=self.maps.nearby(center,cats,int(horizon*.76))
-        output=[]
-        for row in rows:
-            candidate=project(row['location'],line) if row.get('location') else None
-            if candidate and candidate['gap']<=180 and front+10<candidate['along']<=front+horizon:
-                output.append(row)
-        s.setdefault('lookahead',{})['search']={'origin_m':round(front),'center':center,'horizon_m':round(horizon),'at':business_time(s)}
-        return output
+        mid=route_point(line,front+horizon*.55)
+        a,b=route_point(line,front+horizon*.2),route_point(line,front+horizon*.9)
+        scale=max(.1,math.cos(math.radians(mid['lat'])))
+        dx=(b['lng']-a['lng'])*scale;dy=b['lat']-a['lat']
+        length=math.hypot(dx,dy)
+        radius=max(500,int(corridor*.75+horizon*.2))
+        anchors=[center]
+        if length:
+            for sign in (-1,1):
+                offset=sign*corridor*.52/111195
+                anchors.append({**mid,'lng':mid['lng']-dy/length*offset/scale,'lat':mid['lat']+dx/length*offset})
+        rows=[];failed=[]
+        for anchor in anchors:
+            try:rows.extend(self.maps.nearby(anchor,cats,radius))
+            except ValueError as exc:
+                if str(exc)!='nearby_unavailable':raise
+                failed.append(anchor)
+        s.setdefault('lookahead',{})['search']={'origin_m':front,'center':center,'horizon_m':horizon,
+            'corridor_m':corridor,'anchors':anchors,'radius_m':radius,'failed_anchors':failed,
+            'legacy_radius_m':int(horizon*.76),'at':business_time(s)}
+        if len(failed)==len(anchors):raise ValueError('nearby_unavailable')
+        return rows
 
-    def collect(self,s,manual=False):
-        original=s['preferences']
-        if not original['include']:s['preferences']={**original,'include':['cafe','bookshop','restaurant']}
-        try:result=super().collect(s,manual)
-        finally:s['preferences']=original
-        known={s['nodes'][r['node_id']].get('provider_id') for r in s.get('roles',[]) if r['role']=='optional_experience'}
-        if result.get('status')=='ok':
-            result['rejections'] += [{'poi_id':r['poi_id'],'reason':'already_known_from_imported_guide'} for r in result['rows'] if r['poi_id'] in known]
-            logged=s.get('discovery_log',{})
-            result['rows']=[r for r in result['rows'] if r['poi_id'] not in known
-                            and logged.get(r['node_id'],{}).get('status') not in ('passed','no_longer_on_route')]
-            if not manual:result.update(lookahead=True,weights=self.timing.weights)
-        return result
+    def recall_geometry(self,s,rows,lookahead):
+        geo=super().recall_geometry(s,rows,lookahead)
+        line,_=geometry(s)
+        if not line:return geo
+        front=self.forward_progress(s)
+        search=s.get('lookahead',{}).get('search') if lookahead else None
+        if front is None:
+            p=project(s['position']['location'],line)
+            front=p['along'] if p else None
+        if front is None:return geo
+        speed=self.speed(s)
+        for row in rows:
+            if not row.get('location'):continue
+            candidate=project(row['location'],line)
+            if not candidate:continue
+            context=geo[row['poi_id']]
+            gap=candidate['gap'];along=candidate['along']
+            context.update(gap_m=round(gap,1),along_m=round(along,1),front_m=round(front,1))
+            if search:
+                context['approx_arrival_minutes']=(max(0,along-front)+gap)/speed/60
+                if not (front+10<along<=front+search['horizon_m']):
+                    context['recall_reason']='not_in_forward_horizon'
+                elif gap>search['corridor_m']:context['recall_reason']='outside_exploration_corridor'
+                context['legacy_recall']=(front+10<along<=front+search['horizon_m'] and gap<=180
+                    and distance(search['center'],row['location'])<=search['legacy_radius_m'])
+        return geo
+
+    def collect(self,s,manual=False,*,lookahead=None,comparison=False,request_text=''):
+        if lookahead is None:lookahead=not manual or (comparison and self.forward_progress(s) is not None)
+        return super().collect(s,manual,lookahead=lookahead,comparison=comparison,request_text=request_text)
     def ready(self,s,manual,clock):
         view={**s,'last_discovery':None}
         if view['visit_state']=='segment':view['visit_state']='walking'
@@ -226,16 +268,17 @@ class WalkDiscovery(Discovery):
             if last and (clock-last['at']<self.timing.search_interval_s or distance(last['location'],s['position']['location'])<self.timing.search_movement_m):
                 reason='throttled'
         return reason
-    def opportunity(self,s,row):
+    def opportunity(self,s,row,corridor=None):
         fix=s.get('position')
         if not fix or fix['accuracy']>50:return None
         pts,_=geometry(s);p=project(fix['location'],pts);candidate=project(row['location'],pts)
-        if not p or not candidate or p['gap']>60 or candidate['gap']>180:return None
+        corridor=corridor if corridor is not None else self.policy.corridor(s['preferences'])
+        if not p or not candidate or p['gap']>60 or candidate['gap']>corridor:return None
         front=max(p['along'],s.get('spine_progress_m',0))
         if p['along']<front-max(25,fix['accuracy']) or candidate['along']<=front+max(10,fix['accuracy']):return None
         return pts,p,candidate,front
 
-    def detour(self,s,row,forward_only=True,before_next=False,origin_override=None):
+    def detour(self,s,row,forward_only=True,before_next=False,origin_override=None,corridor=None):
         if not s.get('position'):return {'status':'location_required'}
         pts,_=geometry(s);p=project(s['position']['location'],pts)
         if not p:return {'status':'route_geometry_unknown'}
@@ -243,7 +286,7 @@ class WalkDiscovery(Discovery):
         target=next_stop(s)
         if target is None and (before_next or forward_only):return {'status':'walk_finished'}
         candidate=project(row['location'],pts)
-        opportunity=self.opportunity(s,row) if forward_only else None
+        opportunity=self.opportunity(s,row,corridor) if forward_only else None
         if forward_only and not opportunity:return {'status':'not_ahead'}
         on_spine=bool(candidate and candidate['gap']<15 and candidate['along']>=p['along'])
         # Compare paths to the same forward re-entry when already on the spine.
@@ -271,19 +314,23 @@ class WalkDiscovery(Discovery):
             'reentry_node_id':target['node_id'] if target else None,'legs':[a,b],'relation':'on_spine' if on_spine and not before_next else 'optional_branch'}
 
     def candidate_detour(self,s,row,snapshot):
-        if not snapshot.get('lookahead'):return super().candidate_detour(s,row,snapshot)
-        opportunity=self.opportunity(s,row)
+        legacy=snapshot.get('legacy',False)
+        corridor=180 if legacy else self.policy.corridor(snapshot.get('preferences') or s['preferences'])
+        if not snapshot.get('lookahead'):
+            return self.detour(s,row,forward_only=legacy,corridor=corridor)
+        opportunity=self.opportunity(s,row,corridor)
         if not opportunity:return {'status':'not_ahead'}
         line,p,candidate,front=opportunity
         on_spine=candidate['gap']<15
         # Compare two feasible departures to the same re-entry, keeping all later route geometry.
         goal=candidate['along']
-        offsets=(20,) if on_spine else (95,45)
+        early=95 if legacy else max(95,min(220,candidate['gap']*.45))
+        offsets=(20,) if on_spine else (early,45)
         probes=[]
         for offset in offsets:
             metres=max(front,goal-offset)
             origin=route_point(line,metres)
-            path=self.detour(s,row,origin_override=origin)
+            path=self.detour(s,row,origin_override=origin,corridor=corridor)
             if path['status']!='verified':continue
             departure=metres
             if not on_spine:
@@ -294,12 +341,23 @@ class WalkDiscovery(Discovery):
             else:departure=goal
             window=(departure-front)/self.speed(s)
             if not on_spine and window<self.timing.minimum_window_s:continue
-            probes.append((departure,window,path))
+            probes.append((departure,window,path,metres))
         if not probes:return {'status':'no_decision_window_or_path'}
-        turn,window,best=min(probes,key=lambda x:(x[2]['extra_minutes'],-x[0]))
-        cost_curve=[{'departure_m':round(a),'extra_minutes':d['extra_minutes']} for a,_,d in probes]
+        turn,window,best,probe_origin=min(probes,key=lambda x:(x[2]['extra_minutes'],-x[0]))
+        cost_curve=[{'departure_m':round(a),'probe_origin_m':round(m,1),'extra_minutes':d['extra_minutes']} for a,_,d,m in probes]
         return {**best,'timing_score':self.timing_score(window,on_spine),'timing':{'turn_m':round(turn,1),'poi_along_m':round(goal,1),
-                'front_m':round(front,1),'decision_seconds':round(window),'on_spine':on_spine,'cost_curve':cost_curve}}
+                'front_m':round(front,1),'probe_origin_m':probe_origin,'decision_seconds':round(window),'on_spine':on_spine,'cost_curve':cost_curve}}
+
+    def arrival_minutes(self,s,detour):
+        minutes=super().arrival_minutes(s,detour)
+        plan=detour.get('timing')
+        if not plan or 'probe_origin_m' not in plan:return minutes
+        front=self.forward_progress(s)
+        if front is None:front=plan['front_m']
+        # Actual outbound leg starts at the probe origin, not at the current
+        # GPS fix or necessarily at the eventual turn. Avoid double-counting
+        # the part of the verified outbound walk already traversed.
+        return max(0,minutes+(plan['probe_origin_m']-front)/self.speed(s)/60)
 
     def timing_score(self,seconds,on_spine=False):
         if on_spine and 0<=seconds<=self.timing.preferred_max_s:return 1.
@@ -313,18 +371,39 @@ class WalkDiscovery(Discovery):
         clock=business_time(s)
         for item in result['all_scores']:
             if 'timing' not in item['detour']:continue
-            pool[item['node_id']]={**item,'searched_at':clock,'route_version':s['active_version']}
+            pool[item['node_id']]={**item,'searched_at':clock,'route_version':s['active_version'],'preference_revision':s['preference_revision']}
         if len(pool)>24:
             for nid in list(pool)[:-24]:del pool[nid]
         s['trace'].append({'stage':'discovery_prefetch','search':s['lookahead'].get('search'),
-                           'candidates':[{'node_id':x['node_id'],'score':x['score'],**x['detour']['timing']} for x in pool.values()],
+                           'candidates':[{'node_id':x['node_id'],'score':x['score'],'metrics':x['metrics'],
+                                          'novelty_components':x.get('novelty_components'),'brand':x.get('brand'),
+                                          'time_context':x.get('time_context'),**x['detour']['timing']} for x in pool.values()],
                            'rejections':result['rejections']})
+
+    def discard_legacy_cache(self,s):
+        """Resume existing walks without replaying pre-upgrade push decisions."""
+        pool=s.get('lookahead',{}).get('candidates',{})
+        old=[nid for nid,x in pool.items() if x.get('algorithm')!='serendipity_v2']
+        for nid in old:del pool[nid]
+        stale=[x for x in s.get('recommendations',[]) if x.get('algorithm')!='serendipity_v2']
+        for item in stale:
+            if record:=s.get('discovery_log',{}).get(item['node_id']):
+                record.update(status='algorithm_upgraded',reason='stale_discovery_algorithm')
+        if stale:s['recommendations']=[x for x in s['recommendations'] if x not in stale]
+        if old or stale:
+            s['last_discovery']=None
+            s['discovery_status']='upcoming'
+            s['trace'].append({'stage':'discovery_cache_upgrade','discarded_candidates':len(old),'discarded_cards':len(stale)})
 
     def schedule(self,s,visible_ms=0):
         config=self.timing
         clock=business_time(s)
         front=self.forward_progress(s)
         if s.get('branch') or not s['active_discovery']:return
+        # Visible old cards are retired. Cached candidates also undergo the
+        # explicit algorithm check below (with per-candidate diagnostic reasons).
+        if any(x.get('algorithm')!='serendipity_v2' for x in s.get('recommendations',[])):
+            self.discard_legacy_cache(s)
         # GPS accuracy and elapsed observation confirm passing. Thresholds are asymmetric.
         shown=s.get('recommendations',[])[:1]
         if shown and (plan:=shown[0]['detour'].get('timing')):
@@ -333,30 +412,52 @@ class WalkDiscovery(Discovery):
         if s.get('recommendations') or s.get('motion',{}).get('status')!='moving' or clock<s['cooldown_until'] or s['visit_state'] in ('eating','area_exploration','heading_to_discovery'):
             return
         pool=s.get('lookahead',{}).get('candidates',{})
-        eligible=[]
-        weights=config.weights
+        eligible=[];rejections=[];prefs=self.preferences(s);reference=references(s)
         for nid,item in list(pool.items()):
             plan=item['detour']['timing'];seconds=(plan['turn_m']-front)/self.speed(s)
-            reason=filter_candidate(item['row'],s,clock)
-            if reason=='outside_interests' and not s['preferences']['include']:reason=None
-            if (item['route_version']!=s['active_version'] or clock-item['searched_at']>config.candidate_lifetime_s or reason
-                or nid in s.get('discovery_log',{}) or seconds<(-8 if plan['on_spine'] else config.minimum_window_s)):
+            reason=filter_candidate(item['row'],s,clock,prefs)
+            if item.get('algorithm')!='serendipity_v2':reason='stale_discovery_algorithm'
+            elif item['route_version']!=s['active_version']:reason='route_version_changed'
+            elif item.get('preference_revision')!=s['preference_revision']:reason='preferences_changed'
+            elif clock-item['searched_at']>config.candidate_lifetime_s:reason='candidate_expired'
+            elif seconds<(-8 if plan['on_spine'] else config.minimum_window_s):reason='decision_window_passed'
+            if reason:
+                rejections.append(self.rejection(item['row'],reason,item))
                 del pool[nid]
+                if reason=='stale_discovery_algorithm':s['last_discovery']=None
                 continue
+            eta=self.arrival_minutes(s,item['detour'])
+            context=time_context(item['row'],prefs,clock,eta,item.get('semantic'),basis='updated_verified_walk_eta')
+            parts=score(item['row'],prefs,item.get('semantic'),reference,item['detour']['extra_minutes'],policy=self.policy,context=context)
+            reason=value_filter(item['row'],parts,prefs,item['detour']['extra_minutes'],self.policy)
+            if not reason and (hard:=prefs.get('hard_minutes')) is not None:
+                remaining=item.get('remaining_estimate_minutes')
+                elapsed=max(0,(clock-s.get('walk_started_at',clock))/60)
+                walked_since_search=max(0,front-plan['front_m'])/self.speed(s)/60
+                if remaining is None or elapsed+max(item['detour']['extra_minutes'],remaining-walked_since_search)>hard:
+                    reason='hard_remaining_budget_unverified_or_exceeded'
+            if reason:
+                rejections.append(self.rejection(item['row'],reason,parts));del pool[nid];continue
             if seconds>config.preferred_max_s or (not plan['on_spine'] and seconds<config.preferred_min_s):continue
-            timing=self.timing_score(seconds,plan['on_spine'])
-            metrics={**item['metrics'],'timing':timing}
-            score=sum(weights[k]*v*(-1 if k=='detour' else 1) for k,v in metrics.items())
-            eligible.append({**item,'metrics':metrics,'score':round(score,5),'decision_seconds':round(seconds)})
-        if not eligible:return
-        best=max(eligible,key=lambda x:x['score']);nid=best['node_id']
+            eligible.append({**item,**parts,'timing_score':self.timing_score(seconds,plan['on_spine']),
+                             'decision_seconds':round(seconds)})
+        selected,diversity_rejections=rerank(eligible,reference,clock,self.policy,1)
+        if pool or eligible or rejections:
+            s.setdefault('lookahead',{})['last_schedule']={'at':clock,
+                'eligible':[{'node_id':x['node_id'],'score':x['score'],'metrics':x['metrics'],
+                             'time_context':x['time_context'],'decision_seconds':x['decision_seconds']} for x in eligible],
+                'rejections':rejections+diversity_rejections,'selected':selected[0]['node_id'] if selected else None}
+        if not selected:return
+        best=selected[0];nid=best['node_id']
         del pool[nid]
         best['shown_real']=time.time()
         s['recommendations']=[best]
         s['discovery_status']='shown'
-        s.setdefault('discovery_log',{})[nid]={'node_id':nid,'status':'shown','at':clock,
+        s.setdefault('discovery_log',{})[nid]={**history_entry(best,'shown',clock),'status':'shown',
              'extra_minutes':best['detour']['extra_minutes'],'candidate_found_m':best['detour']['timing']['front_m'],
-             'displayed_m':round(front),'decision_seconds':best['decision_seconds']}
+             'displayed_m':round(front),'decision_seconds':best['decision_seconds'],
+             'score':best['score'],'metrics':best['metrics'],'novelty_components':best['novelty_components'],
+             'time_context':best['time_context'],'brand':best['brand'],'diversity':best['diversity']}
 
     def assess_card(self,s,item,plan,front,visible_ms):
         fix=s.get('position');p=s.get('projection')

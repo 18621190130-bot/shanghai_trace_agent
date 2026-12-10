@@ -68,7 +68,9 @@ class Maps:
                     typecode=x.get('typecode'),type=x.get('type'),category=classify(x.get('typecode')),
                     rating=num('rating',5),cost=num('cost'),opening_hours=b.get('opentime_week') or b.get('opentime_today') or None,
                     open_status='closed' if re.search(r'[（(](暂停营业|已关闭|已停业|已歇业)[）)]$',x['name']) else 'unknown',
-                    opentime_today=b.get('opentime_today'),tags=b.get('tag') if isinstance(b.get('tag'),str) else '',entry=location(x.get('entr_location') or (x.get('navi') or {}).get('entr_location')),
+                    opentime_today=b.get('opentime_today'),opentime_week=b.get('opentime_week'),
+                    brand=next((v for v in (b.get('brand'),x.get('brand')) if isinstance(v,str) and v.strip()),None),
+                    tags=b.get('tag') if isinstance(b.get('tag'),str) else '',entry=location(x.get('entr_location') or (x.get('navi') or {}).get('entr_location')),
                     retrieved_at=now())
     def nearby(self,origin,categories,radius=800):
         types=[v for c in categories for v in CATEGORY_TYPES.get(c,[])]

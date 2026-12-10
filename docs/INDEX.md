@@ -6,6 +6,7 @@
 
 - [主分支验收与手机端交接（2026-10-26）](acceptance/MAIN_MOBILE_HANDOFF_20261026.md)
 - [Smart Start 实施记录](maintenance/SMART_START_UNIFIED_GUIDANCE.md)
+- [Serendipity v2 沿途探索与新旧对照（2026-12-10）](SERENDIPITY_V2_20261210.md)
 
 ## 日常使用
 

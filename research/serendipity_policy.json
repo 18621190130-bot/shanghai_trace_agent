@@ -1,0 +1,39 @@
+{
+  "weights": {
+    "relevance": 0.30,
+    "novelty": 0.25,
+    "quality": 0.30,
+    "context": 0.15,
+    "detour": 0.10
+  },
+  "novelty_weights": {
+    "user_novelty": 0.30,
+    "place_uniqueness": 0.45,
+    "discovery_value": 0.25
+  },
+  "minimum_score": 0.57,
+  "minimum_rating": 3.5,
+  "normal_rating": 4.2,
+  "high_rating": 4.5,
+  "short_minutes": 3,
+  "preferred_minutes": 15,
+  "normal_max_minutes": 25,
+  "willing_max_minutes": 30,
+  "explicit_max_minutes": 45,
+  "detour_scale_minutes": 25,
+  "distinctive_min": 0.56,
+  "conditional_relevance": 0.72,
+  "long_relevance": 0.80,
+  "long_quality": 0.85,
+  "corridor_m": 950,
+  "extended_corridor_m": 1500,
+  "target_detour_share": 0.60,
+  "exploration_bonus": 0.035,
+  "mass_brand_penalty": 0.12,
+  "candidate_limit": 12,
+  "path_limit": 4,
+  "fallback_path_limit": 6,
+  "brand_search_limit": 2,
+  "recent_seconds": 2700,
+  "recent_limit": 6
+}
