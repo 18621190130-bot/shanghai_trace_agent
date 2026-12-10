@@ -124,3 +124,10 @@ a.wordmark{text-decoration:none;color:inherit;cursor:pointer}
 .walk-workspace .stop-thumbnail .image-slot{display:block}
 @media(min-width:1300px){.walk-workspace{--walk-inset:40px}}
 @media(max-width:760px),(max-width:1024px) and (pointer:coarse){.walk-workspace{--walk-inset:18px}}
+.settlement-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;align-items:center}
+.settlement-actions .button{min-width:0;white-space:normal}
+.settlement-route{margin-top:20px;max-width:100%;overflow-wrap:anywhere}
+.settlement-stop{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.settlement-stop small{color:var(--muted);flex:none}
+.settlement-route .mine-discovery-history{overflow:visible}
+@media(max-width:760px){.settlement-actions{align-items:stretch}.settlement-actions>.button{flex:1 1 150px;justify-content:center}}

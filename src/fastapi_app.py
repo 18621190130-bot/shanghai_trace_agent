@@ -56,6 +56,7 @@ def create_app(business=None, map_service=None, *, db_path=None):
                 docs_url=None,redoc_url=None,openapi_url=None,redirect_slashes=False)
     app.state.business=business
     app.state.maps=map_service or StaticMapService()
+    app.state.mine_bootstrap_recovery=owned
 
     @app.middleware('http')
     async def transport_policy(request,call_next):

@@ -32,7 +32,7 @@ function snapshotFor(s,record){
   extra_minutes:record.extra_minutes,reason:null,legacy:true,open_at_arrival:record.time_context?.open_at_arrival};
 }
 
-export function discoveryHistory(c,s,{L,name,btn,t,categoryName}){
+export function discoveryHistory(c,s,{L,name,btn,t,categoryName,readOnly=false}){
  const lang=c.state.lang,groups=groupedDiscoveries(s.discovery_log),walking=s.mine_status==='walking';
  const status=value=>statusLabels[value]?L(...statusLabels[value]):'';
  function checkStatus(value){
@@ -83,8 +83,8 @@ export function discoveryHistory(c,s,{L,name,btn,t,categoryName}){
     </div>
    </details>
    <div class="discovery-history-actions"><span class="discovery-history-state">${e(status(record.status))}</span>
-    <button class="text-link" type="button" data-mine="history-place" data-id="${e(id)}">${L('地图上看','Show on map')}</button>
-    ${walking&&!s.branch?(preview&&!preview.preview_only?btn('开始探索','Start detour','branch',id,true):
+    ${readOnly?'':`<button class="text-link" type="button" data-mine="history-place" data-id="${e(id)}">${L('地图上看','Show on map')}</button>`}
+    ${!readOnly&&walking&&!s.branch?(preview&&!preview.preview_only?btn('开始探索','Start detour','branch',id,true):
       btn('去看看','Explore','history-explore',id,true)):''}
    </div>${pending?`<p class="discovery-history-note" role="status">${L('正在按最新位置计算步行路线…','Calculating from your current location…')}</p>`:''}
    ${message?`<p class="discovery-history-note" role="status">${e(message)}</p>`:''}

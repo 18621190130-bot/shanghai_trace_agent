@@ -93,7 +93,10 @@ class APIContext:
                 mime='text/javascript' if name.endswith('.js') else mimetypes.guess_type(name)[0] or 'application/json'
                 return self.send(200,path.read_bytes(),mime+'; charset=utf-8')
             if url.path=='/api/bootstrap':
-                token,session=self.session();return self.send(200,self.app.request(session,lambda:self.app.bootstrap(session)),cookie=token)
+                token,session=self.session()
+                recover=getattr(self.request.app.state,'recover_mine_history',None)
+                if recover:recover(session)
+                return self.send(200,self.app.request(session,lambda:self.app.bootstrap(session)),cookie=token)
             if url.path=='/api/curated':
                 return self.send(200,{'walks':self.app.curated.catalogue()})
             if url.path=='/api/map':

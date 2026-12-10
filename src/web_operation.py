@@ -6,8 +6,15 @@ from .trip_conversation import InMemoryTripConversationStore
 
 
 class PendingAttachment:
-    def __init__(self):self.value=None
-    def attach(self,session,trip_id,curated_id):self.value=(trip_id,curated_id)
+    def __init__(self):self.value=None;self.archive=None
+    def attach(self,session,trip_id,curated_id):
+        self.value=(trip_id,curated_id);session.update(mine_task=None,settlement_id=None)
+    def archive_walk(self,session,record,*,clear_trip=None,clear_mine=None,select=True):
+        self.archive=(record,clear_trip,clear_mine,select)
+        if session.get('trip_id')==clear_trip:session['trip_id']=None
+        if session.get('mine_task')==clear_mine:session['mine_task']=None
+        if select:session['settlement_id']=record['id']
+        return record
 
 
 def route_operation(app,session,method,body,expected_trip_id=...):
@@ -16,6 +23,7 @@ def route_operation(app,session,method,body,expected_trip_id=...):
     with app.database.lock:
         app.accounts.sync(session)
         trip_id=session['trip_id']
+        mine_task=session.get('mine_task')
         if expected_trip_id is not ... and expected_trip_id!=trip_id:
             raise StaleStateConflict('stale_state_conflict')
         epoch=session.get('_route_epoch',0)
@@ -41,7 +49,7 @@ def route_operation(app,session,method,body,expected_trip_id=...):
         with app.database.transaction():
             current={'owner':session['owner'],'token_hash':session['token_hash']}
             app.accounts.sync(current)  # Recheck authentication, including logout/guest merge.
-            if (current.get('mine_task')!=local.get('mine_task') or current['trip_id']!=trip_id or session.get('_route_epoch',0)!=epoch
+            if (current.get('mine_task')!=mine_task or current['trip_id']!=trip_id or session.get('_route_epoch',0)!=epoch
                     or app._route_epochs.get(session['owner'],0)!=owner_epoch):
                 raise StaleStateConflict('stale_state_conflict')
             if current.get('change_history',[])!=history:
@@ -58,6 +66,9 @@ def route_operation(app,session,method,body,expected_trip_id=...):
                 app.store.create(worker.store.get(new_id))
             if worker.accounts.value:
                 app.accounts.attach(local,*worker.accounts.value)
+            if worker.accounts.archive:
+                record,clear_trip,clear_mine,select=worker.accounts.archive
+                app.accounts.archive_walk(local,record,clear_trip=clear_trip,clear_mine=clear_mine,select=select)
             app.accounts.persist(local)
         retained={k:session[k] for k in ('lock','touched') if k in session}
         session.clear();session.update(local);session.update(retained)

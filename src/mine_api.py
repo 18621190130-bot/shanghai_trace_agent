@@ -14,6 +14,7 @@ from research.mine_walk import usable_fix, sync_route_progress, geometry, projec
 from research.mine_verification import VERIFICATION_VERSION
 from .http_api import APIContext
 from .mine_classic import sync_classic
+from .mine_settlement import finish_walk,recover_walk_records
 from .walking_models import Location
 
 class MinePreference(Preference):
@@ -25,6 +26,23 @@ def mount_mine(app,lab=None):
         with lock:
             if app.state.mine is None:app.state.mine=MineLab();app.state.mine_owned=True
             return app.state.mine
+    def recover_history(session):
+        # An injected test application never opens the user's default lab DB.
+        # The real server can migrate its existing local ended tasks on boot.
+        if not app.state.business.accounts:return
+        if app.state.mine is None:
+            if not getattr(app.state,'mine_bootstrap_recovery',False) or not (session.get('trip_id') or session.get('mine_task')):return
+            # Probe only the owner's old records before opening a lab service.
+            # A fresh account/test database must not initialize unrelated tasks.
+            import sqlite3
+            from research.providers import ROOT
+            path=ROOT/'data/private/make_it_mine.sqlite3'
+            if not path.is_file():return
+            from contextlib import closing
+            with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as c:
+                if not c.execute('SELECT 1 FROM mine_owners WHERE owner=? LIMIT 1',(session['owner'],)).fetchone():return
+        recover_walk_records(service(),app.state.business,session)
+    app.state.recover_mine_history=recover_history
     def identity(request):
         ctx=APIContext(request);token,session=ctx.session()
         owner=session.get('owner') or hashlib.sha256(token.encode()).hexdigest()
@@ -122,15 +140,19 @@ def mount_mine(app,lab=None):
             raise HTTPException(409,'route_not_ready')
         _,session=ctx.session()
         def claim():
-            if session.get('mine_task')==tid:return
+            if session.get('mine_task')==tid:
+                if ctx.app.accounts:ctx.app.accounts.resume_current(session)
+                else:session.pop('settlement',None)
+                return
             if session.get('trip_id')!=data.get('classic') or session.get('mine_task')!=data.get('mine'):
                 raise ValueError('stale_state_conflict')
             current=ctx.app.current_trip(session)
             if current and current['status']=='ACTIVE':
                 ctx.app.trips.abandon_trip(current['trip_id'],expected_revision=current['state_revision'])
             if ctx.app.accounts:
-                ctx.app.database.conn.execute('UPDATE people SET current_trip=NULL,mine_task=? WHERE id=?',(tid,owner))
-            session.update(trip_id=None,mine_task=tid,pending=None)
+                ctx.app.database.conn.execute('UPDATE people SET current_trip=NULL,mine_task=?,settlement_id=NULL WHERE id=?',(tid,owner))
+            session.update(trip_id=None,mine_task=tid,pending=None,settlement_id=None)
+            session.pop('settlement',None)
         try:ctx.app.request(session,claim)
         except ValueError:raise HTTPException(409,'stale_state_conflict')
         return ctx.send(200,{'active':tid},cookie=token)
@@ -138,12 +160,18 @@ def mount_mine(app,lab=None):
     @router.get('/history')
     def mine_history(request:Request):
         ctx,token,owner=identity(request);svc=service()
-        with service().store.db() as c:
-            rows=c.execute('''SELECT json_extract(t.data,'$.summary') FROM lab_tasks t JOIN mine_owners o
-                ON o.task_id=t.id WHERE o.owner=? AND json_extract(t.data,'$.mine_status')='ended'
-                AND json_extract(t.data,'$.simulation_of') IS NULL AND json_extract(t.data,'$.summary') IS NOT NULL
-                AND json_extract(t.data,'$.classic_trip_id') IS NULL
-                ORDER BY t.updated DESC LIMIT 200''',(owner,)).fetchall()
+        _,session=ctx.session()
+        if ctx.app.accounts:
+            recover_walk_records(svc,ctx.app,session)
+            walks=ctx.app.request(session,lambda:ctx.app.accounts.extra_walk_history(session))
+        else:
+            from .walk_records import task_record,summary
+            with svc.store.db() as c:
+                rows=c.execute('''SELECT t.data FROM lab_tasks t JOIN mine_owners o ON o.task_id=t.id
+                    WHERE o.owner=? AND json_extract(t.data,'$.mine_status')='ended' AND
+                    (json_extract(t.data,'$.simulation_of') IS NOT NULL OR json_extract(t.data,'$.classic_trip_id') IS NULL)
+                    ORDER BY t.updated DESC LIMIT 200''',(owner,)).fetchall()
+            walks=[summary(task_record(json.loads(r[0]))) for r in rows]
         saved=[]
         if ctx.app.accounts:
             with ctx.app.database.lock:
@@ -155,7 +183,7 @@ def mount_mine(app,lab=None):
                 except KeyError:
                     continue
                 saved.append({'id':tid,'stops':[route['nodes'][x['node_id']]['name'] for x in active_stops(route)]})
-        return ctx.send(200,{'walks':[json.loads(r[0]) for r in rows],'favorites':saved},cookie=token)
+        return ctx.send(200,{'walks':walks,'favorites':saved},cookie=token)
 
     @router.get('/tasks/{tid}/chat-stream/{request_id}')
     async def chat_stream(tid:str,request_id:str,request:Request):
@@ -211,6 +239,11 @@ def mount_mine(app,lab=None):
         try:
             data=schemas[action].model_validate(await body(request)).model_dump();revision=data.pop('revision')
             s=svc.store.get(tid)
+            if action=='end':
+                _,session=ctx.session()
+                result=await run_in_threadpool(finish_walk,svc,ctx.app,session,owner,tid,revision)
+                return ctx.send(200,{**public_task(result),'current_mine_task':session.get('mine_task'),
+                    'current_classic_trip':session.get('trip_id')},cookie=token)
             if s.get('classic_trip_id'):
                 _,session=ctx.session();trip=ctx.app.request_read(session,ctx.app.current_trip)
                 if not trip or trip['trip_id']!=s['classic_trip_id'] or trip['status'] not in ('ACTIVE','PLANNED'):
@@ -225,12 +258,6 @@ def mount_mine(app,lab=None):
                         return ctx.app.request_route(session,'commit_mine_gps',{'revision':s['classic_revision'],'dispositions':dispositions},
                                                      expected_trip_id=s['classic_trip_id'])
                     data['_commit_gps']=commit_gps
-                if not s.get('simulation_of') and action=='end':
-                    def commit_end():
-                        operation='finish' if not trip['remaining_poi_ids'] and trip['visited_poi_ids'] else 'abandon'
-                        return ctx.app.request_route(session,'action',{'revision':s['classic_revision'],'action':operation},
-                            expected_trip_id=s['classic_trip_id'])['trip']
-                    data['_commit_end']=commit_end
                 if not s.get('simulation_of') and action in ('start','undo','verify','import','select_point','segment','review_ocr'):
                     raise ValueError('classic_trip_action_required')
             if action=='simulation':

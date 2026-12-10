@@ -240,6 +240,9 @@ class MineLab(Lab):
             return s
 
     def dispatch(self,s,action,a):
+        if s.get('mine_status')=='ended':
+            if action=='end' and s.get('settlement'):return
+            raise ValueError('walk_ended')
         if action not in ('compare', 'debug'):
             s.pop('arrived_nodes',None)  # Legacy provisional visits do not count as GPS arrivals.
             preserve_records(s)
@@ -483,17 +486,15 @@ class MineLab(Lab):
             return
         if action=='end':
             if s['mine_status']!='walking':raise ValueError('walk_not_started')
-            if commit:=a.get('_commit_end'):
-                trip=commit()
-                s.update(classic_revision=trip['state_revision'],classic_visited=trip['visited_poi_ids'])
-            ended=business_time(s)
-            visited={r['node_id'] for r in s.get('arrival_records',[])}
-            s['summary']={'ended_at':ended,'elapsed_minutes':round(max(0,ended-s['walk_started_at'])/60),
-                          'progress_m':round(s['walk_metrics']['distance_m']) if s.get('walk_metrics') else None,
-                          'discoveries':len({h['node_id'] for h in s['history'] if h.get('action')=='accept' and h.get('intent','experience')=='experience'}),
-                           'stops':[s['nodes'][x['node_id']]['name'] for x in active_stops(s)],
-                           'visited_stops':[s['nodes'][x['node_id']]['name'] for x in active_stops(s) if x['node_id'] in visited]}
-            s.update(mine_status='ended',branch=None,active_discovery=False)
+            canonical=a.get('_canonical_trip')
+            if canonical and not s.get('simulation_of'):
+                s.update(classic_revision=canonical['state_revision'],classic_visited=canonical['visited_poi_ids'])
+            if s.get('recommendations'):self.discovery.move_to_hints(s)
+            from src.walk_records import task_record,summary
+            record=task_record(s,canonical=canonical,ended_at=business_time(s))
+            s.update(summary=summary(record),settlement=record,mine_status='ended',branch=None,
+                     branch_preview=None,assistant_proposal=None,current_node=None,active_discovery=False,
+                     discovery_status='disabled')
             return
         if action=='feedback':
             if a['feedback']=='accept':return self.dispatch(s,'branch',a)
@@ -532,6 +533,7 @@ class MineLab(Lab):
         out=self.owned_new(owner);identity={k:out[k] for k in ('id','revision')};out=deepcopy(s);out.update(identity)
         for n in out['nodes'].values():n['task_id']=out['id']
         out.update(simulation_of=s.get('simulation_of') or s['id'],clock={'mode':'simulation','now':time.time()},position=None,
+                   simulation_base_version=s.get('simulation_base_version') or s['active_version'],
                    progress=[],spine_progress_m=0.,history=[],motion={},discovery_log={},lookahead={},recommendations=[],
                    discovery_bundle=None,discovery_events={},discovery_hints=[],discovery_api_budget={},discovery_jobs=[],discovery_prefetch=None,discovery_paused_ui=False,
                    branch=None,branch_preview=None,assistant_places=[],assistant_choices=[],assistant_proposal=None,
@@ -539,7 +541,7 @@ class MineLab(Lab):
                    progress_schema=2,passed_unvisited=[])
         for key in ('projection','remaining_distance_m','remaining_minutes_estimate','current_node','arrived_nodes','arrival_records','route_fix',
                      'segment_progress','metric_anchor','walk_metrics','last_discovery_event_at','gps_conversion_anchor',
-                     'route_completion','arrival_confirmation','summary','assistant_details'):out.pop(key,None)
+                     'route_completion','arrival_confirmation','summary','settlement','assistant_details'):out.pop(key,None)
         sync_route_progress(out)
         out['walk_started_at']=out['clock']['now'];out['mine_status']='walking';self.store.save(out,out['revision']);return out
 

@@ -174,12 +174,13 @@ class WalkCompletionTests(TestCase):
         fix(node,166.)
         self.assertTrue(s['route_completion'])
         self.assertEqual(business.current_trip(session)['status'],'ACTIVE')
-        def end():
-            return business.request_route(session,'action',{'revision':s['classic_revision'],'action':'finish'},
-                expected_trip_id=trip['trip_id'])['trip']
-        self.lab.dispatch(s,'end',{'_commit_end':end})
+        from src.mine_settlement import finish_walk
+        self.lab.store.save(s,s['revision'])
+        s=finish_walk(self.lab,business,session,session['owner'],s['id'],s['revision'])
         self.assertEqual(s['mine_status'],'ended')
-        self.assertEqual(business.current_trip(session)['status'],'COMPLETED')
+        self.assertIsNone(business.current_trip(session))
+        self.assertEqual(business.store.get(trip['trip_id']).status,'COMPLETED')
+        self.assertEqual(business.bootstrap(session)['settlement']['route_snapshot']['stops'][-1]['classic_id'],'amap:new-walk-stop')
 
     def test_history_snapshot_survives_group_collapse_feedback_and_recheck(self):
         s=self.lab.fork_simulation(self.s,'test');s['position']={'location':point(121.402),'accuracy':8}

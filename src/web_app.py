@@ -84,12 +84,25 @@ class WebApplication:
             return token,self.sessions[token]
 
     def bootstrap(self, session):
+        if self.accounts:self.accounts.reconcile_terminal_trip(session)
         return dict(pois=copy.deepcopy(self.catalogue),zones=self.repo.get_raw_data()['metadata']['walk_zones'],
             mine_task=session.get('mine_task'),account=self.accounts.view(session) if self.accounts else None,
-            taxonomy=self.repo.taxonomy,trip=self.current_trip(session),
+            taxonomy=self.repo.taxonomy,trip=self.current_trip(session),settlement=self.selected_record(session),
+            walk_history=self.accounts.extra_walk_history(session) if self.accounts else [],
             capabilities=dict(natural_language=self.entry.parser is not None,
                               live_world=bool(os.environ.get('AMAP_WEB_SERVICE_KEY')),
                               nearby_add_stop=False,english_map=bool(os.environ.get('AMAP_JS_API_KEY')),map_js_key=os.environ.get('AMAP_JS_API_KEY','')),pending=bool(session['pending']))
+
+    def selected_record(self,session):
+        return self.accounts.selected_record(session) if self.accounts else session.get('settlement')
+
+    def archive_walk(self,session,record,*,clear_trip=None,clear_mine=None,select=True):
+        if self.accounts:
+            return self.accounts.archive_walk(session,record,clear_trip=clear_trip,clear_mine=clear_mine,select=select)
+        if clear_trip and session.get('trip_id')==clear_trip:session['trip_id']=None
+        if clear_mine and session.get('mine_task')==clear_mine:session['mine_task']=None
+        if select:session['settlement']=copy.deepcopy(record)
+        return record
 
     def current_trip(self, session):
         if not session['trip_id']:return None
@@ -117,7 +130,7 @@ class WebApplication:
             old=session['trip_id'];session['trip_id']=trip.trip_id
             session['curated_walk_id']=curated_walk_id
             if self.accounts:self.accounts.attach(session,trip.trip_id,curated_walk_id)
-            else:session.pop('mine_task',None)
+            else:session.pop('mine_task',None);session.pop('settlement',None)
             session['change_history']=[]
             if old and not self.accounts:self.store.delete(old)
         if session['pending'] is None:session.pop('replacement',None)
@@ -175,13 +188,19 @@ class WebApplication:
         def operation():
             if action=='profile':self.accounts.profile(session,body)
             elif action=='favorite':self.accounts.favorite(session,body,self)
-            elif action=='restore':
-                self.accounts.restore(session,body)
+            elif action in ('restore','restore_record','resume_current'):
+                if action=='restore':self.accounts.restore(session,body)
+                elif action=='restore_record':
+                    record_id=body.get('record_id')
+                    if not isinstance(record_id,str):raise AccountError('not_found')
+                    self.accounts.select_record(session,record_id)
+                else:self.accounts.resume_current(session)
                 session['_route_epoch']=session.get('_route_epoch',0)+1
                 owner=session['owner']
                 self._route_epochs[owner]=self._route_epochs.get(owner,0)+1
             else:raise AccountError('not_found')
-            return dict(mine_task=session.get('mine_task'),account=self.accounts.view(session),trip=self.current_trip(session))
+            return dict(mine_task=session.get('mine_task'),account=self.accounts.view(session),trip=self.current_trip(session),
+                        settlement=self.selected_record(session),walk_history=self.accounts.extra_walk_history(session))
         return self.request(session,operation)
 
     def generate(self, session, body):
@@ -243,7 +262,12 @@ class WebApplication:
             if action=='skip':
                 turn=dict(status='success_core_action')
                 self._feedback(session,trip,turn,'SKIP_PLACE')
-            return dict(trip=self.current_trip(session),turn=turn)
+            snapshot=self.current_trip(session)
+            from .walk_records import TERMINAL,trip_record
+            settlement=None
+            if snapshot['status'] in TERMINAL:
+                settlement=self.archive_walk(session,trip_record(snapshot),clear_trip=snapshot['trip_id'])
+            return dict(trip=snapshot,turn=turn,settlement=settlement)
 
     def reality(self, session, body):
         trip=self.current_trip(session)

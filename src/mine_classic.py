@@ -99,6 +99,7 @@ def sync_classic(lab,owner,trip):
                                 avoid_streets=constraints.get('walk_avoid_streets',[]))
         s.update(classic_trip_id=trip['trip_id'],classic_revision=trip['state_revision'],
                  classic_zone=route['selected_zone'],classic_visited=trip['visited_poi_ids'],
+                 planning_mode=trip['current_intent'].get('route_mode'),
                  mine_status='walking' if trip['status']=='ACTIVE' else 'ready',
                  progress=done, current_node=found.get(trip['current_poi_id']))
         from research.mine_walk import sync_route_progress

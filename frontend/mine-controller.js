@@ -39,7 +39,7 @@ export class MineController{
  set task(value){this[this.slot]=value;}
  async attachClassic(){
   const trip=this.state.trip;
-  if(this.state.screen!=='route'||!['ACTIVE','PLANNED'].includes(trip?.status))return;
+  if(this.state.screen!=='route'||this.state.settlement||!['ACTIVE','PLANNED'].includes(trip?.status))return;
   const key=trip.trip_id+':'+trip.state_revision;
   if(this.classicFlight===key||this.classicUnavailable===key||this.classic&&this.classicWalk.simulation_of||this.classic&&this.classicWalk.classic_revision===trip.state_revision)return;
   this.classicFlight=key;
@@ -68,16 +68,21 @@ export class MineController{
  }
  async restore(){
   try{
-   this.draft=null;this.prefEdit=null;this.walk=null;this.classicWalk=null;this.closeChatStream();this.pendingChat=null;this.chatOpen=false;this.state.mineHistory=[];
+   this.draft=null;this.prefEdit=null;this.walk=null;this.classicWalk=null;this.closeChatStream();this.pendingChat=null;this.chatOpen=false;this.state.mineHistory=this.state.data?.walk_history||[];
+   this.state.mineCurrent=null;this.active=false;this.state.minePresent=false;
    const id=this.state.data?.mine_task;
    if(!id){this.useClassic();return;}
    const saved=await this.request('/tasks/'+id);
-    this.walk=await this.restoreSimulation(saved);this.state.mineCurrent=saved;this.active=true;this.state.minePresent=true;
+   if(!['ready','walking'].includes(saved.mine_status)){
+    if(saved.mine_status==='ended'&&saved.settlement&&!this.state.settlement)this.state.settlement=saved.settlement;
+    this.useClassic();return;
+   }
+    this.walk=this.state.settlement?saved:await this.restoreSimulation(saved);this.state.mineCurrent=saved;this.active=true;this.state.minePresent=true;
   }catch{/* The planner remains available offline. */}
  }
- isActive(){return (this.state.screen==='plan'&&this.state.form.mode==='make_it_mine')||(this.state.screen==='route'&&(this.classic||this.active&&['ready','walking','ended'].includes(this.walk?.mine_status)));}
+ isActive(){return (this.state.screen==='plan'&&this.state.form.mode==='make_it_mine')||(this.state.screen==='route'&&!this.state.settlement&&(this.classic||this.active&&['ready','walking','ended'].includes(this.walk?.mine_status)));}
  activateWalk(task){
-  this.walk=task;if(!task.simulation_of){this.draft=task;this.state.mineCurrent=task;}this.message='';this.active=true;this.state.minePresent=true;
+  this.walk=task;if(!task.simulation_of){this.draft=task;this.state.mineCurrent=task;}this.state.settlement=null;this.message='';this.active=true;this.state.minePresent=true;
   localStorage.setItem('tracemate-active-walk','mine');localStorage.setItem('tracemate-mine-task',task.id);
  }
   useClassic(){this.walk=null;this.classicWalk=null;this.closeChatStream();this.state.mineCurrent=null;this.active=false;this.state.minePresent=false;if(this.state.data)this.state.data.mine_task=null;if(typeof localStorage!=='undefined')localStorage.setItem('tracemate-active-walk','classic');if(typeof sessionStorage!=='undefined')sessionStorage.removeItem('tracemate-simulation-task');}
@@ -87,7 +92,8 @@ export class MineController{
     const saved=JSON.parse(sessionStorage.getItem('tracemate-simulation-task')||'null');
     if(saved?.base!==base.id)return base;
     const sim=await this.request('/tasks/'+saved.id);
-    if(sim.simulation_of===base.id&&['walking','ended'].includes(sim.mine_status))return sim;
+    if(sim.simulation_of===base.id&&sim.mine_status==='walking')return sim;
+    if(sim.simulation_of===base.id&&sim.mine_status==='ended')sessionStorage.removeItem('tracemate-simulation-task');
    }catch{/* A simulation must still belong to the active base walk. */}
    return base;
   }
@@ -137,11 +143,15 @@ export class MineController{
     if(task?.simulation_of)sessionStorage.setItem('tracemate-simulation-task',JSON.stringify({base:task.simulation_of,id:task.id}));
    }
    if(this.classic)return;
-  this.state.minePresent=!!this.walk;
-  if(this.walk&&!this.walk.simulation_of)this.state.mineCurrent=this.walk;if(this.draft?.id===this.walk?.id)this.draft=this.walk;
+  this.state.minePresent=['ready','walking'].includes(this.walk?.mine_status);
+  if(this.walk&&!this.walk.simulation_of)this.state.mineCurrent=this.state.minePresent?this.walk:null;if(this.draft?.id===this.walk?.id)this.draft=this.walk;
   if(this.state.minePresent)localStorage.setItem('tracemate-mine-task',this.walk.id);
  }
  async poll(){if(!this.task||this.sending||!this.visible)return;if(this.discoveryCard?.expanded===false)this.discoveryCard.record();this.syncDiscoveryPause();this.decorateMap();const id=this.task.id;try{const fresh=await this.request('/tasks/'+id);if(this.task?.id!==id)return;
+ if(this.state.screen==='route'&&fresh.mine_status==='ended'&&fresh.settlement&&this.onSettled){
+  if(this.state.settlement?.id===fresh.settlement.id)return;
+  this.task=fresh;await this.onSettled(fresh.settlement,fresh);return;
+ }
  const inactive=fresh.classic_trip_id?fresh.current_classic_trip!==fresh.classic_trip_id:
   Object.hasOwn(fresh,'current_mine_task')&&fresh.current_mine_task!==(fresh.simulation_of||id);
  if(this.state.screen==='route'&&inactive){
@@ -176,6 +186,9 @@ export class MineController{
   this.sending=true;try{const task=await this.request(`/tasks/${source.id}/${action}`,{revision:source.revision,...args});
   if(this[slot]?.id!==source.id)return;
    if(this[slot].id!==task.id||task.revision>=this[slot].revision)this[slot]=task;
+   if(action==='end'&&task.mine_status==='ended'&&task.settlement&&this.onSettled){
+    await this.onSettled(task.settlement,task);return task;
+   }
    if(slot!=='draft')this.persist();
    if(action==='simulation'){this.stopGps();this.sim.reset();this.simKey=null;this.syncSimulatorPath();this.chatOpen=false;this.pendingChat=null;this.failedChat=null;this.closeChatStream();}
   if(action==='confirm'&&task.classic_trip_id&&!task.simulation_of)await this.syncClassicTrip?.();

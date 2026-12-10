@@ -4,6 +4,7 @@ import {escapeHTML as e,distance as formatDistance,minutes} from './lib.js';
 import {icon} from './components.js';
 import {favoriteButton} from './account-view.js';
 import {discoveryHistory} from './discovery-history.js';
+import {settlementPage} from './walk-controls.js';
 
 const interests={snack:['小吃与简餐','Snacks & quick bites'],restaurant:['餐厅','Restaurants'],cafe:['咖啡','Coffee'],dessert:['茶饮甜品','Desserts'],fashion:['时尚服饰','Fashion'],bookshop:['书店文创','Bookshops'],craft:['工艺小店','Crafts'],art:['艺术展览','Art'],architecture:['文化建筑','Architecture'],photography:['街头摄影','Photography'],nightlife:['夜间体验','Nightlife']};
 export const mineInterests=Object.fromEntries(Object.entries(interests).map(([k,v])=>[k,v[0]]));
@@ -143,7 +144,18 @@ export function mineView(c){
  if(!s)return `<div class="mine-page"><p class="mine-message" role="status">${e(c.message||'')}</p>${importForm}</div>`;
  const distance=m=>Number.isFinite(m)?(m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m'):'—';
  const summary=s.summary;
- if(inWalk&&s.mine_status==='ended'&&summary)return `<main class="mine-page setup-page"><header><span class="eyebrow">${L('漫游手记','Walk journal')}</span><h1>${L('本次漫游','Your walk in review')}</h1></header><section class="setup-form"><p>${(summary.visited_stops||summary.stops).map(e).join(' → ')}</p><p>${summary.elapsed_minutes} min · ${distance(summary.progress_m)} ${L('已步行','walked')} · ${summary.discoveries} ${L('次沿途探索','discoveries accepted')}</p><a href="#me">${L('我的行程','My walks')}</a></section></main>`;
+ if(inWalk&&s.mine_status==='ended'&&summary){
+  const arrived=new Set((s.arrival_records||[]).map(x=>x.node_id));
+  const rows=stops.map(x=>{const n=s.nodes[x.node_id];return {id:x.node_id,name_zh:placeName(n,'zh'),name_en:placeName(n,'en'),
+   visit_status:arrived.has(x.node_id)?'visited':s.progress.includes(x.node_id)?'skipped':'not_visited'};});
+  const visited=rows.filter(x=>x.visit_status==='visited').length;
+  const record=s.settlement||{kind:s.simulation_of?'simulation':s.classic_trip_id?'classic':'mine',
+   elapsed_seconds:summary.elapsed_seconds??(Number.isFinite(summary.elapsed_minutes)?summary.elapsed_minutes*60:null),
+   distance_m:s.walk_metrics?.distance_m,walking_seconds:s.walk_metrics?.seconds,visited_count:visited,total_stops:rows.length,
+   completion_rate:rows.length?Math.round(100*visited/rows.length):0,discoveries:summary.discoveries,
+   route_snapshot:{stops:rows},discovery_records:s.discovery_log};
+  return settlementPage({record,t,lang:c.state.lang,explored:c.exploredIds?.()||[]});
+ }
  const stats=`<div class="mine-metrics"><span><b>${distance(checks?.distance_m)}</b>${L('步行总距离','Walking distance')}</span><span><b>${checks?.walking_minutes??'—'} min</b>${L('预计步行','Walking time')}</span><span><b>${stops.length}</b>${L('主线节点','Stops')}</span></div>`;
  const child=r=>s.nodes[r.node_id].status==='verified'?node(r.node_id):resolve(s.nodes[r.node_id]);
  const topIds=new Set(stops.map(x=>x.node_id)),extra=optional.filter(r=>!topIds.has(r.node_id)),loose=extra.filter(r=>!topIds.has(r.anchor_id));

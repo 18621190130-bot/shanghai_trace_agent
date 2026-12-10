@@ -21,7 +21,7 @@ import {MapController} from './map-controller.js';
 
 const root=document.querySelector('#app');
 bindImageFallbacks(root);
-const state={lang:localStorage.getItem('tracemate-language')||'en',screen:'home',data:null,content:null,trip:null,
+const state={lang:localStorage.getItem('tracemate-language')||'en',screen:'home',data:null,content:null,trip:null,settlement:null,
   form:newSetup(),forms:{},
   selected:null,detail:null,tab:'overview',nearbyCategory:'CAFE',nearby:null,nearbyBusy:false,nearbyError:null,
   info:{},reality:null,realityBusy:false,realityKey:null,error:null,busy:false,entry:null,mobileView:'map',sheetStop:52,galleryZone:'',modal:null,motionPaused:false,turnResult:null,chatText:""};
@@ -29,7 +29,7 @@ if(!['en','zh'].includes(state.lang))state.lang='en';
 let map=null,mapTripId=null,mapViewport=null,orbitFrame=0,nearbyRequest=0,realityRequest=0,itineraryScroll=0;
 const distance=formatDistance;
 const t=key=>translator(state.lang)(key);
-const accountController=new AccountController({state,render,navigate,bootstrap:boot,onRestore:()=>mine.useClassic()});
+const accountController=new AccountController({state,render,navigate,bootstrap:boot,onRestore:()=>mine.restore()});
 const pois=()=>state.data?.pois||[];
 const getPoi=id=>pois().find(p=>p.id===id);
 const name=id=>poiName(getPoi(id)||state.trip?.active_route.ordered_pois.find(stop=>stop.poi_id===id),state.lang);
@@ -50,7 +50,8 @@ Object.assign(mine,{
  classicStart:()=>navigation.panel(),
  walkWeather:()=>weatherContext(mine.weatherData?.id===mine.task?.id?mine.weatherData.data:state.reality?.weather,mine.weatherLoading===mine.task?.id),
  classicEnd:()=>dispatch('end'),
- syncClassicTrip:async()=>{const data=await api.bootstrap();state.trip=data.trip;state.data=data;state.realityKey=null;walkLocation.initialized=false;loadReality();}
+ syncClassicTrip:async()=>{const data=await api.bootstrap();applyBootstrap(data);state.realityKey=null;walkLocation.initialized=false;loadReality();},
+ onSettled:showSettlement,exploredIds
 });
 arrivals.onArrival=(id,source)=>{
  if(source!=='MANUAL'||!mine.classic||mine.task.simulation_of)return;
@@ -103,6 +104,7 @@ function gallery(){const filtered=pois().filter(p=>!state.galleryZone||p.zone_id
 function weatherContext(weather=state.reality?.weather,busy=state.realityBusy){if(busy)return `<span class="weather-context">${icon('sun')}${e(t('contextLoading'))}</span>`;if(!weather||weather.data_status==='UNAVAILABLE')return `<span class="weather-context muted">${icon('sun')}${e(t('weatherUnavailable'))}</span>`;let text=weather.weather_text||'';if(state.lang==='en'){text=text.includes('雪')?t('snow'):text.includes('雨')?t('rain'):text==='晴'?t('sunny'):text.includes('云')||text==='阴'?t('cloudy'):hasCJK(text)?t('conditions'):text;}
  return `<span class="weather-context" title="${e(weather.report_time||'')}">${icon('sun')}${weather.temperature_c??'—'}°C <span>· ${e(text)}</span></span>`;}
 function workspace(){
+ if(state.settlement)return settlement();
  if(!state.trip)return emptyWalk(state.lang);
  if(['COMPLETED','ABANDONED'].includes(state.trip.status))return settlement();
  const plan=route(),trip=state.trip,walking=active(),metrics=walkingMetrics(plan),zh=state.lang==='zh';
@@ -149,7 +151,8 @@ function replaceApp(markup,workspace){
  let afterWorkspace=false;for(const child of [...template.content.children]){if(child===replacement){afterWorkspace=true;continue;}if(afterWorkspace)root.append(child);else root.insertBefore(child,workspace);}
 }
 function render(){
- if(state.screen==='route'&&state.trip)mine.attachClassic();
+ const showingSettlement=state.screen==='route'&&!!state.settlement;
+ if(state.screen==='route'&&state.trip&&!showingSettlement)mine.attachClassic();
  if(mine.isActive()){
   if(mine.classic&&mine.task.mine_status==='ready'&&!mine.task.simulation_of){
    navigation.sync();walkLocation.sync();
@@ -167,12 +170,12 @@ function render(){
  }
  // The manual classic fallback is only used when the shared walk workspace
  // cannot attach. It still offers explicit settlement instead of auto-ending.
- if(state.screen==='route'&&!state.busy&&!state.modal&&active()&&mine.classicUnavailable===state.trip.trip_id+':'+state.trip.state_revision&&!remaining(state.trip).length){
+ if(state.screen==='route'&&!showingSettlement&&!state.busy&&!state.modal&&active()&&mine.classicUnavailable===state.trip.trip_id+':'+state.trip.state_revision&&!remaining(state.trip).length){
   const last=route().ordered_pois.at(-1)?.poi_id,key=state.trip.trip_id+':'+state.trip.route_versions?.at(-1)?.version_id+':'+last;
   if(last&&state.trip.visited_poi_ids.includes(last)&&state.fallbackEndKey!==key){state.fallbackEndKey=key;state.modal={type:'route-end'};}
  }
- mine.suspend();navigation.sync();
- const detailScroll=document.querySelector('.poi-detail')?.scrollTop||0;const expanded=[...document.querySelectorAll('.account-editor[open],.account-signin[open],.arrived-history[open],.route-warnings[open],.advanced-options[open],.original-route[open],.adjustment-history[open]')].map(el=>'.'+el.classList[0]);arrivals.sync();walkLocation.sync();recordExploration();const prior=document.activeElement;const inputFocus=prior?.matches('input,textarea,select')?{id:prior.id,input:prior.dataset.input,start:prior.selectionStart,end:prior.selectionEnd}:null;const focusAction=prior?.dataset?.action,focusValue=prior?.dataset?.value;const wasInDetail=!!prior?.closest('.poi-detail');itineraryScroll=document.querySelector('.itinerary-panel')?.scrollTop??itineraryScroll;const savedMapHost=map?.host;const keepWorkspace=map?.host.closest('.workspace')&&state.screen==='route'&&(!state.busy||state.turnBusy)&&!state.entry&&['PLANNED','ACTIVE'].includes(state.trip?.status)&&map.lang===state.lang&&mapTripId===state.trip.trip_id?map.host.closest('.workspace'):null;if(map){mapViewport=map.getViewport();if(mapTripId!==state.trip?.trip_id||!state.trip||['COMPLETED','ABANDONED'].includes(state.trip?.status)||map.lang!==state.lang){map.destroy();map=null;}else if(!keepWorkspace)savedMapHost.remove();}cancelAnimationFrame(orbitFrame);document.documentElement.lang=state.lang==='zh'?'zh-CN':'en';updateNetworkNotice();document.body.classList.toggle('has-detail',!!state.detail);document.body.classList.toggle('app-surface',state.screen!=='home');document.querySelector('.skip-link').textContent=state.lang==='en'?'Skip to content':'跳到正文';
+ mine.suspend();if(showingSettlement){walkLocation.stop();navigation.cancelGps?.();}else navigation.sync();
+ const detailScroll=document.querySelector('.poi-detail')?.scrollTop||0;const expanded=[...document.querySelectorAll('.account-editor[open],.account-signin[open],.arrived-history[open],.route-warnings[open],.advanced-options[open],.original-route[open],.adjustment-history[open]')].map(el=>'.'+el.classList[0]);if(!showingSettlement){arrivals.sync();walkLocation.sync();}recordExploration();const prior=document.activeElement;const inputFocus=prior?.matches('input,textarea,select')?{id:prior.id,input:prior.dataset.input,start:prior.selectionStart,end:prior.selectionEnd}:null;const focusAction=prior?.dataset?.action,focusValue=prior?.dataset?.value;const wasInDetail=!!prior?.closest('.poi-detail');itineraryScroll=document.querySelector('.itinerary-panel')?.scrollTop??itineraryScroll;const savedMapHost=map?.host;const keepWorkspace=map?.host.closest('.workspace')&&state.screen==='route'&&(!state.busy||state.turnBusy)&&!state.entry&&['PLANNED','ACTIVE'].includes(state.trip?.status)&&map.lang===state.lang&&mapTripId===state.trip.trip_id?map.host.closest('.workspace'):null;if(map){mapViewport=map.getViewport();if(showingSettlement||mapTripId!==state.trip?.trip_id||!state.trip||['COMPLETED','ABANDONED'].includes(state.trip?.status)||map.lang!==state.lang){map.destroy();map=null;}else if(!keepWorkspace)savedMapHost.remove();}cancelAnimationFrame(orbitFrame);document.documentElement.lang=state.lang==='zh'?'zh-CN':'en';updateNetworkNotice();document.body.classList.toggle('has-detail',!!state.detail);document.body.classList.toggle('app-surface',state.screen!=='home');document.querySelector('.skip-link').textContent=state.lang==='en'?'Skip to content':'跳到正文';
  const content=state.busy&&!state.turnBusy?generating():state.entry?entryState():state.screen==='home'?home():state.screen==='me'?accountView(state):state.screen==='explore'?gallery():state.screen==='curated'?curatedView({state,t,distance,footer}):state.screen==='route'?workspace():setup();
  replaceApp(header()+errorBanner()+content+detail()+modal(),keepWorkspace);bind();for(const selector of expanded){const el=document.querySelector(selector);if(el)el.open=true;}if(wasInDetail&&document.querySelector('.poi-detail'))document.querySelector('.poi-detail').scrollTop=detailScroll;if(document.querySelector('.itinerary-panel'))document.querySelector('.itinerary-panel').scrollTop=itineraryScroll;if(state.screen==='home'&&!state.busy&&!state.entry)animateOrbit();
  bindMobileSheet({state,onResize:()=>map?.map?.resize?.()});
@@ -255,9 +258,9 @@ function selectPoi(id){if(id==='__entrance__'){map?.focus(id);return;}state.sele
 async function generate(){if(state.busy)return;const f=state.form,text=f.mode==='plan_for_me'?f.text.trim():'';f.error=setupError(f);if(f.error){render();document.querySelector('.setup-field-error')?.focus();return;}
  const intent={route_mode:f.mode,available_minutes:f.mode==='places_in_mind'?null:f.time,travel_pace:f.pace,preferred_zone:f.zone||null,interest_tags:f.mode==='plan_for_me'?f.interests:[],must_go_poi_ids:f.mode==='places_in_mind'?f.places:[]};
  const body={text,intent,explicit_fields:f.explicit};if(active()){state.modal={type:'replace',body:{...body,replace_active:true,expected_trip_id:state.trip.trip_id,expected_revision:state.trip.state_revision}};render();return;}await runGeneration(()=>api.generate(body));}
-async function runGeneration(call){if(mine.active&&mine.walk?.mine_status==='walking'&&!confirm(state.lang==='zh'?'用新路线替换当前漫游？':'Replace your current walk with a new route?'))return;state.busy=true;state.error=null;state.entry=null;state.detail=null;render();try{const result=await call();state.busy=false;if(result.entry?.status==='success'){mine.useClassic();state.trip=result.trip;state.turnResult=null;state.chatText='';state.walkChatPrompt='';state.walkChatError=false;state.walkChatOpen=false;state.selected=null;mapViewport=null;state.reality=null;state.realityKey=null;state.mobileView='map';state.sheetStop=52;navigate('route');loadReality();}else{state.entry=result.entry;render();}}catch(error){state.busy=false;state.error=error.code||'server_error';render();}announce(state.error?t(state.error):t('yourWalk'));}
-async function act(action,extra={}){if(state.busy)return;const revision=state.trip.state_revision;state.modal=null;state.busy=true;state.error=null;render();try{const result=await api.action({action,revision,...extra});state.trip=result.trip;if(result.turn)state.turnResult=result.turn;state.busy=false;if(result.replan&&!['success','no_change'].includes(result.replan.status)&&!result.replan.committed)state.error='replanFailed';state.realityKey=null;render();loadReality();}catch(error){state.busy=false;state.error=error.code||'server_error';if(error.code==='stale_state_conflict'){const data=await api.bootstrap();state.trip=data.trip;}render();}}
-async function loadReality(force=false){if(!state.trip)return;const key=`${state.trip.trip_id}:${state.trip.state_revision}`;if(!force&&state.realityKey===key)return;state.realityKey=key;const token=++realityRequest;state.realityBusy=true;if(state.screen==='route'&&!state.busy)render();try{const result=await api.reality(state.gps?{current_location:state.gps}:{});if(token!==realityRequest)return;state.reality=result;const point=result.weather?.resolved_location?.location;if(state.locatePending&&point?.coordinate_system==='GCJ02'){if(point.lat>=30&&point.lat<=32&&point.lng>=120&&point.lng<=123)state.userLocation={...point,...state.gpsMeta};else state.error='locationOutside';}}catch{if(token!==realityRequest)return;state.reality=null;state.error='contextError';}state.realityBusy=false;if(state.screen==='route'&&!state.busy)render();if(state.locatePending&&state.userLocation)map?.focus('__user__');state.locatePending=false;}
+async function runGeneration(call){if(mine.active&&mine.walk?.mine_status==='walking'&&!confirm(state.lang==='zh'?'用新路线替换当前漫游？':'Replace your current walk with a new route?'))return;state.busy=true;state.error=null;state.entry=null;state.detail=null;render();try{const result=await call();state.busy=false;if(result.entry?.status==='success'){mine.useClassic();state.settlement=null;state.trip=result.trip;state.turnResult=null;state.chatText='';state.walkChatPrompt='';state.walkChatError=false;state.walkChatOpen=false;state.selected=null;mapViewport=null;state.reality=null;state.realityKey=null;state.mobileView='map';state.sheetStop=52;navigate('route');loadReality();}else{state.entry=result.entry;render();}}catch(error){state.busy=false;state.error=error.code||'server_error';render();}announce(state.error?t(state.error):t('yourWalk'));}
+async function act(action,extra={}){if(state.busy)return;const revision=state.trip.state_revision;state.modal=null;state.busy=true;state.error=null;render();try{const result=await api.action({action,revision,...extra});state.busy=false;if(result.settlement){await showSettlement(result.settlement);return;}state.trip=result.trip;if(result.turn)state.turnResult=result.turn;if(result.replan&&!['success','no_change'].includes(result.replan.status)&&!result.replan.committed)state.error='replanFailed';state.realityKey=null;render();loadReality();}catch(error){state.busy=false;state.error=error.code||'server_error';if(error.code==='stale_state_conflict'){const data=await api.bootstrap();applyBootstrap(data);await mine.restore();}render();}}
+async function loadReality(force=false){if(state.settlement||!['PLANNED','ACTIVE'].includes(state.trip?.status))return;const key=`${state.trip.trip_id}:${state.trip.state_revision}`;if(!force&&state.realityKey===key)return;state.realityKey=key;const token=++realityRequest;state.realityBusy=true;if(state.screen==='route'&&!state.busy)render();try{const result=await api.reality(state.gps?{current_location:state.gps}:{});if(token!==realityRequest)return;state.reality=result;const point=result.weather?.resolved_location?.location;if(state.locatePending&&point?.coordinate_system==='GCJ02'){if(point.lat>=30&&point.lat<=32&&point.lng>=120&&point.lng<=123)state.userLocation={...point,...state.gpsMeta};else state.error='locationOutside';}}catch{if(token!==realityRequest)return;state.reality=null;state.error='contextError';}state.realityBusy=false;if(state.screen==='route'&&!state.busy)render();if(state.locatePending&&state.userLocation)map?.focus('__user__');state.locatePending=false;}
 async function loadNearby(){
  const pid=state.detail;
  if(!pid)return;
@@ -275,13 +278,50 @@ window.addEventListener('hashchange',()=>{const page=location.hash.slice(1);if(p
 
 function serviceName(p){if(state.lang==='zh')return p.name;const value=p.name_en||p.name;if(!hasCJK(value))return value;const latin=value.replace(/[\u3400-\u9fff]+/gu,' ').replace(/[（）]/g,' ').trim();return latin&&/[a-z]/i.test(latin)?latin:`${t(p.primary_category)} · ${t('nameEnglishUnavailable')}`;}
 function exploredIds(){try{const a=JSON.parse(localStorage.getItem('tracemate-explored')||'[]');return Array.isArray(a)?a.filter(id=>pois().some(p=>p.id===id)):[];}catch{return [];}}
-function recordExploration(){if(!state.trip||!state.data)return;try{localStorage.setItem('tracemate-explored',JSON.stringify([...new Set([...exploredIds(),...state.trip.visited_poi_ids])].filter(id=>getPoi(id))));}catch{}}
-function settlement(){return settlementPage({trip:state.trip,t,explored:exploredIds()})+arrivals.historyList();}
+function recordExploration(){if(!state.data)return;try{const archive=state.settlement?.kind==='simulation'?[]:state.settlement?.core_visited||[];localStorage.setItem('tracemate-explored',JSON.stringify([...new Set([...exploredIds(),...(state.trip?.visited_poi_ids||[]),...archive])].filter(id=>getPoi(id))));}catch{}}
+function settlement(){return settlementPage({trip:state.trip,record:state.settlement,t,lang:state.lang,explored:exploredIds(),
+ hasCurrent:['PLANNED','ACTIVE'].includes(state.trip?.status)||['ready','walking'].includes(state.mineCurrent?.mine_status)})+(state.settlement?'':arrivals.historyList());}
+
+function applyBootstrap(data){
+ state.data=data;state.account=data.account;state.trip=data.trip;state.settlement=data.settlement||null;
+ state.mineHistory=data.walk_history||[];
+}
+async function showSettlement(record,task=null){
+ if(!record)return;
+ state.settlement=record;state.realityKey=null;state.realityBusy=false;realityRequest++;state.modal=null;
+ if(record.kind==='classic'&&state.trip?.trip_id===record.trip_id)state.trip=null;
+ if(task&&Object.hasOwn(task,'current_classic_trip')&&state.trip?.trip_id!==task.current_classic_trip)state.trip=null;
+ if(task&&Object.hasOwn(task,'current_mine_task')){
+  state.data.mine_task=task.current_mine_task;
+  if(state.mineCurrent?.id!==task.current_mine_task)state.mineCurrent=null;
+ }
+ if(typeof sessionStorage!=='undefined')sessionStorage.removeItem('tracemate-simulation-task');
+ const stops=record.route_snapshot.stops;
+ const routeNames=stops.map(x=>({zh:x.name_zh,en:x.name_en}));
+ if(record.kind!=='classic'){
+  const row={...record,stops:stops.map(x=>x.name_zh),route_names:routeNames,
+    elapsed_minutes:Number.isFinite(record.elapsed_seconds)?Math.round(record.elapsed_seconds/60):null};
+  state.mineHistory=[row,...(state.mineHistory||[]).filter(x=>x.id!==record.id)];
+ }else if(state.account){
+  state.account.history=(state.account.history||[]).map(row=>row.id===record.trip_id?{...row,status:record.status,
+   record_id:record.id,route_names:routeNames,stops:stops.map(x=>x.classic_id||x.id),visited:record.visited_count}:row);
+ }
+ if(state.account){state.account.current_trip_id=state.trip?.trip_id||null;state.account.current_mine_task=state.data.mine_task||null;}
+ recordExploration();
+ render();
+ // The terminal record is already committed. Refresh the two independent
+ // active pointers and the selected settlement, including after simulation.
+ try{const data=await api.bootstrap();if(state.settlement?.id!==record.id)return;applyBootstrap(data);await mine.restore();}
+ catch{
+  if(!state.data.mine_task)mine.useClassic();
+ }
+ render();if(state.screen==='me')refreshAccount();
+}
 async function sendTurn(body){if(state.busy)return;const requestTrip=state.trip.trip_id;
  if(body.text){state.walkChatPrompt=body.text;state.chatText='';state.turnResult=null;}
  state.walkChatError=false;state.modal=null;state.turnBusy=true;state.busy=true;state.error=null;render();try{const result=await api.turn({revision:state.trip.state_revision,...body});if(state.trip.trip_id!==requestTrip){state.turnBusy=false;state.busy=false;render();return;}state.turnBusy=false;state.trip=result.trip;state.turnResult=result.turn;state.realityKey=null;state.busy=false;mapViewport=null;render();loadReality();}catch(error){state.turnBusy=false;state.busy=false;state.walkChatError=true;if(body.text&&!state.chatText)state.chatText=body.text;state.error=error.code||'server_error';if(error.code==='stale_state_conflict')state.trip=(await api.bootstrap()).trip;render();}}
 
-async function boot(){try{const [data,content,images,curated]=await Promise.all([api.bootstrap(),api.content(),fetch('/api/poi-images').then(r=>r.ok?r.json():null).catch(()=>null),api.curated().catch(()=>({walks:[]}))]);state.curated=curated.walks;state.imageManifest=images;state.data=data;state.account=data.account;state.content=content;state.trip=data.trip;await mine.restore();const page=location.hash.slice(1)||'home';state.screen=['home','plan','explore','curated','route','me'].includes(page)?page:'home';state.error=null;render();if(state.screen==='route'&&state.trip)loadReality();if(state.screen==='me')refreshAccount();}catch{root.innerHTML=header()+`<main id="main" class="result-page"><h1>${e(t('errorTitle'))}</h1><p>${e(t('networkError'))}</p>${button(t('retry'),'retry-bootstrap')}</main>`;bind();}}
+async function boot(){try{const [data,content,images,curated]=await Promise.all([api.bootstrap(),api.content(),fetch('/api/poi-images').then(r=>r.ok?r.json():null).catch(()=>null),api.curated().catch(()=>({walks:[]}))]);state.curated=curated.walks;state.imageManifest=images;state.content=content;applyBootstrap(data);await mine.restore();const page=location.hash.slice(1)||'home';state.screen=['home','plan','explore','curated','route','me'].includes(page)?page:'home';state.error=null;render();if(state.screen==='route'&&state.trip)loadReality();if(state.screen==='me')refreshAccount();}catch{root.innerHTML=header()+`<main id="main" class="result-page"><h1>${e(t('errorTitle'))}</h1><p>${e(t('networkError'))}</p>${button(t('retry'),'retry-bootstrap')}</main>`;bind();}}
 boot();
 
 function extraModal(){return `<dialog id="action-dialog" aria-labelledby="modal-title"><div class="dialog-top">${iconButton('close',t('close'),'close-modal')}</div><h2 id="modal-title">${e(t('replaceTitle'))}</h2><p>${e(t('replaceCopy'))}</p><div class="dialog-actions">${button(t('cancel'),'close-modal','secondary')}${button(t('replaceWalk'),'replace-walk')}</div></dialog>`;}
@@ -310,7 +350,7 @@ function updateNetworkNotice(){const notice=document.querySelector('#network-not
 window.addEventListener('offline',updateNetworkNotice);window.addEventListener('online',updateNetworkNotice);
 
 // iOS requires a real gesture for its first permission prompt. Reuse normal walk actions.
-function prepareHeading(event){if(mine.isActive())return;
+function prepareHeading(event){if(mine.isActive()||state.screen==='route'&&state.settlement)return;
  const entering=event.target.closest?.('#setup-form, a[href="#route"], [data-action="plan"], [data-action="start"]');
  if(state.screen!=='route'&&!entering)return;
  navigation.headingTracker.permission().then(ok=>{if(ok&&state.screen==='route'&&['PLANNED','ACTIVE'].includes(state.trip?.status))navigation.headingTracker.enable();});
@@ -320,5 +360,5 @@ root.addEventListener('submit',prepareHeading,true);
 
 function areaSwitchDialog(){const p=getPoi(state.modal.poi),zh=state.lang==='zh';return `<dialog id="action-dialog" aria-labelledby="modal-title"><h2 id="modal-title">${zh?'这个地点位于另一个街区':'This place is in another area.'}</h2><p>${e(poiName(p,state.lang))} · ${e(p[zh?'zone_zh':'zone_en'])}</p><p>${zh?'每条路线只在一个街区内规划。切换后将移除以下已选地点：':'TraceMate plans within one neighborhood. Switching will remove these selected places:'}</p><ul>${state.form.places.map(id=>`<li>${e(name(id))}</li>`).join('')}</ul><div class="dialog-actions">${button(zh?'保留当前街区':'Keep current area','close-modal','secondary')}${button(zh?'确认切换街区':'Switch area','switch-area-confirm','primary')}</div></dialog>`;}
 
-async function refreshAccount(){try{const data=await api.bootstrap();state.account=data.account;state.trip=data.trip;if(state.data.mine_task!==data.mine_task){state.data=data;await mine.restore();}const guideRecords=await mine.request('/history');state.mineHistory=data.account?.user?guideRecords.walks:[];state.favoriteGuides=guideRecords.favorites;if(state.screen==='me')render();}catch{}}
+async function refreshAccount(){try{const data=await api.bootstrap();const changed=state.data?.mine_task!==data.mine_task||(state.mineCurrent?.id||null)!==(data.mine_task||null);applyBootstrap(data);if(changed)await mine.restore();const guideRecords=await mine.request('/history');state.mineHistory=guideRecords.walks;state.favoriteGuides=guideRecords.favorites;if(state.screen==='me')render();}catch{}}
 window.addEventListener('focus',()=>{if(state.screen==='me'&&!state.busy&&!state.accountBusy)refreshAccount();});

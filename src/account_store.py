@@ -38,6 +38,9 @@ class Database:
         CREATE INDEX IF NOT EXISTS trips_owner ON trips(owner,updated DESC);
         CREATE TABLE IF NOT EXISTS favorites(owner TEXT NOT NULL REFERENCES people(id),kind TEXT NOT NULL,target TEXT NOT NULL,
           created REAL NOT NULL,PRIMARY KEY(owner,kind,target));
+        CREATE TABLE IF NOT EXISTS walk_records(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES people(id),
+          kind TEXT NOT NULL,payload TEXT NOT NULL,archived REAL NOT NULL);
+        CREATE INDEX IF NOT EXISTS walk_records_owner ON walk_records(owner,archived DESC);
         CREATE TABLE IF NOT EXISTS codes(email TEXT NOT NULL,session_hash TEXT NOT NULL,salt TEXT NOT NULL,digest TEXT NOT NULL,
           expires REAL NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(email,session_hash));
         CREATE TABLE IF NOT EXISTS sends(email TEXT NOT NULL,session_hash TEXT NOT NULL,ip TEXT NOT NULL,created REAL NOT NULL);
@@ -47,8 +50,10 @@ class Database:
             self.conn.execute('ALTER TABLE people ADD COLUMN mine_task TEXT')
         if 'signature' not in {r['name'] for r in self.conn.execute('PRAGMA table_info(people)')}:
             self.conn.execute("ALTER TABLE people ADD COLUMN signature TEXT NOT NULL DEFAULT ''")
+        if 'settlement_id' not in {r['name'] for r in self.conn.execute('PRAGMA table_info(people)')}:
+            self.conn.execute('ALTER TABLE people ADD COLUMN settlement_id TEXT')
         self.conn.execute("UPDATE people SET avatar='default' WHERE avatar IN ('walk','leaf','river','book','art','sun','coffee','city')")
-        self.conn.execute('PRAGMA user_version=2')
+        self.conn.execute('PRAGMA user_version=3')
 
     @contextmanager
     def transaction(self):
@@ -165,8 +170,9 @@ class Accounts:
         c=self.db.conn;owner=session['owner']
         if not c.execute('SELECT 1 FROM sessions WHERE token_hash=? AND owner=? AND expires>?',
                          (session['token_hash'],owner,self.clock())).fetchone():raise AccountError('session_expired')
-        row=c.execute('SELECT current_trip,mine_task FROM people WHERE id=?',(owner,)).fetchone()
+        row=c.execute('SELECT current_trip,mine_task,settlement_id FROM people WHERE id=?',(owner,)).fetchone()
         session['trip_id']=row['current_trip'];session['mine_task']=row['mine_task']
+        session['settlement_id']=row['settlement_id']
         session['curated_walk_id']=None;session['change_history']=[]
         if session['trip_id']:
             trip=c.execute('SELECT curated_id,extras FROM trips WHERE id=? AND owner=?',(session['trip_id'],owner)).fetchone()
@@ -178,7 +184,66 @@ class Accounts:
                 (json.dumps({'change_history':session.get('change_history',[])},ensure_ascii=False),session['trip_id'],session['owner']))
     def attach(self,session,trip_id,curated_id):
         c=self.db.conn;c.execute('UPDATE trips SET owner=?,curated_id=? WHERE id=?',(session['owner'],curated_id,trip_id))
-        c.execute('UPDATE people SET current_trip=?,mine_task=NULL WHERE id=?',(trip_id,session['owner']))
+        c.execute('UPDATE people SET current_trip=?,mine_task=NULL,settlement_id=NULL WHERE id=?',(trip_id,session['owner']))
+        session.update(trip_id=trip_id,mine_task=None,settlement_id=None)
+
+    def walk_record(self,session,record_id):
+        row=self.db.conn.execute('SELECT payload FROM walk_records WHERE id=? AND owner=?',
+                                 (record_id,session['owner'])).fetchone()
+        return json.loads(row['payload']) if row else None
+
+    def selected_record(self,session):
+        return self.walk_record(session,session['settlement_id']) if session.get('settlement_id') else None
+
+    def select_record(self,session,record_id):
+        record=self.walk_record(session,record_id)
+        if not record:raise AccountError('not_found')
+        self.db.conn.execute('UPDATE people SET settlement_id=? WHERE id=?',(record_id,session['owner']))
+        session['settlement_id']=record_id
+        return record
+
+    def resume_current(self,session):
+        self.db.conn.execute('UPDATE people SET settlement_id=NULL WHERE id=?',(session['owner'],))
+        session['settlement_id']=None
+
+    def archive_walk(self,session,record,*,clear_trip=None,clear_mine=None,select=True):
+        """Persist a final record and release only the matching active pointer.
+
+        Runs in the same account transaction as Classic completion. Retrying
+        cannot duplicate or rewrite a historical record.
+        """
+        c=self.db.conn;owner=session['owner'];rid=record['id']
+        c.execute('INSERT OR IGNORE INTO walk_records VALUES(?,?,?,?,?)',
+                  (rid,owner,record['kind'],json.dumps(record,ensure_ascii=False),self.clock()))
+        saved=self.walk_record(session,rid)
+        if not saved:raise AccountError('not_found')
+        if clear_trip:
+            c.execute('UPDATE people SET current_trip=NULL WHERE id=? AND current_trip=?',(owner,clear_trip))
+            if session.get('trip_id')==clear_trip:session['trip_id']=None
+        if clear_mine:
+            c.execute('UPDATE people SET mine_task=NULL WHERE id=? AND mine_task=?',(owner,clear_mine))
+            if session.get('mine_task')==clear_mine:session['mine_task']=None
+        if select:self.select_record(session,rid)
+        return saved
+
+    def reconcile_terminal_trip(self,session):
+        """Migrate an old terminal Classic pointer without losing its history."""
+        if not session.get('trip_id'):return
+        from .walk_records import TERMINAL,trip_record
+        with self.db.transaction():
+            trip=self.db.conn.execute('SELECT payload,curated_id FROM trips WHERE id=? AND owner=?',
+                                     (session['trip_id'],session['owner'])).fetchone()
+            if not trip:return
+            data=json.loads(trip['payload'])
+            if data['status'] not in TERMINAL:return
+            if trip['curated_id']:data['curated_walk_id']=trip['curated_id']
+            self.archive_walk(session,trip_record(data),clear_trip=data['trip_id'],select=not session.get('settlement_id'))
+
+    def extra_walk_history(self,session):
+        from .walk_records import summary
+        return [summary(json.loads(r['payload'])) for r in self.db.conn.execute(
+            "SELECT payload FROM walk_records WHERE owner=? AND kind!='classic' ORDER BY archived DESC LIMIT 200",
+            (session['owner'],))]
     def request_code(self,session,body,ip):
         email=self.email(body.get('email'));key=session['token_hash'];now=self.clock()
         if not self.mailer.available:raise AccountError('mail_unavailable')
@@ -220,12 +285,14 @@ class Accounts:
                 if guest['email'] is None:
                     if not user:c.execute('UPDATE people SET nickname=?,avatar=?,signature=? WHERE id=?',(guest['nickname'],guest['avatar'],guest['signature'],owner))
                     c.execute('UPDATE trips SET owner=? WHERE owner=?',(owner,session['owner']))
+                    c.execute('UPDATE walk_records SET owner=? WHERE owner=?',(owner,session['owner']))
                     c.execute('INSERT OR IGNORE INTO favorites SELECT ?,kind,target,created FROM favorites WHERE owner=?',(owner,session['owner']))
                     c.execute('DELETE FROM favorites WHERE owner=?',(session['owner'],))
-                    if guest['current_trip']:c.execute('UPDATE people SET current_trip=?,mine_task=NULL WHERE id=?',(guest['current_trip'],owner))
+                    if guest['current_trip']:c.execute('UPDATE people SET current_trip=?,mine_task=NULL,settlement_id=NULL WHERE id=?',(guest['current_trip'],owner))
+                    elif guest['settlement_id']:c.execute('UPDATE people SET settlement_id=? WHERE id=?',(guest['settlement_id'],owner))
                     # Retire every session belonging to the transferred guest identity.
                     c.execute('DELETE FROM sessions WHERE owner=?',(session['owner'],))
-                    c.execute('UPDATE people SET current_trip=NULL WHERE id=?',(session['owner'],))
+                    c.execute('UPDATE people SET current_trip=NULL,settlement_id=NULL WHERE id=?',(session['owner'],))
                 else:c.execute('DELETE FROM sessions WHERE token_hash=?',(key,))
                 token=self._new_session(c,owner)
         if not valid:raise AccountError('invalid_code')
@@ -243,9 +310,15 @@ class Accounts:
     def view(self,session):
         c=self.db.conn;owner=session['owner'];user=dict(c.execute('SELECT email,nickname,avatar,signature FROM people WHERE id=?',(owner,)).fetchone())
         def summary(row):
-            p=json.loads(row['payload']);return dict(id=row['id'],status=p['status'],updated_at=p['updated_at'],
+            p=json.loads(row['payload']);result=dict(id=row['id'],status=p['status'],updated_at=p['updated_at'],
                 created_at=p['created_at'],stops=[s['poi_id'] for s in p['active_route']['ordered_pois']],
                 visited=len(p['visited_poi_ids']),curated_id=row['curated_id'])
+            if record:=self.walk_record(session,'trip:'+row['id']):
+                stops=record['route_snapshot']['stops']
+                result.update(record_id=record['id'],stops=[s.get('classic_id') or s['id'] for s in stops],
+                    route_names=[{'zh':s['name_zh'],'en':s['name_en']} for s in stops],
+                    visited=record['visited_count'],elapsed_seconds=record['elapsed_seconds'])
+            return result
         history=[summary(row) for row in c.execute('SELECT id,payload,curated_id FROM trips WHERE owner=? ORDER BY updated DESC LIMIT 200',(owner,))]
         favorite_trips=[summary(row) for row in c.execute("SELECT t.id,t.payload,t.curated_id FROM trips t JOIN favorites f ON f.owner=t.owner AND f.target=t.id AND f.kind='trip' WHERE t.owner=? ORDER BY f.created DESC",(owner,))]
         favorites=[dict(r) for r in c.execute('SELECT kind,target FROM favorites WHERE owner=? ORDER BY created DESC',(owner,))]
@@ -253,7 +326,8 @@ class Accounts:
                    saved_routes=sum(f['kind']!='poi' for f in favorites),saved_places=sum(f['kind']=='poi' for f in favorites))
         return dict(user=user if user['email'] else None,guest_profile=user,history=history,favorites=favorites,
                     stats=stats,favorite_trips=favorite_trips,
-                    mail_available=self.mailer.available,current_trip_id=session.get('trip_id'),history_limit=200)
+                    mail_available=self.mailer.available,current_trip_id=session.get('trip_id'),
+                    current_mine_task=session.get('mine_task'),history_limit=200)
     def favorite(self,session,body,app):
         kind=body.get('kind');target=body.get('target');saved=body.get('saved')
         if not isinstance(target,str) or type(saved) is not bool:raise AccountError('invalid_input')
@@ -269,6 +343,12 @@ class Accounts:
         else:self.db.conn.execute('DELETE FROM favorites WHERE owner=? AND kind=? AND target=?',(session['owner'],kind,target))
     def restore(self,session,body):
         trip_id=body.get('trip_id')
-        if not isinstance(trip_id,str) or not self.db.conn.execute('SELECT 1 FROM trips WHERE id=? AND owner=?',(trip_id,session['owner'])).fetchone():raise AccountError('not_found')
-        self.db.conn.execute('UPDATE people SET current_trip=?,mine_task=NULL WHERE id=?',(trip_id,session['owner']))
+        trip=self.db.conn.execute('SELECT payload,curated_id FROM trips WHERE id=? AND owner=?',(trip_id,session['owner'])).fetchone() if isinstance(trip_id,str) else None
+        if not trip:raise AccountError('not_found')
+        from .walk_records import TERMINAL,trip_record
+        data=json.loads(trip['payload'])
+        if data['status'] in TERMINAL:
+            if trip['curated_id']:data['curated_walk_id']=trip['curated_id']
+            self.archive_walk(session,trip_record(data),clear_trip=trip_id)
+        else:self.db.conn.execute('UPDATE people SET current_trip=?,mine_task=NULL,settlement_id=NULL WHERE id=?',(trip_id,session['owner']))
         session['pending']=None;session['setup_questions']=[];self.sync(session)

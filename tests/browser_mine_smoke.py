@@ -225,9 +225,17 @@ const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)
 await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card,[data-action=nav-demo],[data-action=settings]').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');
 await page.goto(process.env.MINE_TEST_URL+'/#route');await page.locator('#mine-map').waitFor();assert.equal(await page.locator('#mine-share').count(),0);
 if(await page.locator('[data-mine=real]').count())await page.locator('[data-mine=real]').click();
-await page.locator('[data-mine=end]').click();await page.locator('.mine-page a[href="#me"]').waitFor();
+await page.locator('[data-mine=end]').click();await page.locator('.settlement-page a[href="#me"]').waitFor();
+assert.equal(await page.locator('.settlement-metrics section').count(),3);
+for(const width of [1440,440,320]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
+await page.setViewportSize({width:1440,height:1000});
+await page.reload();await page.locator('.settlement-page').waitFor();
+assert.equal((await page.evaluate(async()=>(await(await fetch('/api/bootstrap')).json()).mine_task)),null);
 const journal=await page.evaluate(async()=>(await(await fetch('/api/mine/history')).json()).walks);
 assert.equal(journal.length,1);assert.equal(journal[0].stops.length,2);
+await page.locator('.settlement-page a[href="#me"]').click();await page.locator('.account-history [data-action=account-record]').waitFor();
+assert.equal(await page.locator('.account-current-card').count(),0);
+await page.locator('.account-history [data-action=account-record]').first().click();await page.locator('.settlement-page').waitFor();
 
 // Each classic setup reaches the same shared workspace and isolated simulator.
 for(const [mode,intent] of [
@@ -235,7 +243,7 @@ for(const [mode,intent] of [
  ['places_in_mind',{available_minutes:240,must_go_poi_ids:['p28','p5'],preferred_zone:'west_bund'}]
 ]){
  const generated=await page.evaluate(async ({mode,intent})=>(await fetch('/api/generate',{method:'POST',
-  headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:{route_mode:mode,...intent}})})).json(),{mode,intent});
+  headers:{'Content-Type':'application/json'},body:JSON.stringify({expected_current_trip_id:null,intent:{route_mode:mode,...intent}})})).json(),{mode,intent});
  assert.equal(generated.entry.status,'success',JSON.stringify(generated.entry.errors));
  await page.goto(process.env.MINE_TEST_URL+'/#route');
  await page.reload();
@@ -251,7 +259,13 @@ for(const [mode,intent] of [
  await page.waitForFunction(()=>Number(document.querySelector('#mine-simulator progress').value)>5);
  assert.ok(await page.locator('.mine-findings').count());
  assert.match(await page.locator('.route-metrics').innerText(),/已完成节点|Stops completed/);
- await page.locator('[data-mine=real]').click();
+ await page.locator('[data-mine=end]').click();await page.locator('.settlement-page').waitFor();
+ await page.reload();await page.locator('.settlement-page').waitFor();
+ const simEnd=await page.evaluate(async()=>(await(await fetch('/api/bootstrap')).json()));
+ assert.equal(simEnd.trip,null);assert.equal(simEnd.settlement.kind,'simulation');
+ await page.locator('.settlement-page a[href="#me"]').click();
+ await page.locator('.account-history [data-action=account-restore][data-value="'+generated.trip.trip_id+'"]').click();
+ await page.locator('#mine-map').waitFor();
  const first=generated.trip.active_route.ordered_pois[0].estimated_coordinates;
  await page.route('**/api/guidance/location',r=>{const current=r.request().postDataJSON().location;
   return r.fulfill({json:{location:{...current,coordinate_system:'GCJ02'}}});});
@@ -275,6 +289,10 @@ for(const [mode,intent] of [
  await page.locator('[data-mine=end]').click();
  await page.locator('[data-action=confirm-action]').click();
  await page.locator('.settlement-page').waitFor();
+ await page.reload();await page.locator('.settlement-page').waitFor();
+ const ended=await page.evaluate(async()=>(await(await fetch('/api/bootstrap')).json()));
+ assert.equal(ended.trip,null);assert.equal(ended.settlement.kind,'classic');
+ assert.equal(ended.account.current_trip_id,null);
 }
 assert.deepEqual(errors,[]);await browser.close();console.log('main-site Make it mine: 3 modes, 1440/440/320, free walk, contextual assistant, continuous simulation, discovery branch/return/cancel, isolation, restore passed');
 })().catch(e=>{console.error(e);process.exit(1)});
@@ -282,8 +300,8 @@ assert.deepEqual(errors,[]);await browser.close();console.log('main-site Make it
 if __name__=='__main__':
     (ROOT/'.runtime/research').mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'AMAP_API_KEY':'','AMAP_WEB_SERVICE_KEY':'','AMAP_JS_API_KEY':'','DEEPSEEK_API_KEY':'','TRACEMATE_PUBLIC_HOST':'','TRACEMATE_PUBLIC_HOST_FILE':'','RENDER_EXTERNAL_HOSTNAME':''}):
-        business=WebApplication();token,session=business.session();import hashlib
-        owner=hashlib.sha256(token.encode()).hexdigest();lab=MineLab(Store(Path(tmp)/'t.db'),NearbyWorld(),ai=AI(Reply()),importer=Importer(Path(tmp)/'imports'));fixture=seed(lab,owner);fixture['preferences']['include']=['cafe']
+        business=WebApplication(db_path=Path(tmp)/'accounts.db');token,session=business.session()
+        owner=session['owner'];lab=MineLab(Store(Path(tmp)/'t.db'),NearbyWorld(),ai=AI(Reply()),importer=Importer(Path(tmp)/'imports'));fixture=seed(lab,owner);fixture['preferences']['include']=['cafe']
         tall='data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22300%22%20height=%223000%22/%3E'
         fixture['nodes'][fixture['original'][0]['node_id']]['attributes']['photo']={'value':tall}
         lab.store.save(fixture,fixture['revision'])
@@ -293,6 +311,6 @@ if __name__=='__main__':
         business.session=lambda supplied=None:original_session(supplied or token)
         server=ASGIServer(('127.0.0.1',0),app);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
-            result=subprocess.run(['node','-e',SCRIPT],cwd=ROOT,env={**os.environ,'MINE_TEST_URL':f'http://127.0.0.1:{server.server_port}'},timeout=220)
+            result=subprocess.run(['node','-e',SCRIPT],cwd=ROOT,env={**os.environ,'MINE_TEST_URL':f'http://127.0.0.1:{server.server_port}'},timeout=300)
             if result.returncode:raise SystemExit(result.returncode)
-        finally:server.shutdown();server.server_close();thread.join(5);lab.shutdown()
+        finally:server.shutdown();server.server_close();thread.join(5);lab.shutdown();business.database.conn.close()
