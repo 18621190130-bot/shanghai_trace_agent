@@ -6,6 +6,8 @@ import {favoriteButton} from './account-view.js';
 import {discoveryHistory} from './discovery-history.js';
 import {settlementPage} from './walk-controls.js';
 import {routePreview,previewProposal} from './route-preview.js';
+import {generationView} from './generation-view.js';
+import {translator} from './i18n.js';
 
 const interests={snack:['小吃与简餐','Snacks & quick bites'],restaurant:['餐厅','Restaurants'],cafe:['咖啡','Coffee'],dessert:['茶饮甜品','Desserts'],fashion:['时尚服饰','Fashion'],bookshop:['书店文创','Bookshops'],craft:['工艺小店','Crafts'],art:['艺术展览','Art'],architecture:['文化建筑','Architecture'],photography:['街头摄影','Photography'],nightlife:['夜间体验','Nightlife']};
 export const mineInterests=Object.fromEntries(Object.entries(interests).map(([k,v])=>[k,v[0]]));
@@ -88,6 +90,8 @@ export function mineView(c){
  const btn=(zh,english,a,id='',primary=false)=>`<button type="button" class="button ${primary?'primary':'secondary'}" data-mine="${a}" data-id="${e(id)}">${L(zh,english)}</button>`;
  const inWalk=(c.state?.screen||c.screen)==='route',walk=inWalk&&s?.mine_status==='walking',pending=previewProposal(s),version=s?.versions.find(v=>v.id===s.active_version),displayVersion=(inWalk?version:pending||version),stops=displayVersion?.stops||s?.original||[],checks=displayVersion?.validation;
  const t=c.t||((key)=>({itinerary:L('路线','Itinerary'),stops:L('个地点','stops'),min:L('分钟','min'),resizePanels:L('调整侧栏和地图宽度','Resize itinerary and map')}[key]||key));
+ const loading=mode=>generationView(c.t||translator(c.state.lang),mode);
+ if(c.state.screen==='plan'&&c.importingGuide)return loading('make_it_mine');
  function node(id,discovery=false){const n=s.nodes[id],local=c.state?.data?.pois?.find(p=>p.name_zh===n.name),photo=n.attributes.photo?.value;
  const localPhoto=local&&c.placePhoto?c.placePhoto(local.id,'mine-photo'):'';
  return `<article class="mine-node">${photo?`<img class="mine-photo" loading="lazy" src="${e(photo)}" alt="" referrerpolicy="no-referrer">`:localPhoto||(discovery?`<span class="mine-photo discovery-photo-missing">${L('暂无图片','No photo')}</span>`:'')}<div><small>${({segment:L('街段','Street'),area:L('区域入口','Area entrance'),point:L('地点','Place')})[n.kind]}</small><button class="mine-name" data-mine="focus" data-id="${e(id)}">${e(name(n))}</button><p>${e(en?(n.attributes.address_en?.value||(/[\u3400-\u9fff]/u.test(n.attributes.address?.value||'')?'':n.attributes.address?.value)||''):(n.attributes.address?.value||''))}</p></div></article>`;}
@@ -139,11 +143,18 @@ export function mineView(c){
   ${c.discoveryAction?.action==='branch'?`<p role="status">${L('正在计算步行支线…','Finding a walking route…')}</p>`:''}
   <div class="walk-section-actions">${btn(s.active_discovery?'暂停推荐':'开启主动发现',s.active_discovery?'Pause suggestions':'Turn on discovery','toggle-discovery')}${btn('查找附近','Search nearby','discover')}</div></section>`:'';
  const optional=(s?.roles||[]).filter(r=>r.role==='optional_experience'&&!r.excluded).sort((a,b)=>(b.preference_score||0)-(a.preference_score||0));
- const importForm=`<section class="setup-form mine-import"><label class="field-label">${L('攻略分享链接','Guide link')}<textarea id="mine-share" placeholder="${L('粘贴小红书链接或分享文字','Paste a Xiaohongshu link or share text')}"></textarea></label><details><summary>${L('输入攻略正文或上传截图','Add guide text or screenshots')}</summary><label>${L('攻略正文','Guide text')}<textarea id="mine-text" rows="4"></textarea></label><label>${L('选择截图（最多 9 张，共 12 MB）','Choose screenshots (up to 9, 12 MB total)')}<span class="mine-file-button button secondary">${L('选择文件','Choose files')}</span><span id="mine-file-count">${L('未选择文件','No files selected')}</span><input class="mine-file-input" id="mine-files" type="file" accept="image/png,image/jpeg,image/webp" multiple></label></details><div class="form-footer">${btn('导入攻略','Import guide','import','',true)}</div></section>`;
+ const input=c.importSource||{};
+ const importForm=`<section class="setup-form mine-import"><label class="field-label">${L('攻略分享链接','Guide link')}<textarea id="mine-share" placeholder="${L('粘贴小红书链接或分享文字','Paste a Xiaohongshu link or share text')}">${e(input.share||'')}</textarea></label><details ${input.expanded?'open':''}><summary>${L('输入攻略正文或上传截图','Add guide text or screenshots')}</summary><label>${L('攻略正文','Guide text')}<textarea id="mine-text" rows="4">${e(input.text||'')}</textarea></label><label>${L('选择截图（最多 9 张，共 12 MB）','Choose screenshots (up to 9, 12 MB total)')}<span class="mine-file-button button secondary">${L('选择文件','Choose files')}</span><span id="mine-file-count">${L('未选择文件','No files selected')}</span><input class="mine-file-input" id="mine-files" type="file" accept="image/png,image/jpeg,image/webp" multiple></label></details><div class="form-footer">${btn('导入攻略','Import guide','import','',true)}</div></section>`;
  const chat=inWalk&&c.chatOpen&&s?assistantPanel(c,s,{L,name,btn,t}):'';
- if(!s&&c.state.screen==='preview')return `<main id="main" class="mine-page route-preview-page"><header class="mine-heading"><h1>${L('路线预览','Route Preview')}</h1></header><p role="status">${L(c.previewError?'暂时无法读取路线预览。':'正在准备路线预览…',c.previewError?'Could not load the route preview.':'Preparing your route preview…')}</p>${c.previewError?btn('重试','Retry','retry-preview'):''}${btn('返回规划','Back to planning','back-planning')}</main>`;
+ if(!s&&c.state.screen==='preview'){
+  if(!c.previewError)return loading(c.previewKind==='mine'?'make_it_mine':'plan_for_me');
+  return `<main id="main" class="mine-page route-preview-page"><header class="mine-heading"><h1>${L('路线预览','Route Preview')}</h1></header><p role="alert">${L('暂时无法读取路线预览。','Could not load the route preview.')}</p>${btn('重试','Retry','retry-preview')}${btn('返回规划','Back to planning','back-planning')}</main>`;
+ }
  if(!s)return `<div class="mine-page"><p class="mine-message" role="status">${e(c.message||'')}</p>${importForm}</div>`;
- if(!inWalk&&s.mine_status==='importing'&&!stops.length)return `<main id="main" class="mine-page route-preview-page"><header class="mine-heading"><h1>${L('路线预览','Route Preview')}</h1></header><p role="status">${e(c.message||L('正在提取并核验攻略路线…','Extracting and verifying your guide…'))}</p>${s.job?.status==='partial'?btn('导入新攻略','Import a new guide','new'):''}</main>`;
+ if(!inWalk&&s.mine_status==='importing'&&!stops.length){
+  if(['running','queued'].includes(s.job?.status))return loading('make_it_mine');
+  return `<main id="main" class="mine-page route-preview-page"><header class="mine-heading"><h1>${L('路线预览','Route Preview')}</h1></header><p role="alert">${L('未能提取并核验攻略，请重新尝试导入链接、正文或截图。','Could not extract and verify your guide. Try importing a link, text or screenshots again.')}</p>${btn('导入新攻略','Import a new guide','new')}</main>`;
+ }
  const distance=m=>Number.isFinite(m)?(m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m'):'—';
  const summary=s.summary;
  if(inWalk&&s.mine_status==='ended'&&summary){

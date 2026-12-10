@@ -4,6 +4,8 @@ import {mineView} from '../mine-view.js';
 import {MineController} from '../mine-controller.js';
 import {fitRouteViewport,routeFitPoints} from '../map-fit.js';
 import {project} from '../lib.js';
+import {generationView} from '../generation-view.js';
+import {translator} from '../i18n.js';
 
 const names=['Plan for me','Places in mind','Make it mine'];
 const modes=['plan_for_me','places_in_mind','make_it_mine'];
@@ -67,7 +69,7 @@ test('preview fitting is triggered by a new route version, not by interest edits
 
 test('classic preview waits for saved discovery preferences, then continues to the same canonical walk',async()=>{
  const c=Object.create(MineController.prototype);const s=task('plan_for_me');
- const trace=[];c.state={screen:'preview',lang:'en',trip:{trip_id:'classic',status:'PLANNED'},form:{mode:'plan_for_me'}};
+ const trace=[];c.state={screen:'preview',lang:'en',trip:{trip_id:'classic',status:'PLANNED',state_revision:1},form:{mode:'plan_for_me'}};
  c.previewKind='classic';c.classicWalk=s;c.prefEdit={id:s.id,include:[],enabled:false};
  c.saveInterests=async()=>{trace.push('save interests');s.preferences.include=[];s.active_discovery=false;c.prefEdit=null;};
  c.action=async a=>{trace.push(a);s.preview_confirmed_version=s.active_version;return s;};
@@ -75,6 +77,73 @@ test('classic preview waits for saved discovery preferences, then continues to t
  assert.equal(c.needsClassicPreview,true);await c.click('start');
  assert.deepEqual(trace,['save interests','prepare_walk','route']);assert.equal(c.needsClassicPreview,false);
  assert.equal(c.task,s);assert.equal(c.task.active_discovery,false);
+});
+
+test('GPS and direction synchronization never use an outdated mirror to redirect Smart Start',()=>{
+ const c=Object.create(MineController.prototype);
+ const s=task('plan_for_me');c.classicWalk=s;
+ c.state={screen:'route',trip:{trip_id:'classic',status:'PLANNED',state_revision:1}};
+ assert.equal(c.needsClassicPreview,true);
+ s.preview_confirmed_version=s.active_version;
+ assert.equal(c.needsClassicPreview,false);
+ c.state.trip.state_revision=2;
+ // A mirror from before Smart Start's canonical reversal is not evidence
+ // that the new route needs approval. Also do not post GPS to that revision.
+ s.active_version='stale-version';
+ assert.equal(c.classicSynchronized,false);assert.equal(c.needsClassicPreview,false);
+ c.action=()=>assert.fail('must not submit position against a stale revision');
+ c.classicPosition({timestamp:Date.now(),lat:31.2,lng:121.4});
+ s.classic_revision=2;s.active_version='reverse';s.preview_confirmed_version='reverse';
+ assert.equal(c.classicSynchronized,true);assert.equal(c.needsClassicPreview,false);
+ s.assistant_proposal='real-edit';assert.equal(c.needsClassicPreview,true);
+ s.assistant_proposal=null;s.active_version='unconfirmed-edit';assert.equal(c.needsClassicPreview,true);
+});
+
+test('a delayed attach response cannot replace a newer prepared task',async()=>{
+ const c=Object.create(MineController.prototype);
+ const s={...task('plan_for_me'),revision:4};
+ c.state={screen:'route',trip:{trip_id:'classic',status:'PLANNED',state_revision:2}};
+ c.classicWalk=s;c.restoreSimulation=async data=>data;
+ c.request=async()=>({...s,classic_revision:2,revision:3});
+ c.renderApp=()=>assert.fail('must not render the older task');
+ await c.attachClassic();
+ assert.equal(c.classicWalk,s);
+});
+
+test('Smart Start retries synchronization even with a single GPS fix and unchanged task revision',async()=>{
+ const c=Object.create(MineController.prototype);
+ const s={...task('plan_for_me'),revision:3,current_classic_trip:'classic'};
+ c.classicWalk=s;c.state={screen:'route',trip:{trip_id:'classic',status:'PLANNED',state_revision:2}};
+ c.visible=true;c.syncDiscoveryPause=()=>{};c.decorateMap=()=>{};
+ c.request=async()=>({...s});
+ let syncs=0;c.attachClassic=async()=>{syncs++;assert.equal(c.classicUnavailable,null);};
+ c.classicUnavailable='classic:2';c.classicRetryAfter=Date.now()-1;
+ await c.poll();assert.equal(syncs,1);assert.equal(c.needsClassicPreview,false);
+});
+
+test('the common animated generation surface covers route creation and guide verification in EN/ZH',()=>{
+ for(const lang of ['en','zh']){
+  const t=translator(lang),state={screen:'preview',lang,data:{pois:[]}};
+  const normal=generationView(t),guide=generationView(t,'make_it_mine');
+  assert.match(normal,/class="generation-page" aria-busy="true"/);
+  for(const html of [normal,guide]){
+   assert.match(html,/route-loader/);assert.match(html,/loading-line/);assert.match(html,/role="status"/);
+  }
+  assert.match(guide,lang==='en'?/Extracting and verifying your guide/:/提取并核验攻略/);
+  assert.equal(mineView({state,previewKind:'classic'}),normal);
+  const s={...task('make_it_mine'),mine_status:'importing',original:[],versions:[],active_version:null,job:{action:'import',status:'queued'}};
+  assert.equal(mineView({state:{...state,screen:'plan'},importingGuide:true}),guide);
+  assert.equal(mineView({state,task:s}),guide);
+  s.job.status='running';assert.equal(mineView({state,task:s}),guide);
+  for(const status of ['partial','interrupted']){
+   s.job.status=status;const html=mineView({state,task:s});
+   assert.doesNotMatch(html,/generation-page/);assert.match(html,/role="alert"/);assert.match(html,/data-mine="new"/);
+  }
+  const failed=mineView({state,previewError:true,previewKind:'classic'});
+  assert.doesNotMatch(failed,/generation-page/);assert.match(failed,/data-mine="retry-preview"/);
+  const input=mineView({state:{...state,screen:'plan'},importSource:{share:'original link <text>',text:'original guide',expanded:true}});
+  assert.match(input,/original link &lt;text&gt;/);assert.match(input,/original guide/);
+ }
 });
 
 test('import draft restoration is independent of the current canonical trip and rejects started tasks',async()=>{

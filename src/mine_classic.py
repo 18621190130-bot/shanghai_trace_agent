@@ -23,6 +23,27 @@ def interests(tags):
     return list(dict.fromkeys(c for tag in tags for c in aliases.get(tag,[tag]) if c in CATEGORY_TYPES))
 
 
+def _carry_direction_confirmation(s,trip):
+    """Smart Start may reverse a confirmed, unconstrained route, not edit it.
+
+    The canonical TripState validates each whole-route reversal (including the
+    stop facts). Only inherit across that exact version lineage; a new planner
+    route or an Assistant mutation must never borrow an earlier confirmation.
+    """
+    if trip['status']!='PLANNED' or s['proposals'] or s.get('assistant_proposal') or s.get('extraction_review'):
+        return False
+    confirmed=next((v for v in s['versions'] if v['id']==s.get('preview_confirmed_version')),None)
+    if not confirmed or not confirmed.get('classic_version'):return False
+    previous=confirmed['classic_version']
+    versions=trip['route_versions']
+    index=next((i for i,v in enumerate(versions) if v['version_id']==previous),-1)
+    if index<0 or index==len(versions)-1:return False
+    for v in versions[index+1:]:
+        if v['reason']!='SMART_START_DIRECTION' or v.get('parent_version_id')!=previous:return False
+        previous=v['version_id']
+    return True
+
+
 def sync_classic(lab,owner,trip):
     route=trip['active_route']
     with lab.lock:
@@ -31,7 +52,17 @@ def sync_classic(lab,owner,trip):
                 WHERE o.owner=? AND json_extract(t.data,'$.classic_trip_id')=?
                 AND json_extract(t.data,'$.simulation_of') IS NULL LIMIT 1""",(owner,trip['trip_id'])).fetchone()
         s=lab.store.get(row[0]) if row else lab.owned_new(owner)
-        if (s.get('classic_revision')==trip['state_revision'] and s.get('preview_schema')==1) or s['id'] in lab.busy:return s
+        revision=trip['state_revision']
+        if s['id'] in lab.busy or (s.get('classic_revision') or 0)>revision:return s
+        carry_confirmation=_carry_direction_confirmation(s,trip)
+        if s.get('classic_revision')==revision and s.get('preview_schema')==1:
+            # Also repair already-persisted tasks affected by the old regression.
+            if carry_confirmation and s.get('preview_confirmed_version')!=s['active_version']:
+                current=next((v for v in s['versions'] if v['id']==s['active_version']),None)
+                if current and current.get('classic_version')==trip['route_versions'][-1]['version_id']:
+                    s['preview_confirmed_version']=s['active_version']
+                    lab.store.save(s,s['revision'])
+            return s
         by_poi={n.get('classic_id'):n for n in s['nodes'].values() if n.get('classic_id')}
         found={}
         for stop in route['ordered_pois']:
@@ -86,7 +117,9 @@ def sync_classic(lab,owner,trip):
             version={'id':uid('version'),'classic_version':current_id,'stops':stops,'validation':validation,
                      'created_at':now(),'previous':s['active_version']}
             s['versions'].append(version)
-            s.update(active_version=version['id'],proposals={},spine_progress_m=0.,motion={},last_discovery=None)
+            s.update(active_version=version['id'],proposals={},assistant_proposal=None,spine_progress_m=0.,motion={},last_discovery=None)
+            if trip['status']=='PLANNED':
+                s['preview_confirmed_version']=version['id'] if carry_confirmation else None
             s.pop('projection',None)
             s.pop('route_fix',None)
             lab.discovery.reset_route(s)

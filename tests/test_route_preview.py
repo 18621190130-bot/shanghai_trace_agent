@@ -243,6 +243,79 @@ class RoutePreviewTests(TestCase):
             answer=run_tool(self.lab,s,'find_nearby',Search(keywords='药店',anchor='next_stop'),'下一站附近找药店')
         self.assertTrue(query.called);self.assertNotEqual(answer['status'],'disabled')
 
+    def test_smart_start_direction_keeps_confirmed_preview(self):
+        for mode in ('plan_for_me','places_in_mind'):
+            with self.subTest(mode=mode):
+                session,s,trip=self.prepare(mode)
+                self.assertIsNone(trip['direction_lock'])
+                s=self.edit(s,'preferences',text='',include=['bookshop'],exclude=[],adjacent=True,willing_detour=False,enabled=False)
+                s=self.edit(s,'prepare_walk')
+                before=deepcopy(s)
+                for direction in ('reverse','original'):
+                    trip=self.app.request_route(session,'guidance_direction',
+                        {'direction':direction,'revision':trip['state_revision']},expected_trip_id=trip['trip_id'])['trip']
+                    # The GPS command can still own the mirrored task when
+                    # the canonical direction request has already completed.
+                    self.lab.busy.add(s['id'])
+                    try:self.assertEqual(sync_classic(self.lab,session['owner'],trip)['active_version'],s['active_version'])
+                    finally:self.lab.busy.discard(s['id'])
+                    s=sync_classic(self.lab,session['owner'],trip)
+                    self.assertEqual(s['preview_confirmed_version'],s['active_version'])
+                    self.assertEqual(s['id'],before['id'])
+                    self.assertEqual(s['mine_status'],'ready')
+                    self.assertEqual(s['preferences']['include'],['bookshop'])
+                    self.assertFalse(s['active_discovery'])
+                    self.assertEqual([s['nodes'][x['node_id']]['classic_id'] for x in active_stops(s)],
+                                     [row['poi_id'] for row in trip['active_route']['ordered_pois']])
+                    self.assertEqual(self.lab.store.get(s['id'])['preview_confirmed_version'],s['active_version'])
+                    # Re-reading a mirrored task must be idempotent.
+                    self.assertEqual(sync_classic(self.lab,session['owner'],trip)['revision'],s['revision'])
+                first=s['nodes'][active_stops(s)[0]['node_id']]['spatial']['entry']
+                self.lab.dispatch(s,'position',{'location':first,'accuracy':5,'mode':'gps','elapsed':0})
+                self.lab.store.save(s,s['revision'])
+                started=self.app.request_route(session,'action',{'action':'start','revision':trip['state_revision']},
+                                               expected_trip_id=trip['trip_id'])['trip']
+                self.assertEqual(sync_classic(self.lab,session['owner'],started)['mine_status'],'walking')
+
+    def test_only_confirmed_smart_start_lineage_can_inherit_preview(self):
+        session,s,trip=self.prepare('plan_for_me')
+        original_trip=deepcopy(trip)
+        # An unconfirmed route is still unconfirmed after a direction change.
+        trip=self.app.request_route(session,'guidance_direction',{'direction':'reverse','revision':trip['state_revision']},
+                                    expected_trip_id=trip['trip_id'])['trip']
+        s=sync_classic(self.lab,session['owner'],trip)
+        self.assertIsNone(s.get('preview_confirmed_version'))
+        s=self.edit(s,'prepare_walk');confirmed=s['active_version']
+        trip=self.app.request_route(session,'guidance_direction',{'direction':'original','revision':trip['state_revision']},
+                                    expected_trip_id=trip['trip_id'])['trip']
+        s=sync_classic(self.lab,session['owner'],trip)
+        # Repair an existing stored task left with the old confirmation by the regression.
+        s['preview_confirmed_version']=confirmed;self.lab.store.save(s,s['revision'])
+        repaired=sync_classic(self.lab,session['owner'],trip)
+        self.assertEqual(repaired['preview_confirmed_version'],repaired['active_version'])
+        # A delayed bridge request must not roll the persisted task backwards.
+        self.assertEqual(sync_classic(self.lab,session['owner'],original_trip),repaired)
+        # A real Agent edit still requires the final explicit confirmation.
+        adjusted=self.adjust(repaired,'把起点换成测试新增起点')
+        self.assertTrue(adjusted['assistant_proposal'])
+        changed=self.confirm(session,adjusted,adjusted['assistant_proposal'])
+        changed=sync_classic(self.lab,session['owner'],self.app.current_trip(session))
+        self.assertNotEqual(changed['preview_confirmed_version'],changed['active_version'])
+
+    def test_pending_ai_preview_does_not_inherit_confirmation_after_direction_change(self):
+        session,s,trip=self.prepare('plan_for_me')
+        s=self.edit(s,'prepare_walk')
+        s=self.adjust(s,'把起点换成测试新增起点')
+        self.assertTrue(s['assistant_proposal'])
+        trip=self.app.request_route(session,'guidance_direction',{'direction':'reverse','revision':trip['state_revision']},
+                                    expected_trip_id=trip['trip_id'])['trip']
+        s=sync_classic(self.lab,session['owner'],trip)
+        self.assertIsNone(s['preview_confirmed_version'])
+        self.assertIsNone(s.get('assistant_proposal'))
+        self.assertIsNone(sync_classic(self.lab,session['owner'],trip)['preview_confirmed_version'])
+        s=self.edit(s,'prepare_walk')
+        self.assertEqual(s['active_version'],s['preview_confirmed_version'])
+
     def test_stale_edits_and_discard_preserve_original(self):
         session,s,_=self.prepare('make_it_mine');before=deepcopy(s['proposals']);revision=s['revision']
         s=self.adjust(s,'把起点换成测试新增起点')

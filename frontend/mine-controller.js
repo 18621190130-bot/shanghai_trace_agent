@@ -68,7 +68,8 @@ export class MineController{
   }
   this.previewKind=null;this.previewId=null;this.draft=null;this.previewError=true;return false;
  }
- get needsClassicPreview(){return this.state.trip?.status==='PLANNED'&&!this.state.trip.curated_walk_id&&this.classic&&!this.classicWalk.simulation_of&&(this.classicWalk.preview_confirmed_version!==this.classicWalk.active_version||!!this.classicWalk.assistant_proposal);}
+ get classicSynchronized(){return this.classic&&this.classicWalk.classic_revision===this.state.trip.state_revision;}
+ get needsClassicPreview(){return this.state.trip?.status==='PLANNED'&&!this.state.trip.curated_walk_id&&this.classicSynchronized&&!this.classicWalk.simulation_of&&(this.classicWalk.preview_confirmed_version!==this.classicWalk.active_version||!!this.classicWalk.assistant_proposal||!!Object.keys(this.classicWalk.proposals||{}).length);}
  async attachClassic(){
   const trip=this.state.trip;
   const preview=this.state.screen==='preview'&&this.previewKind==='classic';
@@ -83,17 +84,20 @@ export class MineController{
    const changed=this.classicWalk?.revision!==data.revision||this.classicWalk?.id!==data.id;
     const restored=preview?data:await this.restoreSimulation(data);
     if(this.state.trip?.trip_id!==trip.trip_id||this.state.trip.state_revision!==trip.state_revision)return;
+    // A slow bridge read must not replace a newer, already prepared task.
+    if(this.classicWalk?.id===restored.id&&this.classicWalk.revision>restored.revision)return;
     this.classicWalk=restored;this.previewError=false;
    if(changed||restored.id!==data.id)this.renderApp();
   }catch{
    this.classicUnavailable=key;if(preview)this.previewError=true;
+   this.classicRetryAfter=Date.now()+4000;
    if(this.classicFlight===key)this.classicFlight=null;
    if(['preview','route'].includes(this.state.screen)&&this.state.trip?.trip_id===trip.trip_id)this.renderApp();
   }
   finally{if(this.classicFlight===key)this.classicFlight=null;}
  }
  classicPosition(pos){
-  if(!this.classic||this.classicWalk.simulation_of||this.task!==this.classicWalk||this.busy()||this.priorityPending||
+  if(!this.classicSynchronized||this.classicWalk.simulation_of||this.task!==this.classicWalk||this.busy()||this.priorityPending||
      !pos||pos.timestamp===this.classicFixAt||Date.now()-pos.timestamp>30000)return;
   this.classicFixAt=pos.timestamp;
   this.action('position',{location:{lat:pos.lat,lng:pos.lng,coordinate_system:pos.coordinate_system},
@@ -101,7 +105,7 @@ export class MineController{
  }
  async restore(){
   try{
-   this.draft=null;this.prefEdit=null;this.walk=null;this.classicWalk=null;this.previewKind=null;this.previewId=null;this.closeChatStream();this.pendingChat=null;this.chatOpen=false;this.state.mineHistory=this.state.data?.walk_history||[];
+   this.draft=null;this.prefEdit=null;this.importSource=null;this.walk=null;this.classicWalk=null;this.previewKind=null;this.previewId=null;this.closeChatStream();this.pendingChat=null;this.chatOpen=false;this.state.mineHistory=this.state.data?.walk_history||[];
    this.state.mineCurrent=null;this.active=false;this.state.minePresent=false;
    const id=this.state.data?.mine_task;
    if(!id){this.useClassic();return;}
@@ -193,7 +197,21 @@ export class MineController{
   this.state.data=data;this.state.trip=data.trip;this.state.account=data.account;await this.restore();this.refresh();return;
  }
  if(this.state.screen==='preview'&&fresh.classic_trip_id&&inactive){this.previewError=true;this.message=this.label('账户中的路线已变化，请返回规划。','Your current route has changed. Return to planning.');this.refresh();return;}
- if(fresh.revision<=this.task.revision)return;this.task=fresh;if(this.state.screen!=='route'&&this.walk?.id===id)this.walk=fresh;this.persist();
+ if(fresh.revision<=this.task.revision){
+  // Smart Start may have changed the canonical route while the last GPS
+  // command was still running. Retry the bridge even if the task itself has
+  // not changed and no second GPS fix arrives. This is a local DB sync.
+  if(this.state.screen==='route'&&this.state.trip?.status==='PLANNED'&&this.classic&&!this.classicWalk.simulation_of&&!this.classicSynchronized){
+   if(this.classicWalk.classic_revision>this.state.trip.state_revision)await this.syncClassicTrip?.();
+   else{
+    const key=this.state.trip.trip_id+':'+this.state.trip.state_revision;
+    if(this.classicUnavailable===key&&Date.now()>=this.classicRetryAfter)this.classicUnavailable=null;
+    await this.attachClassic();
+   }
+  }
+  return;
+ }
+ this.task=fresh;if(this.state.screen!=='route'&&this.walk?.id===id)this.walk=fresh;this.persist();
  if(fresh.classic_trip_id&&!fresh.simulation_of&&fresh.classic_revision!==this.state.trip?.state_revision){
   await this.syncClassicTrip?.();
   if(this.state.trip?.status==='COMPLETED'){this.refresh();return;}
@@ -253,7 +271,8 @@ export class MineController{
  }
  document.documentElement.lang=this.state.lang==='en'?'en':'zh-CN';
  this.prepareDiscovery();
- root.innerHTML=header+(plan?`<div class="setup-page"><div class="setup-heading"><span class="eyebrow">${this.t('setupEyebrow')}</span><h1>${this.t('setupTitle')}</h1></div>${modes}${mineView(this)}</div>`:mineView(this));
+ const view=mineView(this);
+ root.innerHTML=header+(plan&&!this.importingGuide?`<div class="setup-page"><div class="setup-heading"><span class="eyebrow">${this.t('setupEyebrow')}</span><h1>${this.t('setupTitle')}</h1></div>${modes}${view}</div>`:view);
  root.querySelectorAll('.mine-page details,.walk-workspace details').forEach(x=>{if(open.includes(x.querySelector('summary')?.textContent))x.open=true;});
  const adjustPanel=root.querySelector('#route-preview-adjust');if(adjustPanel)adjustPanel.open=oldAdjust?oldAdjust.open:!!this.task?.assistant_proposal||!!this.task?.assistant_choices?.length;
  if(sameTask&&sameSurface)for(const [id,d]of Object.entries(drafts)){const el=document.getElementById(id);if(el&&!['mine-active','mine-willing'].includes(id)){el.value=d.value;if(el.type==='checkbox')el.checked=d.checked;}}
@@ -269,9 +288,14 @@ export class MineController{
     (this.task.mine_status==='walking'||!this.classic&&this.task.mine_status==='ready')){
   this.autoWatch=this.task.id;queueMicrotask(()=>{if(this.visible&&this.state.screen==='route')this.gps().catch(err=>this.showError(err));});
  }
- const files=root.querySelector('#mine-files');if(files)files.onchange=()=>{
-  root.querySelector('#mine-file-count').textContent=[...files.files].map(f=>f.name).join(', ')||this.label('未选择文件','No files selected');
- };
+ const files=root.querySelector('#mine-files');if(files){
+  if(this.importSource?.files?.length&&typeof DataTransfer!=='undefined'){
+   const transfer=new DataTransfer();this.importSource.files.forEach(file=>transfer.items.add(file));files.files=transfer.files;
+  }
+  const showFiles=()=>{root.querySelector('#mine-file-count').textContent=[...files.files].map(f=>f.name).join(', ')||this.label('未选择文件','No files selected');};
+  showFiles();
+  files.onchange=()=>{if(this.importSource)this.importSource.files=[...files.files];showFiles();};
+ }
  if(this.screen==='route'&&this.walk?.mine_status==='ready'&&!this.classic&&!this.walk.simulation_of&&!this.walk.start_origin&&this.autoAccess!==this.walk.id){
   this.autoAccess=this.walk.id;
   queueMicrotask(()=>{if(this.state.screen==='route'&&this.visible)this.click('access').catch(err=>this.showError(err));});
@@ -699,6 +723,35 @@ export class MineController{
   }catch(error){this.message=this.actionMessage(error.message);}
   finally{this.discoveryAction=null;this.hiddenDiscovery=null;this.refresh();}
  }
+ async importGuide(){
+  if(this.sending||this.importingGuide)return;
+  const files=[...document.getElementById('mine-files').files];
+  if(files.length>9||files.reduce((n,f)=>n+f.size,0)>12000000)throw Error(this.label('截图最多9张，总计12MB','Choose up to 9 screenshots, 12 MB total.'));
+  const share=document.getElementById('mine-share').value,text=document.getElementById('mine-text').value;
+  if(!share.trim()&&!text.trim()&&!files.length)throw Error(this.label('请提供攻略内容','Add a guide link, text or screenshots.'));
+  const source={share,text,files,expanded:document.querySelector('.mine-import details')?.open};
+  this.importSource=source;
+  this.importingGuide=true;this.refresh();
+  const stillPlanning=()=>this.importSource===source&&this.state.screen==='plan'&&this.state.form.mode==='make_it_mine';
+  let created,opened=false;
+  try{
+   const images=await Promise.all(files.map(f=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=()=>reject(Error(this.label('无法读取截图，请重新选择。','Could not read the screenshot. Choose it again.')));r.readAsDataURL(f)})));
+   if(!stillPlanning())return;
+   created=await this.request('/tasks',{});
+   if(!stillPlanning())return;
+   this.draft=created;
+   const task=await this.action('import',{share,text,images});
+   if(!task)throw Error(this.label('攻略导入未能开始，请重试。','The guide import could not start. Try again.'));
+   if(stillPlanning()){this.openImportedPreview(task);opened=true;}
+   if(this.importSource===source)this.importSource=null;
+  }catch(error){
+   if(created&&this.draft?.id===created.id)this.draft=null;
+   throw error;
+  }finally{
+   this.importingGuide=false;
+   if(!opened)this.refresh();
+  }
+ }
  async click(action,id){
  if(action==='preview-interests'){
   this.sheet.sheetStop=88;this.refresh();
@@ -713,7 +766,7 @@ export class MineController{
   const mode=action==='new'||this.previewKind==='mine'?'make_it_mine':previewMode(this.task||{classic_trip_id:this.previewKind==='classic'?this.previewId:null,planning_mode:this.state.trip?.current_intent?.route_mode});
   this.sim.pause();this.previewKind=null;this.previewId=null;this.prefEdit=null;this.message='';
   if(typeof sessionStorage!=='undefined')sessionStorage.removeItem('tracemate-route-preview');
-  if(mode==='make_it_mine')this.draft=null;
+  if(mode==='make_it_mine'){this.draft=null;this.importSource=null;}
   if(this.backToPlanning)this.backToPlanning(mode);else{this.state.form.mode=mode;this.navigate('plan');}
   return;
  }
@@ -773,7 +826,7 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit')return this.map
   const target=document.getElementById('mine-debug-output');if(target){target.textContent=output;target.closest('details').open=true;}return;
  }
   if(action==='real'){this.sim.pause();this.stopGps();this.autoWatch=null;this.closeChatStream();this.pendingChat=null;this.chatOpen=false;this.task=await this.request('/tasks/'+this.task.simulation_of);if(typeof sessionStorage!=='undefined')sessionStorage.removeItem('tracemate-simulation-task');this.message='';this.persist();return this.refresh();}
- if(action==='import'){if(this.sending)return;const files=[...document.getElementById('mine-files').files];if(files.length>9||files.reduce((n,f)=>n+f.size,0)>12000000)throw Error('截图最多9张，总计12MB');const share=document.getElementById('mine-share').value,text=document.getElementById('mine-text').value;if(!share.trim()&&!text.trim()&&!files.length)throw Error('请提供攻略内容');const images=await Promise.all(files.map(f=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(f)})));this.draft=await this.request('/tasks',{});const task=await this.action('import',{share,text,images});if(task&&this.state.screen==='plan')this.openImportedPreview(task);return;}
+ if(action==='import')return this.importGuide();
  if(action==='match')return this.action('select_point',{node_id:id,poi_id:document.getElementById('mine-match-'+id).value,entry_confirmed:document.getElementById('mine-entry-'+id).checked});
  if(action==='confirm'){if(this.state.screen!=='route'&&this.prefEdit)await this.saveInterests();this.previewProposal=null;return this.action('confirm',{proposal_id:id}).catch(e=>{this.message=this.actionMessage(e.message);this.refresh();});}
  if(action==='ocr')return this.action('review_ocr',{text:''});

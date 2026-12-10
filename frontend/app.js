@@ -7,6 +7,7 @@ import {accountView,favoriteButton,AccountController} from './account.js';
 import {curatedView} from './curated-view.js';
 import {newSetup,markExplicit,setupError} from './setup-state.js';
 import {setupView,pickerView} from './setup-view.js';
+import {generationView} from './generation-view.js';
 import {bindMobileSheet} from './mobile-sheet.js';
 import {WalkLocationController} from './walk-location.js';
 import {NavigationController} from './navigation-controller.js';
@@ -42,7 +43,7 @@ const navigation=new NavigationController({state,t,name,getPoi,arrivals,render,d
  refreshMap:()=>mine.classic?mine.updateMap():map?.update(mapOptions()),fit:()=>mine.classic?mine.map?.fit():map?.fit()});
 const walkLocation=new WalkLocationController({state,navigation,arrivals,render,focus:()=>(mine.classic?mine.map:map)?.focus('__user__'),t,
  onFix:pos=>mine.classicPosition(pos)});
-navigation.startReady=()=>walkLocation.ready();navigation.startStatus=()=>walkLocation.status();navigation.requestLocation=()=>{const p=state.userLocation;if(p&&Date.now()-p.timestamp<=30000)return navigation.setOrigin(p,{kind:'gps'});navigation.origin=null;walkLocation.retry();};
+navigation.startReady=()=>walkLocation.ready()&&(!mine.classic||mine.classicSynchronized&&!mine.needsClassicPreview);navigation.startStatus=()=>mine.classic&&!mine.classicSynchronized?'syncingWalkRoute':walkLocation.status();navigation.requestLocation=()=>{const p=state.userLocation;if(p&&Date.now()-p.timestamp<=30000)return navigation.setOrigin(p,{kind:'gps'});navigation.origin=null;walkLocation.retry();};
 const walkVoice=new WalkVoice();
 const mine=new MineController({state,render,t,navigate,placePhoto:photo});
 Object.assign(mine,{
@@ -50,7 +51,7 @@ Object.assign(mine,{
  classicStart:()=>navigation.panel(),
  walkWeather:()=>weatherContext(mine.weatherData?.id===mine.task?.id?mine.weatherData.data:state.reality?.weather,mine.weatherLoading===mine.task?.id),
  classicEnd:()=>dispatch('end'),
- syncClassicTrip:async()=>{const data=await api.bootstrap();applyBootstrap(data);state.realityKey=null;walkLocation.initialized=false;if(state.screen==='route')loadReality();},
+ syncClassicTrip:async()=>{const data=await api.bootstrap();if(data.trip?.trip_id===state.trip?.trip_id&&data.trip?.state_revision<state.trip?.state_revision)return;applyBootstrap(data);state.realityKey=null;walkLocation.initialized=false;if(state.screen==='route')loadReality();},
  backToPlanning:mode=>{selectPlanningMode(mode);navigate('plan');},
  onSettled:showSettlement,exploredIds
 });
@@ -96,7 +97,7 @@ function zoneCards(){return `<div class="zone-grid">${state.data.zones.map(z=>`<
 function placePicker(){return pickerView({state,t,photo});}
 function setup(){return setupView({state,t,chip,modeSelector,photo,zoneCards});}
 
-function generating(){return `<main id="main" class="generation-page" aria-busy="true"><div class="route-loader" aria-hidden="true"><svg viewBox="0 0 320 140"><path d="M25 110C65 110 40 35 100 35S180 120 220 85 240 30 290 30"/><circle cx="25" cy="110" r="7"/><circle cx="100" cy="35" r="7"/><circle cx="220" cy="85" r="7"/><circle cx="290" cy="30" r="7"/></svg></div><span class="eyebrow">${e(t('generationStage'))}</span><h1>${e(t('generationTitle')).replaceAll('\n','<br>')}</h1><p>${e(t('generationCopy'))}</p><span class="loading-line"></span><p class="small muted" role="status">${e(t('generationWait'))}</p></main>`;}
+function generating(){return generationView(t);}
 function entryState(){const entry=state.entry;const questions=entry.intent?.clarification_requests||[];return `<main id="main" class="result-page"><span class="eyebrow">TRACEMATE / ${e(t('plan'))}</span><h1>${e(t(entry.status.startsWith('needs_')?'clarification':'routeFailureTitle'))}</h1><p>${e(t(entry.status==='needs_route_quality_clarification'?'qualityQuestion':entry.status==='needs_clarification'?(entry.setup_reason||'setupClarify'):'noRoute'))}</p>
  ${entry.status==='needs_route_quality_clarification'?`<div class="clarification-options">${entry.route_quality.options.map(o=>button(t(o.value)==o.value?`${t('addTheme')} ${t(o.value)}`:t(o.value),'quality','secondary',`data-value="${e(o.value)}"`)).join('')}</div>`:entry.status==='needs_clarification'?`<form id="clarify-form">${entry.setup_reason==='setupAreaConflict'?`<p>${e(t('setupSelectedForConflict'))}: ${entry.intent.must_go_poi_ids.map(id=>e(name(id))).join(', ')}</p>`:''}${questions.map(q=>`<fieldset><legend>${e(t(({available_minutes:'time',interest_tags:'interests',must_go_poi_ids:'choosePlaces',start_location_text:'start',preferred_zone:'area',travel_pace:'pace'})[q.field]||'clarification'))}</legend>${q.options.map(o=>`<label class="clarification-choice"><input type="${q.input_type==='multi_choice'?'checkbox':'radio'}" name="${q.field}" value="${e(JSON.stringify(o.value))}" ${q.input_type==='multi_choice'?'':'required'}><span>${e(q.field==='must_go_poi_ids'?name(o.value):q.field==='available_minutes'?minutes(o.value,t):q.field==='preferred_zone'?(state.data.zones.find(z=>z.id===o.value)?.[state.lang==='zh'?'name_zh':'name_en']||o.value):q.field==='start_location_text'?o.label:t(o.value))}</span></label>`).join('')}</fieldset>`).join('')}<button class="button primary" type="submit">${e(t('continue'))}${icon('arrow')}</button></form>`:''}
  ${entry.feasibility&&!entry.feasibility.feasible?`<p>${e(t('setupFeasibilityHint'))}${entry.feasibility.estimated_candidate_minutes?` · ${e(t('approximate'))} ${minutes(Math.ceil(entry.feasibility.estimated_candidate_minutes),t)}`:''}</p>`:''}${entry.status==='composition_failure'?`<p>${e(t('setupCompositionFailure'))}</p>`:''}${state.lang==='zh'&&entry.errors?.length?`<details class="original-note"><summary>${e(t('originalNote'))}</summary><p>${e(entry.errors.join(' '))}</p></details>`:''}<div>${button(t('adjust'),'back-setup','text')}</div></main>`;}
@@ -249,7 +250,7 @@ async function dispatch(action,value){
  case 'back-setup':state.entry=null;state.error=null;render();return;
  case 'quality':runGeneration(()=>api.clarify({answer:value}));return;
  case 'clear-error':state.error=null;render();return;
- case 'start':if(!walkLocation.ready()){navigation.error=null;render();const note=document.querySelector('.start-location-note');note?.scrollIntoView({block:'nearest'});note?.animate([{opacity:1},{opacity:.3},{opacity:1}],{duration:600,iterations:2});return;}navigation.open=false;navigation.guidance=null;navigation.epoch++;navigation.pickPoint=false;act('start');return;
+ case 'start':if(!navigation.startReady()){navigation.error=null;render();const note=document.querySelector('.start-location-note');note?.scrollIntoView({block:'nearest'});note?.animate([{opacity:1},{opacity:.3},{opacity:1}],{duration:600,iterations:2});return;}navigation.open=false;navigation.guidance=null;navigation.epoch++;navigation.pickPoint=false;act('start');return;
  case 'complete':act('complete',{poi_id:value,keep_walking:true});return;
  case 'skip':state.modal={type:'skip',poi:value};render();return;
  case 'end':state.modal={type:'end'};render();return;
