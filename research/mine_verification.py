@@ -4,9 +4,11 @@ from datetime import datetime,timezone,timedelta
 import json
 import re
 from pydantic import Field
-from .lab_domain import Strict,evidence,attribute,add_mention,update_node,active_stops,Validator
+from .lab_domain import Strict,evidence,attribute,add_mention,update_node,now,Validator
 from .lab_ai import Mention
 from .lab_maps import Maps,distance,select_point,verify_segment
+
+VERIFICATION_VERSION = 2
 
 class Experience(Mention):
     anchor_name:str|None=None
@@ -31,6 +33,113 @@ def metro_exit(row):
     match = re.fullmatch(r'(.+?)站([A-Z]?\d+[A-Z]?)号?(?:出入口|入口|出口|口)', canonical(row['name']), re.I)
     return match.groups() if match else None
 
+
+_EXIT = re.compile(r'(.+?)站([a-z]?\d+[a-z]?)号?(?:出入口|入口|出口|口)$')
+_GATE = re.compile(r'(.+?)([东西南北]{1,2}(?:侧)?门|第?\d+号门|正门|大门|主入口|步行入口|人行入口)$')
+_VENUE_TYPES = {'060101', '110101', '110102', '120201', '141200', '141201'}
+
+
+def metro_request(name):
+    label = canonical(name)
+    for index, number in enumerate('一二三四五六七八九', 1):
+        label = re.sub(rf'{number}(?=号(?:口|入口|出口|出入口)$)', str(index), label)
+    match = _EXIT.fullmatch(label)
+    return match.groups() if match else None
+
+
+def gate_request(name):
+    match = _GATE.fullmatch(canonical(name))
+    return match.groups() if match else None
+
+
+def entrance_basis(node):
+    return node.get('spatial', {}).get('entry_basis')
+
+
+def needs_verification(node):
+    return (node['status'] != 'verified'
+            or (node.get('valid_until') or '9999') < now()
+            or (node['attributes'].get('typecode', {}).get('value') == '150500'
+                and entrance_basis(node) != 'provider_entrance'))
+
+
+def approach_path(maps, origin, entry):
+    if distance(origin, entry) < 0.1:
+        return {'status': 'verified', 'minutes': 0, 'distance_m': 0, 'polyline': [(entry['lng'], entry['lat'])]}
+    path = maps.walk(origin, entry)
+    line = path.get('polyline') or []
+    if path.get('status') != 'verified' or path.get('minutes') is None or len(line) < 2:
+        return None
+    for point, anchor in ((line[0], origin), (line[-1], entry)):
+        if distance({'lng': point[0], 'lat': point[1]}, anchor) > 50:
+            return None
+    return path
+
+
+def choose_entrance(maps, name, rows, before=None, after=None):
+    """Use provider identities and pedestrian paths. None means an ordinary point."""
+    explicit_metro = metro_request(name)
+    explicit_gate = gate_request(name)
+    station = canonical(name).removesuffix('站')
+    metro_parent = next((r for r in rows if r.get('typecode') == '150500' and same_place(name, r)), None)
+    metro = explicit_metro or metro_parent or (name.endswith('站') and any((x := metro_exit(r)) and x[0] == station for r in rows))
+    exact = [r for r in rows if same_place(name, r)]
+    venues = [r for r in exact if _VENUE_TYPES.intersection(str(r.get('typecode')).split('|'))]
+    if not (metro or explicit_gate or venues):
+        return None
+    if not metro and not explicit_gate and len({r['poi_id'] for r in venues}) != 1:
+        return []
+    if metro:
+        station = explicit_metro[0] if explicit_metro else station
+        query = station + '地铁站' + (explicit_metro[1] + '号口' if explicit_metro else ' 出入口')
+        requested = explicit_metro
+    else:
+        query = name if explicit_gate else venues[0]['name'] + ' 门'
+        requested = explicit_gate
+    # Explicit entrance requests are never resolved to the parent or another entrance.
+    merged = {r['poi_id']: r for r in [*rows, *maps.search(query)]}
+    ranked = []
+    for row in merged.values():
+        if not row.get('location') or row.get('open_status') == 'closed':
+            continue
+        gate = metro_exit(row) if metro else gate_request(row['name'])
+        if requested:
+            if gate != requested:
+                continue
+        elif metro:
+            if not gate or gate[0] != station:
+                continue
+        else:
+            parent = venues[0]
+            venue_gate = (gate and gate[0] == canonical(parent['name'])
+                          and (row.get('parent_id') == parent['poi_id'] or row.get('typecode') in {'990000', '991400'}))
+            if not (venue_gate or (row['poi_id'] == parent['poi_id'] and row.get('entry'))):
+                continue
+        if not metro and str(row.get('typecode', '')).startswith('1509'):
+            continue
+        basis = 'provider_metro_exit' if metro else 'provider_named_venue_entrance' if gate else 'provider_entrance'
+        entry = row.get('entry') or row['location']
+        ranked.append((row, basis, entry))
+
+    ranked.sort(key=lambda choice: (sum(distance(p, choice[2]) for p in (before, after) if p), choice[0]['poi_id']))
+    usable = []
+    for row, basis, entry in ranked[:8]:
+        lanes = [(start, end) for start, end in ((before, entry), (entry, after)) if start and end]
+        paths = [approach_path(maps, start, end) for start, end in lanes]
+        if all(path is not None for path in paths):
+            # Without a route context, a choice among multiple exits would be arbitrary.
+            usable.append((row, basis, paths))
+    usable.sort(key=lambda choice: (sum(p['minutes'] for p in choice[2]),
+                                    sum(p['distance_m'] for p in choice[2]), choice[0]['poi_id']))
+    return usable
+
+
+def ground_entrance(s, node, choice):
+    row, basis, paths = choice
+    for path in paths:
+        node['source_refs'].append(evidence(s, json.dumps(path, ensure_ascii=False), 'amap_walking', 'objective'))
+    grounded_point(s, node, row, basis)
+
 def grounded_point(s,n,row,basis):
     """Only called after a backend identity + entrance/path check."""
     e=evidence(s,json.dumps(row,ensure_ascii=False),'amap','objective')
@@ -46,8 +155,13 @@ def grounded_point(s,n,row,basis):
 
 class AutoVerifier:
     def __init__(self,maps):self.maps=maps
-    def point(self,s,n,context=None,anchor=None):
+    def point(self,s,n,context=None,anchor=None,after=None):
         rows=n.get('candidates') or self.maps.search(n['name']);n['candidates']=rows
+        entrances = choose_entrance(self.maps, n['name'], rows, before=context, after=after)
+        if entrances is not None:
+            if entrances and (len(entrances)==1 or context or after):
+                ground_entrance(s,n,entrances[0]);return True
+            update_node(s,n,'ambiguous' if rows or entrances else 'unresolved');return False
         exact=[r for r in rows if same_place(n['name'],r) and r.get('location')]
         if context:exact=[r for r in exact if distance(context,r['location'])<3500]
         if anchor and anchor['status']=='verified' and anchor['kind']=='segment':
@@ -80,32 +194,47 @@ class AutoVerifier:
     def junction(self,s,a,b):
         key='交叉口:'+':'.join(sorted([a,b]))
         existing=next((n for n in s['nodes'].values() if n.get('junction_key')==key),None)
-        if existing:return existing if existing['status']=='verified' else None
+        if existing and not needs_verification(existing):return existing
         rows=self.maps.search(a+'与'+b+'交叉口')
         matched=[r for r in rows if a in r['name'] and b in r['name'] and ('交叉口' in r['name'] or '路口' in r['name'])]
         if len(matched)!=1:return None
         row=matched[0];e=evidence(s,json.dumps(row,ensure_ascii=False),'amap','objective')
-        n=add_mention(s,row['name'],'point',e,row['name']);n['junction_key']=key
+        n=existing or add_mention(s,row['name'],'point',e,row['name']);n['junction_key']=key
         grounded_point(s,n,row,'provider_named_street_junction');return n
     def run(self,s):
         spine=[s['nodes'][x['node_id']] for x in s['original']]
         for n in spine:
-            if not n.get('candidates'):n['candidates']=self.maps.search(n['name'])
+            if not n.get('candidates') or n.get('valid_until') and needs_verification(n):
+                n['candidates']=self.maps.search(n['name'])
+            exact=[r for r in n['candidates'] if same_place(n['name'],r)]
+            if n['kind']!='segment' and exact and all(r.get('typecode')=='190301' for r in exact):
+                n.update(kind='segment',spatial={});update_node(s,n,'pending')
         # Use only map-supplied context; no model-created coordinates.
-        centers=[r['location'] for n in spine for r in n['candidates'] if same_place(n['name'],r)]
+        centers=[r['location'] for n in spine for r in n['candidates'] if r.get('location') and same_place(n['name'],r)]
         context=centers[0] if centers else None
-        for n in spine:
-            if n['kind']!='segment' and n['status']!='verified':
-                nearby=next((p for p in centers if context and distance(p,(n['candidates'][0]['location'] if n['candidates'] else context))>30),context)
-                self.point(s,n,nearby)
         joints={}
         for i,(a,b) in enumerate(zip(spine,spine[1:])):
             if a['kind']==b['kind']=='segment':joints[i]=self.junction(s,a['name'],b['name'])
         for i,n in enumerate(spine):
+            if n['kind']=='segment' or not needs_verification(n):continue
+            # Use the previous checked node or last named junction for the arriving leg.
+            previous=spine[i-1] if i else {}
+            following=spine[i+1] if i+1<len(spine) else {}
+            before=(previous.get('spatial',{}).get('exit') or previous.get('spatial',{}).get('entry')
+                    if previous.get('status')=='verified' and not needs_verification(previous) else None)
+            if not before and i>1 and joints.get(i-2):before=joints[i-2]['spatial']['entry']
+            after=following.get('spatial',{}).get('entry') if following.get('status')=='verified' and not needs_verification(following) else None
+            if not after and joints.get(i+1):after=joints[i+1]['spatial']['entry']
+            same=n['candidates'][0].get('location') if n['candidates'] else context
+            nearby=next((p for p in centers if same and distance(p,same)>30),None)
+            self.point(s,n,before or (None if after else nearby),after=after)
+        for i,n in enumerate(spine):
             if n['kind']!='segment':continue
             left=joints.get(i-1) or (spine[i-1] if i>0 and spine[i-1]['kind']=='point' else None)
             right=joints.get(i) or (spine[i+1] if i+1<len(spine) and spine[i+1]['kind']=='point' else None)
-            if not left or not right or left['status']!='verified' or right['status']!='verified':continue
+            if not left or not right or needs_verification(left) or needs_verification(right):
+                if n['status']=='verified':update_node(s,n,'expired')
+                continue
             try:
                 verify_segment(s,n['node_id'],left['node_id'],right['node_id'],[],self.maps)
                 n['spatial']['scope']='context_derived_local_walk';n['spatial']['scope_note']='按攻略顺序及相邻街道推导的局部漫步范围'
@@ -142,7 +271,9 @@ class AutoVerifier:
         # of a spine extracted from the note's original text and verified by maps.
         s['extraction_review']=any(s['evidence'].get(n['source_refs'][0],{}).get('source')=='ocr' and s['evidence'][n['source_refs'][0]].get('needs_review') for n in spine)
         s['proposals']={k:p for k,p in s['proposals'].items() if p['origin']!='automatic_import_review'}
-        return Validator(self.maps).propose(s,s['original'],'automatic_import_review')
+        review=Validator(self.maps).propose(s,s['original'],'automatic_import_review')
+        s['automatic_verification_version']=VERIFICATION_VERSION
+        return review
 
 def initialize_mine(s,ai):
     s['mode']='make_it_mine';s['free_roam']=True;s['roles']=[];s['chat']=[];s['branch']=None

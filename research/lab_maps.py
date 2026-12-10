@@ -43,7 +43,7 @@ def location(raw):
 
 
 class Maps:
-    fields='business'
+    fields='business,navi,photos'
     def __init__(self):
         if not os.getenv('AMAP_WEB_SERVICE_KEY') and os.getenv('AMAP_API_KEY'):os.environ['AMAP_WEB_SERVICE_KEY']=os.environ['AMAP_API_KEY']
         self.client=AmapClient(timeout_s=8);self.poi=AmapPoiProvider(self.client);self.walking=AmapWalkingProvider(self.client)
@@ -64,7 +64,7 @@ class Maps:
             except (ValueError,TypeError):return None
         photos=[p.get('url') for p in x.get('photos',[]) if isinstance(p,dict)] if isinstance(x.get('photos'),list) else []
         photo=next((u for u in photos if isinstance(u,str) and urlsplit(u).scheme in ('http','https') and any((urlsplit(u).hostname or '').endswith('.'+h) for h in ('amap.com','autonavi.com'))),None)
-        return dict(poi_id=x['id'],name=x['name'],official_name_en=x.get('official_name_en'),location=loc,address=x.get('address') if isinstance(x.get('address'),str) else None,photo=photo.replace('http:','https:',1) if photo else None,
+        return dict(poi_id=x['id'],name=x['name'],parent_id=x.get('parent') or None,official_name_en=x.get('official_name_en'),location=loc,address=x.get('address') if isinstance(x.get('address'),str) else None,photo=photo.replace('http:','https:',1) if photo else None,
                     typecode=x.get('typecode'),type=x.get('type'),category=classify(x.get('typecode')),
                     rating=num('rating',5),cost=num('cost'),opening_hours=b.get('opentime_week') or b.get('opentime_today') or None,
                     open_status='closed' if re.search(r'[（(](暂停营业|已关闭|已停业|已歇业)[）)]$',x['name']) else 'unknown',
@@ -115,6 +115,7 @@ def select_point(s,nid,pid,entry_confirmed=False):
     if n['kind']=='segment':raise ValueError('segment_requires_endpoints')
     c=next((x for x in n['candidates'] if x['poi_id']==pid),None)
     if not c:raise ValueError('candidate_not_returned')
+    if c.get('typecode')=='150500' and not c.get('entry'):raise ValueError('metro_entrance_unverified')
     # Human selection is explicit; an Agent cannot assert an entrance exists.
     clean=lambda x:re.sub(r'[^a-z0-9\u4e00-\u9fff]','',x.lower())
     a,b=clean(n['name']),clean(c['name'])
