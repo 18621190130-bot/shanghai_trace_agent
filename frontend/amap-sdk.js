@@ -53,6 +53,9 @@ export class SDKMapController {
   const proposal=this.guidance?.kind==='route_proposal'?this.guidance.segments:null;
   this.layers.replace('route_proposal',JSON.stringify(proposal),()=>proposal?.map(leg=>new A.Polyline({
    ...auxiliaryStyle('nearby_detour'),strokeColor:'#996a2d',path:sdkPath(leg.polyline),showDir:true}))||[]);
+  const discovery=this.discoveryPreview||[];
+  this.layers.replace('discovery_preview',JSON.stringify(discovery),()=>discovery.filter(leg=>leg.polyline?.length).map(leg=>new A.Polyline({
+   ...auxiliaryStyle('nearby_detour'),strokeWeight:4,strokeOpacity:.85,zIndex:46,showDir:false,path:sdkPath(leg.polyline)})));
   for(const [id,{b}] of this.markers)b.classList.toggle('selected',id===this.selected);
   this.host.classList.toggle('picking-origin',!!this.pickPoint);
   this.host.querySelector('.map-legend').innerHTML=`<i class="legend-main"></i>${e(this.t('yourWalk'))} ${this.guidance?`<i class="legend-${proposal?'proposal':this.guidance.kind==='start_access'?'access':'detour'}"></i>${e(this.t(proposal?'routeProposal':this.guidance.kind==='start_access'?'gettingThere':'nearbyDetour'))}`:''}${this.legs.some(l=>l.status!=='AVAILABLE')?` · ${e(this.t('approximate'))}`:''}`;

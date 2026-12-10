@@ -4,10 +4,10 @@ import {SDKMapController} from './amap-sdk.js';
 import {project,unproject,escapeHTML as e,poiName} from './lib.js';
 import {icon} from './components.js';
 export class MapController {
- constructor(host,{stops=[],legs=[],nearby=[],catalogue=[],lang='en',t,live=false,jsKey='',userLocation=null,entrance=null,selected=null,onSelect,onHover,onLocate,viewport=null,guidance=null,pickPoint=false,onPoint,heading=null}) {
-  if(jsKey)return new SDKMapController(host,{stops,legs,nearby,catalogue,lang,t,live,jsKey,userLocation,entrance,selected,onSelect,onHover,onLocate,viewport,guidance,pickPoint,onPoint,heading});
+ constructor(host,{stops=[],legs=[],nearby=[],catalogue=[],lang='en',t,live=false,jsKey='',userLocation=null,entrance=null,selected=null,onSelect,onHover,onLocate,viewport=null,guidance=null,discoveryPreview=[],pickPoint=false,onPoint,heading=null}) {
+  if(jsKey)return new SDKMapController(host,{stops,legs,nearby,catalogue,lang,t,live,jsKey,userLocation,entrance,selected,onSelect,onHover,onLocate,viewport,guidance,discoveryPreview,pickPoint,onPoint,heading});
   if(lang==='en')live=false;
-  Object.assign(this,{host,stops,legs,nearby,catalogue,lang,t,live,userLocation,entrance,selected,onSelect,onHover,onLocate,guidance,pickPoint,onPoint,heading});
+  Object.assign(this,{host,stops,legs,nearby,catalogue,lang,t,live,userLocation,entrance,selected,onSelect,onHover,onLocate,guidance,discoveryPreview,pickPoint,onPoint,heading});
   this.center=viewport?.center||[121.47,31.23];this.zoom=viewport?.zoom||13;this.failed=viewport?.failed||false;
   this.host.innerHTML=`<div class="map-surface" tabindex="0" role="region" aria-label="${e(t('map'))}"><img class="basemap" alt="" hidden><svg class="map-lines" aria-hidden="true"></svg><div class="map-markers"></div><div class="map-state" role="status"></div></div>
   <div class="map-top-label"><span class="map-dot"></span>${e(t('location'))}</div><div class="map-controls">${[['plus','zoomIn'],['minus','zoomOut'],['fit','fitRoute'],['location','locate']].map(([ico,label])=>`<button aria-label="${e(t(label))}" title="${e(t(label))}" data-map="${ico}">${icon(ico)}</button>`).join('')}</div><div class="map-legend"><span></span>${e(t(legs.some(l=>l.status==='AVAILABLE')?'mapReal':'mapEstimate'))}</div><small class="map-attribution">${e(t('mapAttribution'))}</small>`;
@@ -36,6 +36,7 @@ export class MapController {
   this.lines.innerHTML=this.legs.map(leg=>{let points=leg.status==='AVAILABLE'?leg.polyline:null;const fallback=!points?.length;if(fallback&&leg.origin&&leg.destination)points=[[leg.origin.lng,leg.origin.lat],[leg.destination.lng,leg.destination.lat]];
     if(!points?.length)return '';return `<polyline points="${points.map(p=>this.pos(p).join(',')).join(' ')}" class="route-line ${fallback?'estimated':''} ${leg.to_poi_id===this.selected?'selected':''}"/>`;}).join('');
   if(this.guidance?.availability==='AVAILABLE')this.lines.innerHTML+=this.guidance.segments.filter(s=>s.polyline?.length).map(s=>`<polyline class="guidance-line ${this.guidance.kind}" points="${s.polyline.map(p=>this.pos(p).join(',')).join(' ')}"/>`).join('');
+  this.lines.innerHTML+=(this.discoveryPreview||[]).filter(s=>s.polyline?.length).map(s=>`<polyline class="guidance-line discovery_preview" points="${s.polyline.map(p=>this.pos(p).join(',')).join(' ')}"/>`).join('');
   const points=[...this.points(),...(this.entrance?[{id:'__entrance__',coords:[this.entrance.lng,this.entrance.lat],name:this.entrance.label,entrance:true}]:[]),...(this.userLocation?[{id:'__user__',coords:[this.userLocation.lng,this.userLocation.lat],name:this.t('yourLocation'),user:true}]:[]),...(this.guidance?.destination?[{id:'__guidance__',coords:[this.guidance.destination.lng,this.guidance.destination.lat],name:this.guidance.service?.name||this.t('directions'),service:true,guidance:true,category:this.guidance.service?.primary_category}]:[]),...visibleServices(this.nearby,this.guidance).filter(p=>p.location).map(p=>({id:p.service_poi_id,coords:[p.location.lng,p.location.lat],name:p.name,service:true,category:p.primary_category}))];
   const existing=new Map([...this.markerLayer.querySelectorAll('[data-marker]')].map(b=>[b.dataset.marker,b]));
   for(const p of points){const [x,y]=this.pos(p.coords);let b=existing.get(p.id);existing.delete(p.id);

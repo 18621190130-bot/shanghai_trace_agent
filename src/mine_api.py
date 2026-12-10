@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
 from research.lab_server import SCHEMAS,Command,Preference
-from research.mine_service import CardExposure,MineLab,public_task
+from research.mine_service import CardExposure,DiscoveryUI,MineLab,public_task
 from research.lab_domain import active_stops
 from research.mine_walk import usable_fix
 from research.mine_verification import VERIFICATION_VERSION
@@ -72,10 +72,13 @@ def mount_mine(app,lab=None):
             except ValueError:stored=svc.store.get(tid)
         result=public_task(stored,debug=debug)
         if result.get('recommendations'):
-            result['visible_card_ms']=service().exposure_ms(tid,result['recommendations'][0]['node_id'])
+            result.update(svc.exposure_data(stored))
+            # Legacy clients still understand the first member's counter.
+            result['visible_card_ms']=svc.exposure_ms(tid,result['recommendations'][0]['node_id'])
         if debug:
             with service().store.db() as conn:
                 result['card_exposure_ms']=dict(conn.execute('SELECT node_id,milliseconds FROM mine_card_exposure WHERE task_id=?',(tid,)))
+                result['bundle_exposure_ms']=dict(conn.execute('SELECT bundle_id,milliseconds FROM mine_bundle_exposure WHERE task_id=?',(tid,)))
         _,session=ctx.session()
         result['current_mine_task']=session.get('mine_task')
         if result.get('classic_trip_id'):result['current_classic_trip']=session.get('trip_id')
@@ -180,14 +183,20 @@ def mount_mine(app,lab=None):
         try:
             svc.check_owner(owner,tid)
             item=CardExposure.model_validate(await body(request))
-            if item.node_id not in svc.store.get(tid).get('discovery_log',{}):raise KeyError('not_found')
+            await run_in_threadpool(svc.record_exposure,tid,item)
         except KeyError:raise HTTPException(404,'not_found')
         except ValidationError:raise HTTPException(400,'invalid_input')
-        with svc.store.db() as conn:
-            conn.execute('''INSERT INTO mine_card_exposure VALUES(?,?,?) ON CONFLICT(task_id,node_id)
-                DO UPDATE SET milliseconds=max(mine_card_exposure.milliseconds,excluded.milliseconds)''',
-                (tid,item.node_id,item.milliseconds))
-        await run_in_threadpool(svc.finalize_exposure,tid)
+        return ctx.send(200,{'saved':True},cookie=token)
+
+    @router.post('/tasks/{tid}/discovery-ui')
+    async def discovery_ui(tid:str,request:Request):
+        ctx,token,owner=identity(request);svc=service()
+        try:
+            svc.check_owner(owner,tid)
+            item=DiscoveryUI.model_validate(await body(request))
+            await run_in_threadpool(svc.set_ui_paused,tid,item.paused)
+        except KeyError:raise HTTPException(404,'not_found')
+        except ValidationError:raise HTTPException(400,'invalid_input')
         return ctx.send(200,{'saved':True},cookie=token)
 
     @router.post('/tasks/{tid}/{action}')
@@ -244,8 +253,9 @@ def confirm_classic(svc,ctx,session,s,revision,proposal_id):
             {'task':s,'version':version,'revision':s['classic_revision']},expected_trip_id=s['classic_trip_id'])
         version['classic_version']=snapshot['route_versions'][-1]['version_id']
         s.update(classic_revision=snapshot['state_revision'],current_node=next((x['node_id'] for x in version['stops'] if x['node_id'] not in s['progress']),None),
-                 assistant_proposal=None,job=None,recommendations=[],lookahead={},spine_progress_m=0.,motion={},last_discovery=None)
+                 assistant_proposal=None,job=None,spine_progress_m=0.,motion={},last_discovery=None)
         s.pop('projection',None)
+        svc.discovery.reset_route(s)
         svc.store.save(s,revision)
         return s
     finally:

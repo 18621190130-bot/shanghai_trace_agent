@@ -83,9 +83,10 @@ def sync_classic(lab,owner,trip):
             version={'id':uid('version'),'classic_version':current_id,'stops':stops,'validation':validation,
                      'created_at':now(),'previous':s['active_version']}
             s['versions'].append(version)
-            s.update(active_version=version['id'],recommendations=[],proposals={},lookahead={},spine_progress_m=0.,motion={},last_discovery=None)
+            s.update(active_version=version['id'],proposals={},spine_progress_m=0.,motion={},last_discovery=None)
             s.pop('projection',None)
             s.pop('route_fix',None)
+            lab.discovery.reset_route(s)
         if not s['original_sealed']:s.update(original=deepcopy(stops),original_sealed=True)
         if not s.get('classic_trip_id'):s['preferences']['include']=interests(trip['current_intent'].get('interest_tags',[]))
         policy=trip.get('interaction_policy') or {}

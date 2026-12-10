@@ -287,6 +287,9 @@ class Discovery:
     def arrival_minutes(self,s,detour):
         return detour['legs'][0]['minutes']
 
+    def semantic_batch(self,s,ai_view,rows,snapshot):
+        return self.ai.semantic(ai_view,rows)
+
     def supplement_brands(self,s,rows,semantic,priority,policy):
         """Only uncertain plausible contenders get bounded, cached map brand lookups."""
         looked_up={}
@@ -340,7 +343,7 @@ class Discovery:
             try:rows=self.autonomous(ai_view,rows)
             except Exception:error='agent_failed_using_filtered_candidates'
         if mode in ('hybrid','agent','legacy') and rows:
-            try:semantic=self.ai.semantic(ai_view,rows)
+            try:semantic=self.semantic_batch(s,ai_view,rows,snapshot)
             except Exception:error='semantic_unavailable_rule_fallback'
         reference=self.legacy_references(s) if legacy else references(s)
         weights=LEGACY_LOOKAHEAD_WEIGHTS if snapshot.get('lookahead') else LEGACY_WEIGHTS
@@ -389,6 +392,8 @@ class Discovery:
             if d['status']!='verified':
                 rejections.append(self.rejection(row,d['status'],None if legacy else preliminary(row)));continue
             eta=self.arrival_minutes(s,d)
+            if d.get('access_geometry'):
+                row['route_context']={**row.get('route_context',{}),'access_geometry':d['access_geometry']}
             context=time_context(row,prefs,clock,eta,semantic.get(row['node_id']),request_text,basis='verified_walk_eta')
             if legacy:
                 parts=legacy_score(row,prefs,semantic.get(row['node_id']),reference,d['extra_minutes'],weights,d.get('timing_score'))

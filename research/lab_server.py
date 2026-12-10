@@ -12,7 +12,7 @@ from .lab_domain import Strict,Operation
 from .lab_service import Lab
 from .providers import ROOT
 
-Category=Literal['restaurant','snack','cafe','dessert','bookshop','craft','fashion','art','architecture','photography']
+Category=Literal['restaurant','snack','cafe','dessert','bookshop','craft','fashion','art','architecture','photography','nightlife']
 class New(Strict):
     minutes:int=Field(default=240,ge=30,le=600)
     date:str|None=None
@@ -29,8 +29,8 @@ class Import(Command):
     images:list[str]=Field(default_factory=list,max_length=9)
 class Preference(Command):
     text:str=Field(default='',max_length=1500)
-    include:list[Category]=Field(default_factory=list,max_length=10)
-    exclude:list[Category]=Field(default_factory=list,max_length=10)
+    include:list[Category]=Field(default_factory=list,max_length=11)
+    exclude:list[Category]=Field(default_factory=list,max_length=11)
     adjacent:bool=True
     willing_detour:bool=False
 class Search(Command):

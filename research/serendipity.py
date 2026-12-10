@@ -133,7 +133,7 @@ FEATURE_TERMS = (
     '手作体验', '手工制作', '古着', '中古', '自家烘焙', '自烘焙', '咖啡烘焙工坊',
     '手冲咖啡', '精品咖啡', '单品咖啡', '本帮菜', '上海菜', '传统小吃', '现做生煎',
     'vintage', 'independent bookstore', 'secondhand books', 'specialty coffee',
-    'coffee roastery', 'art gallery', 'handcrafted', 'designer studio',
+    'coffee roastery', 'art gallery', 'handcrafted', 'designer studio','现场音乐','黑胶唱片','手工调酒','精酿啤酒',
 )
 EXCEPTION_TERMS = (
     '历史建筑', '保护建筑', '非遗', '博物馆', '美术馆', '独立展览', '艺术展览',
@@ -334,6 +334,7 @@ _NEED_TERMS = {
     'art': r'美术馆|画廊|艺术展|\b(?:art gallery|art exhibition)\b',
     'architecture': r'建筑|\barchitecture\b',
     'photography': r'拍照|摄影|\bphotography\b',
+    'nightlife': r'酒吧|餐酒馆|夜间体验|现场音乐|\b(?:bar|live music|nightlife)\b',
 }
 
 
@@ -450,11 +451,11 @@ def closed_through_window(row, clock, minutes):
 # The meal windows bias categories, they do not forbid others. Non-food stays
 # broadly eligible across periods (known open after dark is still eligible).
 MEALS = {
-    'breakfast': {'restaurant': .80, 'snack': .96, 'cafe': .88, 'dessert': .59},
-    'lunch': {'restaurant': .98, 'snack': .85, 'cafe': .57, 'dessert': .55},
-    'afternoon_tea': {'restaurant': .56, 'snack': .74, 'cafe': .98, 'dessert': .95},
-    'dinner': {'restaurant': .98, 'snack': .80, 'cafe': .56, 'dessert': .65},
-    'late_night': {'restaurant': .88, 'snack': .95, 'cafe': .42, 'dessert': .68},
+    'breakfast': {'restaurant': .80, 'snack': .96, 'cafe': .88, 'dessert': .59,'nightlife':.36},
+    'lunch': {'restaurant': .98, 'snack': .85, 'cafe': .65, 'dessert': .55,'nightlife':.45},
+    'afternoon_tea': {'restaurant': .56, 'snack': .74, 'cafe': .98, 'dessert': .95,'bookshop':.88,'craft':.85,'fashion':.82,'art':.82,'nightlife':.57},
+    'dinner': {'restaurant': .98, 'snack': .80, 'cafe': .56, 'dessert': .65,'nightlife':.91},
+    'late_night': {'restaurant': .88, 'snack': .95, 'cafe': .42, 'dessert': .68,'nightlife':.98,'photography':.76},
     'early_morning': {'restaurant': .53, 'snack': .68, 'cafe': .52, 'dessert': .42},
     'between_meals': {'restaurant': .67, 'snack': .78, 'cafe': .79, 'dessert': .73},
 }
@@ -462,17 +463,17 @@ MEALS = {
 
 def meal_period(when):
     hour = when.hour + when.minute / 60
-    if 6 <= hour < 10:
+    if 7 <= hour < 10:
         return 'breakfast'
-    if 11 <= hour < 14:
+    if 10 <= hour < 14:
         return 'lunch'
     if 14 <= hour < 17:
         return 'afternoon_tea'
-    if 17 <= hour < 21:
+    if 17 <= hour < 20:
         return 'dinner'
-    if hour >= 21 or hour < 3:
+    if hour >= 20 or hour < 3:
         return 'late_night'
-    if hour < 6:
+    if hour < 7:
         return 'early_morning'
     return 'between_meals'
 
@@ -496,6 +497,9 @@ def time_context(row, prefs, clock, eta_minutes, semantic=None, request_text='',
         value = .8*value + .2*clamp(fit)
     if status == 'closed':
         value = 0.
+    elif status=='unknown':
+        # Missing evidence lowers confidence, not eligibility by itself.
+        value=max(0,value-(.04 if category in need else .08))
     return {'current_local_time': current.isoformat(), 'arrival_local_time': when.isoformat(),
             'arrival_minutes': round(max(0, eta_minutes), 2), 'time_basis': basis,
             'meal_period': period, 'open_at_arrival': status, 'opening_hours_observed_at': row.get('retrieved_at') or row.get('hours_observed_at'),
@@ -586,7 +590,17 @@ def score(row, prefs, semantic, reference, extra, weights=None, timing=None, *, 
 
     geo = row.get('route_context') or {}
     gap = geo.get('gap_m')
-    nd = clamp((gap-20)/450) if gap is not None else .15
+    access=geo.get('access_geometry')
+    if access and access.get('verified'):
+        # Entrance position plus actual access path's relationship to the
+        # main street; a costly crossing alone is not a hidden location.
+        nd=clamp(.48*clamp((access['entry_gap_m']-15)/280)
+                 +.37*clamp(access['off_spine_m']/300)
+                 +.15*float(bool(access.get('side_street'))))
+        discovery_basis='verified_entry_and_access_path'
+    else:
+        nd = clamp((gap-20)/450) if gap is not None else .15
+        discovery_basis='spine_lateral_offset_proxy' if gap is not None else 'unknown_offset_prior'
     novelty_parts = {'user_novelty': clamp(nu), 'place_uniqueness': clamp(np), 'discovery_value': nd}
     novelty = sum(policy.novelty_weights[k]*v for k, v in novelty_parts.items())
 
@@ -616,7 +630,7 @@ def score(row, prefs, semantic, reference, extra, weights=None, timing=None, *, 
     penalty = policy.mass_brand_penalty if brand['category'] == 'mass_chain' and not explicit else 0.
     return {'algorithm': 'serendipity_v2', 'score': round(value, 5), 'metrics': parts, 'weights': dict(weights),
             'novelty_components': novelty_parts, 'novelty_weights': dict(policy.novelty_weights),
-            'discovery_value_basis': 'spine_lateral_offset_proxy' if gap is not None else 'unknown_offset_prior',
+            'discovery_value_basis': discovery_basis,
             'brand': brand, 'brand_penalty': penalty, 'explicit_brand_request': explicit,
             'feature_evidence': signals, 'experience_evidence': experience_evidence,
             'chain_exception_evidence': special, 'rating_missing': rating is None,
@@ -678,7 +692,7 @@ def _recent_exposures(reference, clock, policy):
     seen = set()
     recent = []
     for x in sorted((x for x in reference if x.get('action') == 'shown' and x.get('at') is not None),
-                    key=lambda x: x['at'], reverse=True):
+                    key=lambda x: (x['at'],x.get('bundle_index',0)), reverse=True):
         key = x.get('poi_id') or x.get('node_id')
         if not key or key in seen or not 0 <= clock-x['at'] <= policy.recent_seconds:
             continue
@@ -696,7 +710,7 @@ def highly_similar(a,b):
     return len(left & right)>=2 and len(left & right)/len(left | right)>=.75
 
 
-def rerank(items, reference, clock, policy=DEFAULT_POLICY, limit=2):
+def rerank(items, reference, clock, policy=DEFAULT_POLICY, limit=2, selection_adjustment=None, avoid_recent_bundle=False):
     """Separate selection utility: never change S or lower the minimum gate."""
     recent = _recent_exposures(reference, clock, policy)
     selected = []
@@ -704,18 +718,26 @@ def rerank(items, reference, clock, policy=DEFAULT_POLICY, limit=2):
     skipped = []
     while pending and len(selected) < limit:
         past = [history_entry(x, 'shown', clock) for x in reversed(selected)] + recent
+        comparison=past[:1]
+        if avoid_recent_bundle:
+            # A carousel is one event, not an ordered stream of assumed
+            # views. Deduplicate against every member of the preceding event
+            # and members already selected for the current bundle.
+            last_bundle=recent[0].get('bundle_id') if recent else None
+            previous=[x for x in recent if x.get('bundle_id')==last_bundle] if last_bundle else recent[:1]
+            comparison=[history_entry(x,'shown',clock) for x in selected]+previous
         costs = [x['extra_minutes'] for x in past if isinstance(x.get('extra_minutes'), (float, int))]
         share = sum(policy.short_minutes < c <= policy.normal_max_minutes for c in costs) / len(costs) if costs else 0.
         ranked = []
         for item in pending:
             brand = item['brand']
             extra = item['detour']['extra_minutes']
-            same_brand = bool(brand['key'] and past and past[0].get('brand_key') == brand['key'])
+            same_brand = bool(brand['key'] and any(x.get('brand_key')==brand['key'] for x in comparison))
             if same_brand and not item.get('explicit_brand_request'):
                 skipped.append({'poi_id': item['poi_id'], 'name': item['row']['name'], 'reason': 'consecutive_same_brand'})
                 continue
             current_need=item['category'] in item.get('time_context',{}).get('current_need',[])
-            if past and highly_similar(item['row'],past[0]) and not (current_need or item.get('explicit_brand_request')):
+            if any(highly_similar(item['row'],x) for x in comparison) and not (current_need or item.get('explicit_brand_request')):
                 skipped.append({'poi_id':item['poi_id'],'name':item['row']['name'],'reason':'consecutive_high_similarity'})
                 continue
             repeat_brand = sum(bool(brand['key'] and x.get('brand_key') == brand['key']) for x in past)
@@ -733,12 +755,15 @@ def rerank(items, reference, clock, policy=DEFAULT_POLICY, limit=2):
             if share < policy.target_detour_share and policy.short_minutes < extra <= policy.normal_max_minutes:
                 bonus = policy.exploration_bonus * (1. if extra <= policy.preferred_minutes else .35)
             utility = item['score'] - item.get('brand_penalty', 0) - diversity_penalty + bonus
+            timing_bonus=selection_adjustment(item) if selection_adjustment else 0.
             ranked.append({**item, 'selection_score': round(utility, 5),
+                           'selection_priority': round(utility+timing_bonus,5),
                            'diversity': {'penalty': round(diversity_penalty, 5), 'exploration_bonus': round(bonus, 5),
                                          'recent_detour_share': round(share, 4), 'target_detour_share': policy.target_detour_share}})
         if not ranked:
             break
-        best = max(ranked, key=lambda x: (x['selection_score'], x['score'], x.get('timing_score', 0)))
+        eligible=[x for x in ranked if x['selection_score']>=policy.minimum_score]
+        best = max(eligible or ranked, key=lambda x: (x['selection_priority'], x['score'], x.get('timing_score', 0)))
         if best['selection_score'] < policy.minimum_score:
             skipped.extend({'poi_id': x['poi_id'], 'name': x['row']['name'], 'reason': 'below_value_after_diversity'} for x in ranked)
             break

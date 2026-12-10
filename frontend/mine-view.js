@@ -4,7 +4,7 @@ import {escapeHTML as e,distance as formatDistance,minutes} from './lib.js';
 import {icon} from './components.js';
 import {favoriteButton} from './account-view.js';
 
-const interests={snack:['小吃与简餐','Snacks & quick bites'],restaurant:['餐厅','Restaurants'],cafe:['咖啡','Coffee'],dessert:['茶饮甜品','Desserts'],fashion:['时尚服饰','Fashion'],bookshop:['书店文创','Bookshops'],craft:['工艺小店','Crafts'],art:['艺术展览','Art'],architecture:['文化建筑','Architecture'],photography:['街头摄影','Photography']};
+const interests={snack:['小吃与简餐','Snacks & quick bites'],restaurant:['餐厅','Restaurants'],cafe:['咖啡','Coffee'],dessert:['茶饮甜品','Desserts'],fashion:['时尚服饰','Fashion'],bookshop:['书店文创','Bookshops'],craft:['工艺小店','Crafts'],art:['艺术展览','Art'],architecture:['文化建筑','Architecture'],photography:['街头摄影','Photography'],nightlife:['夜间体验','Nightlife']};
 export const mineInterests=Object.fromEntries(Object.entries(interests).map(([k,v])=>[k,v[0]]));
 // English names attested by the Shanghai government's English visitor guides.
 const streetNames={'武康路':'Wukang Road','安福路':'Anfu Road','乌鲁木齐中路':'Middle Urumqi Road','五原路':'Wuyuan Road','交通大学地铁站7号口':'Jiaotong University Metro Station · Exit 7','上海图书馆站':'Shanghai Library Station','上海图书馆(地铁站)':'Shanghai Library Station'};
@@ -18,7 +18,7 @@ export function placeName(node,lang,catalogue=[]){
  return facts.name?.value||node?.name||'';
 }
 export const discoveryStatus={
- disabled:['主动发现已关闭','Discovery is off'],
+ disabled:['主动发现已关闭','Discovery is off'],upcoming:['正在留意前方值得探索的地点','Looking ahead for discoveries'],prefetching:['正在搜索前方的街巷','Searching the streets ahead'],collapsed:['本次发现已收起','Discoveries collapsed'],interaction_paused:['当前操作期间暂停推荐','Paused while you interact'],api_budget_exhausted:['本次漫游的预取额度已用完','Discovery prefetch budget reached'],
  stationary:['停留期间暂停主动发现','Automatic discoveries pause while you are stationary'],
  motion_uncertain:['继续步行后会自动寻找前方地点','Discoveries resume once you are moving'],
  gps_accuracy_low:['等待更准确的定位','Waiting for a more accurate location'],location_required:['等待当前位置','Waiting for your location'],activity_paused:['当前活动期间暂停推荐','Suggestions paused during this activity'],rejection_cooldown:['稍后再为你推荐','Suggestions will resume later'],no_suitable_candidates:['附近暂时没有合适的推荐','No suitable matches nearby'],branch_active:['返回主线后继续发现','Discoveries resume on the main walk'],service_error:['附近搜索暂不可用','Nearby search is temporarily unavailable']
@@ -82,37 +82,54 @@ export function mineView(c){
  const btn=(zh,english,a,id='',primary=false)=>`<button type="button" class="button ${primary?'primary':'secondary'}" data-mine="${a}" data-id="${e(id)}">${L(zh,english)}</button>`;
  const inWalk=(c.state?.screen||c.screen)==='route',walk=inWalk&&s?.mine_status==='walking',pending=Object.values(s?.proposals||{}).at(-1),version=s?.versions.find(v=>v.id===s.active_version),displayVersion=(inWalk?version:pending||version),stops=displayVersion?.stops||s?.original||[],checks=displayVersion?.validation;
  const t=c.t||((key)=>({itinerary:L('路线','Itinerary'),stops:L('个地点','stops'),min:L('分钟','min'),resizePanels:L('调整侧栏和地图宽度','Resize itinerary and map')}[key]||key));
- function node(id){const n=s.nodes[id],local=c.state?.data?.pois?.find(p=>p.name_zh===n.name),photo=n.attributes.photo?.value;
+ function node(id,discovery=false){const n=s.nodes[id],local=c.state?.data?.pois?.find(p=>p.name_zh===n.name),photo=n.attributes.photo?.value;
  const localPhoto=local&&c.placePhoto?c.placePhoto(local.id,'mine-photo'):'';
- return `<article class="mine-node">${photo?`<img class="mine-photo" loading="lazy" src="${e(photo)}" alt="" referrerpolicy="no-referrer">`:localPhoto}<div><small>${({segment:L('街段','Street'),area:L('区域入口','Area entrance'),point:L('地点','Place')})[n.kind]}</small><button class="mine-name" data-mine="focus" data-id="${e(id)}">${e(name(n))}</button><p>${e(en?(n.attributes.address_en?.value||(/[\u3400-\u9fff]/u.test(n.attributes.address?.value||'')?'':n.attributes.address?.value)||''):(n.attributes.address?.value||''))}</p></div></article>`;}
+ return `<article class="mine-node">${photo?`<img class="mine-photo" loading="lazy" src="${e(photo)}" alt="" referrerpolicy="no-referrer">`:localPhoto||(discovery?`<span class="mine-photo discovery-photo-missing">${L('暂无图片','No photo')}</span>`:'')}<div><small>${({segment:L('街段','Street'),area:L('区域入口','Area entrance'),point:L('地点','Place')})[n.kind]}</small><button class="mine-name" data-mine="focus" data-id="${e(id)}">${e(name(n))}</button><p>${e(en?(n.attributes.address_en?.value||(/[\u3400-\u9fff]/u.test(n.attributes.address?.value||'')?'':n.attributes.address?.value)||''):(n.attributes.address?.value||''))}</p></div></article>`;}
  function resolve(n){
   if(n.kind==='segment')return `<details><summary>${e(name(n))} · ${L('街段暂未连通','Street connection unavailable')}</summary>${btn('重新检查街段','Retry street connection','verify')}</details>`;
   return `<details><summary>${L('选择攻略对应的地点','Choose the place in the guide')} · ${e(n.name)}</summary><select id="mine-match-${n.node_id}">${(n.candidates||[]).map(r=>`<option value="${e(r.poi_id)}">${e(r.name)} · ${e(r.address||'')}</option>`).join('')}</select><label><input type="checkbox" id="mine-entry-${n.node_id}">${L('分店和入口正确','This branch and entrance match')}</label>${btn('使用此地点','Use this place','match',n.node_id)}</details>`;
  }
  const status=discoveryStatus[!s?.active_discovery?'disabled':s?.discovery_status];
  const presentation=c.discoveryPresentation;
- const x=c.hiddenDiscovery===presentation?.item?.node_id?null:presentation?.item;
- const category=x?L(...(interests[x.category]||['附近体验','Nearby experience'])):'';
- const features=[...new Set((x?.feature_evidence||[]).filter(v=>v.strength!=='weak').map(v=>v.quote).filter(Boolean))].slice(0,2);
- const reason=x?(features.length?L('地图资料中的特色：','Map-listed features: ')+features.join(L('、',', ')):
+ const event=presentation?.event;
+ const members=(presentation?.items||(presentation?.item?[presentation.item]:[])).filter(x=>x.node_id!==c.hiddenDiscovery);
+ const activeIndex=Math.max(0,members.findIndex(x=>x.node_id===(c.discoveryCard?.memberId||presentation?.item?.node_id)));
+ function discoveryMember(x,i){
+  const category=L(...(interests[x.category]||['附近体验','Nearby experience']));
+  const features=[...new Set((x.feature_evidence||[]).filter(v=>v.strength!=='weak').map(v=>v.quote).filter(Boolean))].slice(0,2);
+  const reason=features.length?L('地图资料中的特色：','Map-listed features: ')+features.join(L('、',', ')):
    x.brand?.category==='local_featured'?L('本地特色品牌，值得结合你的兴趣考虑','A local featured brand worth considering'):
    x.row?.rating>=4.5?L('高德评分较高，符合你的探索兴趣','Well rated on Amap and relevant to your interests'):
-   s.preferences.include.includes(x.category)?L('符合你选择的兴趣','Matches an interest you selected'):L('附近可能值得探索的体验','A nearby experience worth considering')):'';
- const linkedPlace=x?.poi_id?`<a href="https://uri.amap.com/poidetail?poiid=${encodeURIComponent(x.poi_id)}&amp;src=TraceMate&amp;callnative=1" target="_blank" rel="noopener noreferrer">${L('去高德看地点与评价','See the place and reviews in Amap')}</a>`:'';
- const off=x?.off_route,extraWalk=off?.extra_minutes;
- const offRouteMessage=off?extraWalk==null?L('前往时将重新计算步行时间。','We’ll recalculate the walking time when you explore.'):
-   (off.reason.startsWith('passed')?L(`刚刚走过，返回约需额外步行 ${Math.ceil(extraWalk)} 分钟。`,`Just passed · about ${Math.ceil(extraWalk)} min of extra walking.`):
-    L(`已离开主线，前往约需额外步行 ${Math.ceil(extraWalk)} 分钟。`,`Away from the main walk · about ${Math.ceil(extraWalk)} min of extra walking.`)):'';
- const recommendation=x?(c.discoveryCard?.id===x.node_id&&c.discoveryCard.expanded===false?
-   (off?'':btn('展开 · '+name(s.nodes[x.node_id]),'Expand · '+name(s.nodes[x.node_id]),'expand-discovery')):
-   `<article class="mine-discovery" data-discovery-id="${e(x.node_id)}">${node(x.node_id)}
-   <p class="discovery-distance">${off?e(offRouteMessage):`${e(category)} · +${e(x.detour.extra_minutes)} ${L('分钟步行','min walking')}`}</p><p>${off?'':reason}</p>
-   ${x.row?.rating>0?`<p>★ ${e(x.row.rating)} / 5 · ${L('高德用户评分','Amap user rating')}</p>`:''}
-   ${!off&&x.time_context?.open_at_arrival==='open'?`<p class="muted">${L('按高德营业时间，预计到达时营业','Expected open on arrival, based on Amap hours')}</p>`:''}${linkedPlace}
-   <div class="walk-section-actions">${btn('去看看','Explore','branch',x.node_id)}${btn('稍后','Later','later',x.node_id)}${btn('不感兴趣','Dismiss','reject',x.node_id)}</div></article>`):'';
+   s.preferences.include.includes(x.category)?L('符合你选择的兴趣','Matches an interest you selected'):L('附近可能值得探索的体验','A nearby experience worth considering');
+  const linkedPlace=x.poi_id?`<a href="https://uri.amap.com/poidetail?poiid=${encodeURIComponent(x.poi_id)}&amp;src=TraceMate&amp;callnative=1" target="_blank" rel="noopener noreferrer">${L('地点详情与评价','Place details and reviews')}</a>`:'';
+  const off=x.off_route,extra=off?off.extra_minutes:x.detour?.extra_minutes;
+  const closed=off?.reason==='known_closed_at_arrival'||x.time_context?.open_at_arrival==='closed';
+  const offRouteMessage=closed?L('预计到达时不营业','Expected closed on arrival'):
+   off?extra==null?L('前往时将重新计算步行时间。','We’ll recalculate walking time when you explore.'):
+   (off.reason.startsWith('passed')?L(`刚刚经过，返回约需额外步行 ${Math.ceil(extra)} 分钟。`,`Just passed · about ${Math.ceil(extra)} extra min.`):
+    L(`路线已变化，前往约需额外步行 ${Math.ceil(extra)} 分钟。`,`Route changed · about ${Math.ceil(extra)} extra min.`)):
+   `${category} · +${extra??'—'} ${L('分钟步行','min walking')}`;
+  const row=x.row||{};
+  return `<article class="mine-discovery-member" data-discovery-member="${e(x.node_id)}" role="group" aria-label="${i+1} / ${members.length}">
+   ${node(x.node_id,true)}<p class="discovery-distance">${e(offRouteMessage)}</p><p>${e(reason)}</p>
+   <div class="discovery-facts">${row.rating>0?`<span>★ ${e(row.rating)} / 5</span>`:''}${row.cost>0?`<span>${L('人均','Avg.')} ¥${e(row.cost)}</span>`:''}
+   ${x.time_context?.open_at_arrival==='open'?`<span>${L('预计营业','Expected open')}</span>`:closed?`<span>${L('预计关闭','Expected closed')}</span>`:`<span>${L('营业状态待确认','Hours unconfirmed')}</span>`}</div>
+   ${row.opening_hours?`<p class="muted small">${e(row.opening_hours)}</p>`:''}${linkedPlace}
+   <div class="walk-section-actions">${closed?'':btn('去看看','Explore','branch',x.node_id,true)}${btn('稍后','Later','later',x.node_id)}${btn('不感兴趣','Dismiss','reject',x.node_id)}</div></article>`;
+ }
+ const collapsed=c.discoveryCard?.expanded===false;
+ const recommendation=members.length?(collapsed?
+   btn(L(`展开 · ${members.length} 处发现`,`Expand · ${members.length} discoveries`),`Expand · ${members.length} discoveries`,'expand-discovery'):
+   `<section class="mine-discovery discovery-bundle" data-discovery-id="${e(event?.id||members[0].node_id)}" aria-label="${L('探索推荐','Discovery recommendations')}">
+    <div class="discovery-bundle-top"><strong>${L(`前方发现了 ${members.length} 个可能让你感兴趣的地方`,`${members.length} discoveries ahead`)}</strong>
+    ${members.length>1?`<div class="discovery-pagination"><button type="button" class="discovery-arrow" data-mine="discovery-prev" aria-label="${L('上一个','Previous')}">‹</button><span data-discovery-index aria-live="polite">${activeIndex+1} / ${members.length}</span><button type="button" class="discovery-arrow" data-mine="discovery-next" aria-label="${L('下一个','Next')}">›</button></div>`:''}</div>
+    <div class="discovery-rail" data-discovery-rail tabindex="0" aria-label="${L('左右滑动选择地点','Swipe to choose a place')}">${members.map(discoveryMember).join('')}</div>
+   </section>`):'';
+ const hints=(s?.discovery_hints||[]).filter(x=>x.node_id!==c.hiddenDiscovery);
  const discovery=walk?`<section class="walk-section mine-findings" aria-label="${L('沿途发现','Along your walk')}">
   <div class="discovery-heading"><h2>${L('沿途发现','Along your walk')}</h2><button class="text-link" type="button" data-mine="discovery-history">${L('发现记录','Discovery history')}</button></div>
-  ${recommendation||(!x&&status?`<p>${L(...status)}</p>`:'')}
+  ${recommendation||(!members.length&&status?`<p>${L(...status)}</p>`:'')}
+  ${hints.length?`<button type="button" class="text-link discovery-hints" data-mine="discovery-history">${L(`之前有 ${hints.length} 处发现，查看记录`,`View ${hints.length} earlier discoveries`)}</button>`:''}
   ${c.discoveryAction?.action==='branch'?`<p role="status">${L('正在计算步行支线…','Finding a walking route…')}</p>`:''}
   <div class="walk-section-actions">${btn(s.active_discovery?'暂停推荐':'开启主动发现',s.active_discovery?'Pause suggestions':'Turn on discovery','toggle-discovery')}${btn('查找附近','Search nearby','discover')}</div></section>`:'';
  const optional=(s?.roles||[]).filter(r=>r.role==='optional_experience'&&!r.excluded).sort((a,b)=>(b.preference_score||0)-(a.preference_score||0));

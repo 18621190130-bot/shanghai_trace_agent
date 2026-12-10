@@ -24,7 +24,7 @@ def seed(lab,owner='test'):
 class WalkTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.lab=MineLab(Store(Path(self.tmp.name)/'tasks.db'),World(),importer=Importer(Path(self.tmp.name)/'imports'));self.s=seed(self.lab)
-    def tearDown(self):self.lab.executor.shutdown();self.tmp.cleanup()
+    def tearDown(self):self.lab.shutdown();self.tmp.cleanup()
     def test_simulation_fork_isolation(self):
         before=deepcopy(self.s);sim=self.lab.fork_simulation(self.s,'test');self.assertNotEqual(sim['id'],self.s['id']);self.assertEqual(self.s,before)
         self.assertTrue(all(n['task_id']==sim['id'] for n in sim['nodes'].values()));self.assertEqual(sim['clock']['mode'],'simulation')
@@ -32,19 +32,26 @@ class WalkTests(unittest.TestCase):
         sim=self.lab.fork_simulation(self.s,'test');sim['position']={'location':{'lat':31.2,'lng':121.401,'coordinate_system':'GCJ02'},'accuracy':8};sim['visit_state']='segment'
         update_progress(sim);sim['motion']={'status':'moving'}
         self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))
-        sim['last_discovery']={'at':business_time(sim),'location':deepcopy(sim['position']['location'])};self.assertEqual(self.lab.discovery.ready(sim,False,business_time(sim)),'throttled')
+        real=[1000.];self.lab.discovery.real_clock=lambda:real[0]
+        sim['last_discovery']={'at':business_time(sim),'location':deepcopy(sim['position']['location'])}
+        self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))
+        sim['discovery_api_budget']={'last_job_real':real[0]}
+        self.assertEqual(self.lab.discovery.ready(sim,False,business_time(sim)),'api_cooldown')
         sim['clock']['now']+=301;sim['position']['location']['lng']+=.004
         update_progress(sim);sim['motion']={'status':'moving'}
+        self.assertEqual(self.lab.discovery.ready(sim,False,business_time(sim)),'api_cooldown')
+        real[0]+=self.lab.discovery.config.api_cooldown_real_s
         self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))
     def test_discovery_pauses_for_stationary_motion_and_resumes_on_real_displacement(self):
         from research.mine_walk import update_motion
         sim=self.lab.fork_simulation(self.s,'test')
         sim['position']={'location':{'lat':31.2,'lng':121.403,'coordinate_system':'GCJ02'},'accuracy':8}
-        update_motion(sim)
-        self.assertEqual(self.lab.discovery.ready(sim,False,business_time(sim)),'motion_uncertain')
+        update_motion(sim);update_progress(sim)
+        self.assertIsNone(self.lab.discovery.ready(sim,False,business_time(sim)))  # Startup prefetch is allowed before movement.
+        self.lab.discovery.state(sim).pop('trigger',None)
         sim['clock']['now']+=31
         sim['position']={**sim['position'],'location':{**sim['position']['location'],'lng':121.40304}}
-        update_motion(sim)
+        update_motion(sim);update_progress(sim)
         self.assertEqual(self.lab.discovery.ready(sim,False,business_time(sim)),'stationary')
         self.assertIsNone(self.lab.discovery.ready(sim,True,business_time(sim)))
         sim['clock']['now']+=20
@@ -129,6 +136,9 @@ class WalkTests(unittest.TestCase):
             self.assertFalse(s['recommendations'])
             self.assertEqual(s['discovery_log'][nid]['status'],decision)
     def test_discovery_waits_for_window_then_holds_through_drift_and_simulation_speed(self):
+        # Preserve the V2 single-card baseline; rolling V3 has independent bundle tests.
+        from research.mine_walk import WalkDiscovery
+        old=WalkDiscovery(self.lab.maps,self.lab.ai,self.lab.validator,policy=self.lab.discovery.policy)
         s=self.lab.fork_simulation(self.s,'test')
         pos=lambda lng:{'lng':lng,'lat':31.2,'coordinate_system':'GCJ02'}
         row={'poi_id':'sample','name':'前方咖啡店','category':'cafe','location':pos(121.405),
@@ -144,13 +154,13 @@ class WalkTests(unittest.TestCase):
         def sample(meters,elapsed,accuracy=8,exposure=0):
             s['clock']['now']+=elapsed;s['position']={'location':pos(121.4+meters/95110),'accuracy':accuracy}
             s['projection']={'gap':0,'along':meters};s['spine_progress_m']=meters
-            self.lab.discovery.schedule(s,exposure)
+            old.schedule(s,exposure)
         sample(100,80)
         self.assertFalse(s['recommendations'])
         sample(260,128)
         shown=s['recommendations'][0]
         self.assertEqual(shown['node_id'],node_id);self.assertEqual(shown['decision_seconds'],152)
-        self.assertFalse(self.lab.discovery.opportunity(s,{'location':pos(121.401)}))
+        self.assertFalse(old.opportunity(s,{'location':pos(121.401)}))
         sample(511,20,accuracy=80)
         self.assertTrue(s['recommendations'])
         sample(520,80);sample(528,5)
@@ -159,7 +169,7 @@ class WalkTests(unittest.TestCase):
         self.assertGreater(shown['off_route']['extra_minutes'],0)
         sample(532,5,exposure=14999)
         self.assertTrue(s['recommendations'])
-        self.assertTrue(self.lab.discovery.archive_card(s,shown,15000))
+        self.assertTrue(old.archive_card(s,shown,15000))
         self.assertFalse(s['recommendations'])
         self.assertEqual(s['discovery_log'][node_id]['status'],'passed')
         self.assertEqual(s['history'],[])

@@ -184,31 +184,42 @@ const simId=await page.evaluate(()=>localStorage.getItem('tracemate-mine-task'))
 const card=page.locator('.mine-discovery');assert.equal(await card.count(),1);
 await card.scrollIntoViewIfNeeded();
 await page.mouse.move(4,4);await page.evaluate(()=>document.activeElement?.blur());
-await page.locator('[data-mine=expand-discovery]').waitFor({timeout:22000});
-assert.ok(await page.evaluate(async id=>Object.values((await(await fetch('/api/mine/tasks/'+id+'?debug=1')).json()).card_exposure_ms)[0]>=15000,simId));
+await page.locator('[data-mine=expand-discovery]').waitFor({timeout:sim.discovery_bundle.required_ms+7000});
+await page.waitForFunction(async ({id,event,required})=>((await(await fetch('/api/mine/tasks/'+id+'?debug=1')).json()).bundle_exposure_ms[event]||0)>=required,
+ {id:simId,event:sim.discovery_bundle.id,required:sim.discovery_bundle.required_ms});
 await page.locator('[data-mine=expand-discovery]').click();await card.waitFor();
 await page.locator('.mine-discovery [data-mine="branch"]').first().waitFor();await page.locator('.mine-discovery [data-mine="branch"]').first().click();await page.locator('[data-mine="return"]').waitFor();await page.locator('[data-mine="return"]').click();await page.waitForFunction(()=>document.querySelector('.mine-branch h2')?.textContent.match(/返回主线|Returning/));await page.locator('[data-mine="cancel_branch"]').click();await page.waitForFunction(()=>!document.querySelector('[data-mine="return"]'));
-// Isolate display timing from route progress: expire a visible recommendation
-// one second after it appears, as a fast simulator tick can do.
+// Replay a fixed two-member event and advance only one member's spatial validity.
 const simUrl=process.env.MINE_TEST_URL+'/api/mine/tasks/'+simId;
 const unchanged=await(await page.request.get(simUrl)).json();
-const item=sim.recommendations[0];
-const forced={...unchanged,job:{action:'position',status:'done'},branch:null,visible_card_ms:0};
+const item=sim.recommendations[0],secondId='fixture_second_discovery',eventId='bundle_browser_fixture';
+const secondNode={...sim.nodes[item.node_id],node_id:secondId,name:'测试书房',
+ attributes:{...sim.nodes[item.node_id].attributes,name:{value:'测试书房',status:'known'},category:{value:'bookshop',status:'known'}}};
+const other={...item,node_id:secondId,poi_id:'fixture_poi_2',category:'bookshop',row:{...item.row,name:'测试书房'}};
+const forced={...unchanged,job:{action:'position',status:'done'},branch:null,visible_bundle_ms:0,visible_member_ms:{},
+ nodes:{...unchanged.nodes,[secondId]:secondNode},discovery_bundle:{id:eventId,initial_count:2,status:'expanded',required_ms:20000,member_ids:[item.node_id,secondId]}};
+await page.route('**/api/mine/tasks/'+simId+'/exposure',r=>r.request().postDataJSON().bundle_id===eventId?r.fulfill({json:{saved:true}}):r.continue());
 let passed=false;
 await page.route(simUrl,r=>r.fulfill({json:{...forced,revision:unchanged.revision+(passed?20:10),
- recommendations:[passed?{...item,off_route:{reason:'passed_departure_after_consistent_fixes',extra_minutes:5}}:item],
- discovery_log:{[item.node_id]:{node_id:item.node_id,status:'shown'}}}}));
-await card.waitFor();
+ recommendations:[passed?{...item,off_route:{reason:'passed_departure_after_consistent_fixes',extra_minutes:5}}:item,other],
+ discovery_log:{[item.node_id]:{node_id:item.node_id,status:'shown'},[secondId]:{node_id:secondId,status:'shown'}}}}));
+await card.waitFor();assert.equal(await card.locator('[data-discovery-member]').count(),2);
+await card.locator('[data-mine=discovery-next]').click();
+await page.waitForFunction(()=>document.querySelector('[data-discovery-index]')?.textContent==='2 / 2');
+assert.ok(await page.locator('[data-marker="'+secondId+'"].selected').count());
+await card.locator('[data-mine=discovery-prev]').click();
+await page.waitForFunction(()=>document.querySelector('[data-discovery-index]')?.textContent==='1 / 2');
 await card.scrollIntoViewIfNeeded();await page.mouse.move(4,4);await page.evaluate(()=>document.activeElement?.blur());
 await page.waitForTimeout(1000);passed=true;
 await page.waitForFunction(()=>document.querySelector('.discovery-distance')?.textContent.includes('5'));
-assert.equal(await card.locator('[data-mine=branch]').isEnabled(),true);
+assert.equal(await card.locator('[data-mine=branch]').first().isEnabled(),true);
 await page.waitForTimeout(1000);assert.equal(await card.count(),1);
-await card.waitFor({state:'detached',timeout:22000});
+assert.equal(await card.locator('[data-discovery-member]').count(),2);
+await card.waitFor({state:'detached',timeout:27000});
 await page.locator('[data-mine=discovery-history]').click();
 assert.ok(await page.locator('.mine-discovery-log li').first().isVisible());
 await page.locator('.mine-chat [data-mine=chat-toggle]').click();
-await page.unroute(simUrl);
+await page.unroute(simUrl);await page.unroute('**/api/mine/tasks/'+simId+'/exposure');
 const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position.mode,'gps');
 await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card,[data-action=nav-demo],[data-action=settings]').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');
 await page.goto(process.env.MINE_TEST_URL+'/#route');await page.locator('#mine-map').waitFor();assert.equal(await page.locator('#mine-share').count(),0);
@@ -281,4 +292,4 @@ if __name__=='__main__':
         try:
             result=subprocess.run(['node','-e',SCRIPT],cwd=ROOT,env={**os.environ,'MINE_TEST_URL':f'http://127.0.0.1:{server.server_port}'},timeout=220)
             if result.returncode:raise SystemExit(result.returncode)
-        finally:server.shutdown();server.server_close();thread.join(5);lab.executor.shutdown()
+        finally:server.shutdown();server.server_close();thread.join(5);lab.shutdown()

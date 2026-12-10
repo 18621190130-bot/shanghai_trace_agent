@@ -48,7 +48,7 @@ def create_app(business=None, map_service=None, *, db_path=None):
         try:yield
         finally:
             if getattr(app.state,'mine_owned',False):
-                await run_in_threadpool(app.state.mine.executor.shutdown)
+                await run_in_threadpool(app.state.mine.shutdown)
             if owned and app.state.business.accounts:
                 await run_in_threadpool(app.state.business.database.conn.close)
 

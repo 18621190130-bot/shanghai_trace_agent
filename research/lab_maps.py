@@ -16,10 +16,12 @@ from .lab_domain import evidence,attribute,update_node,pool_node,now,digest
 CATEGORY_TYPES={'restaurant':['050100','050200'], 'cafe':['050500'],
  'snack':['050300','050400'], 'dessert':['050600','050700','050800','050900'], 'bookshop':['061205'],
  'craft':['061202'], 'fashion':['061100'],'art':['140200','140400'],
- 'architecture':['140100','110204','110205','110206','110207'],'photography':['110209','110105']}
-ADJACENT={'snack':['restaurant','dessert'],'restaurant':['cafe','dessert'],'cafe':['dessert','bookshop'],'dessert':['cafe'],
+ 'architecture':['140100','110204','110205','110206','110207'],'photography':['110209','110105'],
+ 'nightlife':['080304','080602','080603']}
+ADJACENT={'snack':['restaurant','dessert'],'restaurant':['cafe','dessert','nightlife'],'cafe':['dessert','bookshop'],'dessert':['cafe'],
           'bookshop':['craft','cafe','art'],'craft':['bookshop','fashion'],'fashion':['craft'],
-          'art':['bookshop','architecture'],'architecture':['art','photography'],'photography':['architecture','cafe']}
+          'art':['bookshop','architecture','nightlife'],'architecture':['art','photography'],'photography':['architecture','cafe'],
+          'nightlife':['restaurant','art']}
 
 
 def classify(code):
@@ -82,6 +84,18 @@ class Maps:
         except Exception:
             if getattr(self,'report_nearby_errors',False):raise ValueError('nearby_unavailable') from None
             return []
+    def polygon(self,bounds,categories,page=1):
+        """POI 2.0 rectangular polygon (NW/SE corners); distinguish failure from empty."""
+        types=sorted({v for c in categories for v in CATEGORY_TYPES.get(c,[])})
+        if not types:return []
+        if len(bounds)!=2 or not 1<=page<=8:raise ValueError('invalid_polygon_query')
+        self.calls+=1
+        try:
+            data=self.client.get('/v5/place/polygon',{
+                'polygon':'|'.join(Location(**p).amap_value() for p in bounds),
+                'types':'|'.join(types),'show_fields':self.fields,'page_size':25,'page_num':page})
+            return [row for x in data.get('pois',[]) if (row:=self.normalize(x))]
+        except Exception:raise ValueError('polygon_unavailable') from None
     def detail(self,pid):
         self.calls+=1
         try:

@@ -23,7 +23,7 @@ class Empty(Strict):
 
 
 class Search(Strict):
-    category: Literal['toilet','convenience','restaurant','snack','cafe','dessert','bookshop','craft','fashion','art','architecture','photography']
+    category: Literal['toilet','convenience','restaurant','snack','cafe','dessert','bookshop','craft','fashion','art','architecture','photography','nightlife']
 
 
 class Place(Strict):
@@ -387,7 +387,9 @@ def run_tool(lab,s,name,args,text):
     s.setdefault('lookahead',{}).pop('candidates',None)
     s['last_discovery']=None
     if args.enabled is not None:s['active_discovery']=args.enabled
-    if args.enabled is False:s['recommendations']=[]
+    if args.enabled is False:
+        if hasattr(lab.discovery,'move_to_hints'):lab.discovery.move_to_hints(s)
+        else:s['recommendations']=[]
     return {'status':'updated','include':updated['include'],'exclude':updated['exclude'],'enabled':s['active_discovery']}
 
 

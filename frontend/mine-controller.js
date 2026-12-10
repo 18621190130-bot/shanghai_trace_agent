@@ -7,7 +7,7 @@ import {bindMobileSheet} from './mobile-sheet.js';
 import {HeadingTracker} from './location-heading.js';
 import {WalkSimulator,samplePath,meters} from './walk-simulator.js';
 import {discoveryResearchReport} from './discovery-research.js';
-const independentActions=new Set(['focus','fit','chat-toggle','sheet-map','sheet-plan','sheet-list','expand-discovery','discovery-history','history-place','branch','reject','later','simulation']);
+const independentActions=new Set(['focus','fit','chat-toggle','sheet-map','sheet-plan','sheet-list','expand-discovery','discovery-prev','discovery-next','discovery-history','history-place','branch','reject','later','simulation']);
 function markerCategory(n){
  const code=String(n.attributes.typecode?.value||'');
  if(/^0611/.test(code)&&!code.includes('|'))return 'FASHION';
@@ -21,10 +21,11 @@ function markerCategory(n){
 export class MineController{
  constructor({state,render,t,navigate,placePhoto}){
   Object.assign(this,{state,renderApp:render,t,navigate,placePhoto});
-  this.discoveryCard=new DiscoveryCard(()=>this.positionFrame(),15000,(id,nodeId,milliseconds)=>{
-   fetch('/api/mine/tasks/'+id+'/exposure',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({node_id:nodeId,milliseconds})}).then(()=>this.poll()).catch(()=>{});
-  });
+  this.discoveryCard=new DiscoveryCard(()=>this.positionFrame(),15000,(id,nodeId,milliseconds,members,bundle)=>{
+   return fetch('/api/mine/tasks/'+id+'/exposure',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(bundle?{bundle_id:nodeId,milliseconds,members}:{node_id:nodeId,milliseconds})}).then(r=>{if(!r.ok)throw Error('exposure update failed');this.poll();});
+  },()=>this.syncDiscoveryPause());
+  this.pauseRequests=new Map();
   this.draft=null;this.walk=null;this.message='';this.screen='plan';this.sheet={lang:'zh',sheetStop:52};
   this.watch=null;this.heading=null;this.headingTracker=new HeadingTracker(h=>{this.heading=h;this.updateMap();});
   this.sim=new WalkSimulator(p=>this.action('position',p).catch(e=>this.showError(e)),()=>!this.busy()&&!this.pendingChat&&!this.priorityPending&&this.visible);
@@ -122,7 +123,7 @@ export class MineController{
   if(this.walk&&!this.walk.simulation_of)this.state.mineCurrent=this.walk;if(this.draft?.id===this.walk?.id)this.draft=this.walk;
   if(this.state.minePresent)localStorage.setItem('tracemate-mine-task',this.walk.id);
  }
- async poll(){if(!this.task||this.sending||!this.visible)return;this.decorateMap();const id=this.task.id;try{const fresh=await this.request('/tasks/'+id);if(this.task?.id!==id)return;
+ async poll(){if(!this.task||this.sending||!this.visible)return;if(this.discoveryCard?.expanded===false)this.discoveryCard.record();this.syncDiscoveryPause();this.decorateMap();const id=this.task.id;try{const fresh=await this.request('/tasks/'+id);if(this.task?.id!==id)return;
  const inactive=fresh.classic_trip_id?fresh.current_classic_trip!==fresh.classic_trip_id:
   Object.hasOwn(fresh,'current_mine_task')&&fresh.current_mine_task!==(fresh.simulation_of||id);
  if(this.state.screen==='route'&&inactive){
@@ -158,7 +159,7 @@ export class MineController{
   this.message=!['position','chat'].includes(action)&&['running','queued'].includes(task.job?.status)?this.label('正在处理…','Working…'):'';
   }finally{this.sending=false;}if(!['position','preferences'].includes(action))this.refresh();}
  stopGps(){if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();}
- suspend(){this.visible=false;this.autoWatch=null;this.discoveryCard.bind(null,this.discoveryCard.id);this.sim.pause();if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();this.map?.host.remove();}
+ suspend(){this.visible=false;this.syncDiscoveryPause();this.autoWatch=null;this.discoveryCard.bind(null,this.discoveryCard.id);this.sim.pause();if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();this.map?.host.remove();}
  mount(root,header,modes){this.visible=true;this.screen=this.state.screen;const saved=this.map?.host;const scroll=root.querySelector('.itinerary-panel')?.scrollTop||0;const sameSurface=this.lastSurface===this.screen;this.lastSurface=this.screen;const focused=document.activeElement;const focus=focused?.id,selection=focused?.selectionStart;const drafts={};root.querySelectorAll('.workspace textarea,.workspace input:not([type=file]),.workspace select,.mine-page textarea,.mine-page input:not([type=file]),.mine-page select').forEach(el=>{if(el.id)drafts[el.id]={value:el.value,checked:el.checked};});
  const open=[...root.querySelectorAll('.mine-page details[open],.walk-workspace details[open]')].map(x=>x.querySelector('summary')?.textContent);
  if(saved)saved.remove();
@@ -230,7 +231,7 @@ export class MineController{
  options(){const s=this.task;if(!s)return {};const v=(this.state.screen==='plan'&&Object.values(s.proposals).at(-1))||s.versions.find(x=>x.id===s.active_version);const stops=(v?.stops||s.original).map(x=>{const n=s.nodes[x.node_id],p=n.spatial[x.direction==='reverse'&&n.kind==='segment'?'exit':'entry'];const line=n.spatial.route?.polyline,mid=n.kind==='segment'&&line?.length?samplePath(line,line.slice(1).reduce((d,pt,i)=>d+meters(line[i],pt),0)/2):null;return {poi_id:x.node_id,estimated_coordinates:mid?[mid[1],mid[0]]:p?[p.lat,p.lng]:null}});const catalogue=Object.values(s.nodes).map(n=>({id:n.node_id,name_zh:placeName(n,'zh'),name_en:placeName(n,'en',this.state.data?.pois||[]),coordinates:n.spatial.entry?[n.spatial.entry.lat,n.spatial.entry.lng]:null}));
   const classicPlan=s.classic_trip_id&&!s.simulation_of&&s.mine_status==='ready'?this.classicMap?.():null;
   const preview=this.pendingChat?null:s.proposals[this.previewProposal||s.assistant_proposal];
-  const extraRows=[...(s.roles||[]).filter(r=>r.role==='optional_experience'),...(s.active_discovery&&!s.branch?(s.recommendations||[]).filter(r=>r.node_id!==this.hiddenDiscovery).slice(0,1):[]),
+  const extraRows=[...(s.roles||[]).filter(r=>r.role==='optional_experience'),...(s.active_discovery&&!s.branch?(s.recommendations||[]).filter(r=>r.node_id!==this.hiddenDiscovery):[]),
    ...(this.pendingChat?[]:[...(s.assistant_places||[]),...(s.assistant_choices||[])]),
    ...(this.historyPlace?.task===s.id?[{node_id:this.historyPlace.id}]:[]),
    ...(preview?.stops||[]).filter(x=>!stops.some(stop=>stop.poi_id===x.node_id))];
@@ -243,7 +244,10 @@ export class MineController{
    return {...x,status:x.status==='verified'?'AVAILABLE':'FALLBACK_ESTIMATE',to_poi_id:x.to_node,
     origin:{lng,lat},destination:{lng:endLng,lat:endLat}};
   });
-  return {stops,catalogue,legs,
+  const selectedDiscovery=this.discoveryPresentation?.items?.find(x=>x.node_id===this.discoveryCard?.memberId);
+  const discoveryPreview=!s.branch&&!preview&&!previewLine&&!this.chatOpen&&this.discoveryCard?.expanded!==false&&!selectedDiscovery?.off_route?
+   (selectedDiscovery?.detour?.legs||[]).filter(x=>x.polyline?.length):[];
+  return {stops,catalogue,legs,discoveryPreview,
    nearby:extras,lang:this.state.lang,t:this.t,live:this.state.data?.capabilities.live_world,jsKey:this.state.data?.capabilities.map_js_key,
    userLocation:classicPlan?.userLocation||(s.position?{...s.position.location,accuracy:s.position.accuracy}:null),
    heading:classicPlan?.heading??this.heading,
@@ -251,6 +255,7 @@ export class MineController{
    pickPoint:this.clickMode&&s.clock?.mode==='simulation',onPoint:p=>this.action('position',{location:p,accuracy:this.sim.accuracy,mode:'simulation',elapsed:0}),
    onSelect:id=>this.focusPlace(id),onLocate:()=>classicPlan?classicPlan.onLocate():this.task?.mine_status==='ready'?this.click('access').catch(err=>this.showError(err)):this.gps(),selected:this.selected};}
  focusPlace(id){
+  if(this.discoveryPresentation?.items?.some(x=>x.node_id===id))this.selectDiscoveryMember(id,{scroll:true,focus:false});
   this.selected=id;this.updateMap();this.map?.focus(id);
   document.querySelectorAll('.walk-workspace .itinerary-stop').forEach(row=>{
    const selected=row.dataset.stop===id;
@@ -264,19 +269,112 @@ export class MineController{
   if(key&&key!==this.accessFitKey)this.map.fit();
   this.accessFitKey=key;
  }}
+ syncDiscoveryPause(){
+  if(typeof document==='undefined'||!this.pauseRequests)return;
+  const task=this.task,walking=this.state.screen==='route'&&task?.mine_status==='walking';
+  const paused=!this.visible||document.hidden||!walking||!!(this.chatOpen||this.pendingChat||this.discoveryAction||this.discoveryCard?.interacting||task.branch);
+  const send=(id,value)=>{
+   if(!id)return;
+   const previous=this.pauseRequests.get(id);
+   if(previous?.paused===value)return;
+   const payload={paused:value};
+   const next={paused:value};
+   this.pauseRequests.set(id,next);
+   next.promise=(previous?.promise||Promise.resolve()).catch(()=>{}).then(()=>fetch('/api/mine/tasks/'+id+'/discovery-ui',{
+    method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+   })).then(response=>{if(!response.ok)throw Error('pause update failed');}).catch(()=>{
+    if(this.pauseRequests.get(id)===next)this.pauseRequests.delete(id);
+   });
+  };
+  if(this.pausedTask&&(!walking||this.pausedTask!==task.id))send(this.pausedTask,true);
+  if(walking){this.pausedTask=task.id;send(task.id,!!paused);}else this.pausedTask=null;
+ }
  prepareDiscovery(){
   const task=this.task;
-  if(task?.card_visible_ms>0)this.discoveryCard.visibleMs=task.card_visible_ms;
   const canShow=this.state.screen==='route'&&task?.mine_status==='walking'&&task.active_discovery&&!task.branch;
+  const previous=this.discoveryPresentation?.event?.id;
   if(!canShow){
-   this.discoveryCard.bind(null,this.discoveryCard.id);this.discoveryPresentation=null;
-   return;
+   this.discoveryCard.bind(null,null);this.discoveryPresentation=null;
+   this.syncDiscoveryPause();return;
   }
-  this.discoveryPresentation=this.discoveryCard.update(task.id,task.recommendations?.[0],task.visible_card_ms||0);
+  const items=(task.recommendations||[]).filter(x=>x.node_id!==this.hiddenDiscovery);
+  this.discoveryPresentation=task.discovery_bundle?
+   this.discoveryCard.updateBundle(task.id,task.discovery_bundle,items,task.visible_bundle_ms||0,task.visible_member_ms||{}):
+   this.discoveryCard.update(task.id,items[0],task.visible_card_ms||0);
+  if(this.discoveryPresentation?.event?.id!==previous&&this.discoveryPresentation?.item)this.selected=this.discoveryPresentation.item.node_id;
+  this.syncDiscoveryPause();
+ }
+ selectDiscoveryMember(id,{scroll=true,focus=true}={}){
+  const items=this.discoveryPresentation?.items||[],index=items.findIndex(x=>x.node_id===id);
+  if(index<0)return;
+  this.discoveryCard.select(id);this.discoveryPresentation.item=items[index];
+  const card=this.discoveryCard.card,rail=card?.querySelector('[data-discovery-rail]');
+  if(rail&&scroll)rail.scrollTo({left:index*rail.clientWidth,behavior:'auto'});
+  const counter=card?.querySelector('[data-discovery-index]');
+  if(counter)counter.textContent=(index+1)+' / '+items.length;
+  for(const [action,disabled] of [['discovery-prev',index===0],['discovery-next',index===items.length-1]]){
+   const control=card?.querySelector('[data-mine="'+action+'"]');if(control)control.disabled=disabled;
+  }
+  this.selected=id;
+  if(focus){this.updateMap();this.map?.focus(id);}
+ }
+ stepDiscovery(delta){
+  const items=this.discoveryPresentation?.items||[];
+  const index=items.findIndex(x=>x.node_id===this.discoveryCard.memberId);
+  const next=items[Math.max(0,Math.min(items.length-1,index+delta))];
+  if(next)this.selectDiscoveryMember(next.node_id);
  }
  bindDiscovery(){
   const card=this.chatOpen?null:document.querySelector('[data-discovery-id]');
-  this.discoveryCard.bind(card,this.discoveryPresentation?.item.node_id);
+  const presentation=this.discoveryPresentation;
+  this.discoveryCard.bind(card,presentation?.event?.id||presentation?.item?.node_id);
+  this.syncDiscoveryPause();
+  const rail=card?.querySelector('[data-discovery-rail]');
+  if(!rail||!presentation?.items?.length)return;
+  if(rail!==this.discoveryRail){
+   this.discoveryRail=rail;
+   let scrollTimer,drag=null,ignoreClick=false;
+   rail.onscroll=()=>{
+    if(rail!==this.discoveryRail||!rail.isConnected)return;
+    this.discoveryCard.setScrolling(true);clearTimeout(scrollTimer);
+    scrollTimer=setTimeout(()=>{
+     if(rail!==this.discoveryRail||!rail.isConnected)return;
+     const next=this.discoveryPresentation?.items?.[Math.round(rail.scrollLeft/Math.max(1,rail.clientWidth))];
+     if(next&&next.node_id!==this.discoveryCard.memberId)this.selectDiscoveryMember(next.node_id,{scroll:false});
+     this.discoveryCard.setScrolling(false);
+    },120);
+   };
+   rail.addEventListener('keydown',e=>{
+    if(e.target!==rail||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();this.stepDiscovery(e.key==='ArrowLeft'?-1:1);
+   });
+   rail.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button,a,input'))return;
+    drag={id:e.pointerId,start:e.clientX,left:rail.scrollLeft,moved:false};
+   });
+   rail.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const dx=e.clientX-drag.start;
+    if(!drag.moved&&Math.abs(dx)<6)return;
+    if(!drag.moved){drag.moved=true;rail.setPointerCapture(e.pointerId);rail.classList.add('dragging');this.discoveryCard.setScrolling(true);}
+    rail.scrollLeft=drag.left-dx;e.preventDefault();
+   });
+   const release=()=>{
+    if(!drag)return;
+    if(drag.moved){ignoreClick=true;rail.classList.remove('dragging');
+     const next=this.discoveryPresentation?.items?.[Math.round(rail.scrollLeft/Math.max(1,rail.clientWidth))];
+     if(next)this.selectDiscoveryMember(next.node_id);
+     this.discoveryCard.setScrolling(false);setTimeout(()=>{ignoreClick=false;},0);
+    }drag=null;
+   };
+   rail.addEventListener('pointerup',release);rail.addEventListener('pointercancel',release);rail.addEventListener('lostpointercapture',release);
+   rail.addEventListener('click',e=>{if(ignoreClick){e.preventDefault();e.stopPropagation();}},true);
+   this.selectDiscoveryMember(this.discoveryCard.memberId,{focus:false});
+  }
+  const index=presentation.items.findIndex(x=>x.node_id===this.discoveryCard.memberId);
+  for(const [action,disabled] of [['discovery-prev',index===0],['discovery-next',index===presentation.items.length-1]]){
+   const control=card.querySelector('[data-mine="'+action+'"]');if(control)control.disabled=disabled;
+  }
  }
 
  decorateMap(){if(!this.map||!this.task||!this.visible)return;const mobile=matchMedia('(max-width:760px)').matches;if(this.map.host.dataset.mapReady==='true'&&this.lastMapMobile!==mobile){this.lastMapMobile=mobile;this.map.fit();}const roles=new Map((this.task.roles||[]).map(r=>[r.node_id,r.role]));for(const d of this.task.recommendations||[])roles.set(d.node_id,'discovery');this.map.host.querySelectorAll('[data-marker]').forEach(x=>{x.classList.toggle('mine-optional-marker',roles.get(x.dataset.marker)==='optional_experience');x.classList.toggle('mine-discovery-marker',roles.get(x.dataset.marker)==='discovery');});
@@ -319,7 +417,7 @@ export class MineController{
  closeChatStream(){this.chatStream?.close();this.chatStream=null;this.streamText='';this.streamProgress='';}
  positionFrame(){
   if(!this.visible||this.state.screen!=='route')return;
-  this.updateMap();this.prepareDiscovery();
+  this.prepareDiscovery();this.updateMap();
   const template=document.createElement('template');template.innerHTML=mineView(this);
   for(const selector of ['.sheet-summary','.walk-heading-title','.route-metrics','.arrived-history','.mine-workspace .start-location-note','.mine-findings']){
    const old=document.querySelector(selector),next=template.content.querySelector(selector);
@@ -327,8 +425,19 @@ export class MineController{
    if(selector==='.mine-findings'&&this.discoveryCard.interacting){
     const before=old?.querySelector('[data-discovery-id]'),after=next?.querySelector('[data-discovery-id]');
     if(before?.dataset.discoveryId&&before.dataset.discoveryId===after?.dataset.discoveryId){
-     before.querySelector('.discovery-distance').textContent=after.querySelector('.discovery-distance').textContent;
+     const ids=element=>[...element.querySelectorAll('[data-discovery-member]')].map(x=>x.dataset.discoveryMember).join('|');
+     if(ids(before)===ids(after)){
+     for(const fresh of after.querySelectorAll('[data-discovery-member]')){
+      const prior=before.querySelector('[data-discovery-member="'+CSS.escape(fresh.dataset.discoveryMember)+'"]');
+      if(!prior)continue;
+      prior.querySelector('.discovery-distance').textContent=fresh.querySelector('.discovery-distance').textContent;
+      prior.querySelector('.discovery-facts').innerHTML=fresh.querySelector('.discovery-facts').innerHTML;
+      const current=prior.querySelector('[data-mine="branch"]'),nextBranch=fresh.querySelector('[data-mine="branch"]');
+      if(current&&!nextBranch)current.remove();
+      else if(!current&&nextBranch){const button=nextBranch.cloneNode(true);prior.querySelector('.walk-section-actions').prepend(button);this.bindAction(button);}
+     }
      continue;
+     }
     }
    }
    if(!next){old.remove();continue;}
@@ -395,6 +504,7 @@ export class MineController{
   return;
  }
  if(action==='expand-discovery')return this.discoveryCard.reopen();
+ if(action==='discovery-prev'||action==='discovery-next')return this.stepDiscovery(action==='discovery-prev'?-1:1);
  if(action==='discovery-history'){
   this.chatOpen=true;this.historyOpen=true;this.refresh();
   document.querySelector('.mine-discovery-log summary')?.focus();return;

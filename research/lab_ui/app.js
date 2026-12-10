@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const categories={restaurant:'餐饮',snack:'小吃',cafe:'咖啡',dessert:'茶饮甜点',bookshop:'书店',craft:'工艺饰品',fashion:'服饰',art:'艺术',architecture:'建筑',photography:'摄影'};
+const categories={restaurant:'餐饮',snack:'小吃',cafe:'咖啡',dessert:'茶饮甜点',bookshop:'书店',craft:'工艺饰品',fashion:'服饰',art:'艺术',architecture:'建筑',photography:'摄影',nightlife:'夜间体验'};
 let task=null,watch=null,rendered=-1,working=false,lastAuto=0,prefKey='';
 const msg=x=>$('alert').textContent=x;
 async function api(path,body){const r=await fetch(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok){if(r.status===401)$('unlock').hidden=false;throw Error(d.error||d.detail||r.status)}return d}

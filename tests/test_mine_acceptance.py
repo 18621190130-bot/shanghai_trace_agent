@@ -40,7 +40,7 @@ class AcceptanceTests(unittest.TestCase):
         s['clock']['now']+=4*3600
         self.assertEqual(self.lab.discovery.collect(s,True)['rows'],[])
         s['motion']={'status':'moving'};update_progress(s)
-        self.assertEqual(self.lab.discovery.ready(s,False,business_time(s)),'throttled')
+        self.assertIsNone(self.lab.discovery.ready(s,False,business_time(s)))  # Manual search does not consume the rolling coverage trigger.
         s['clock']['now']+=301;s['position']['location']['lng']+=.004;update_progress(s)
         self.assertIsNone(self.lab.discovery.ready(s,False,business_time(s)))
     def test_preferences_do_not_modify_spine(self):
