@@ -1,0 +1,195 @@
+{
+  "date_window": [
+    "2026-12-11",
+    "2026-12-24"
+  ],
+  "routes": [
+    {
+      "district": "黄浦区",
+      "title_zh": "河到江的暖光：邮政博物馆—外滩源市集—信号台",
+      "title_en": "Warm Light from Creek to River: Post Museum – Bund Origin Market – Signal Tower",
+      "walking_distance_m": 2287,
+      "walking_minutes": 30.5,
+      "stay_minutes": 149,
+      "experience_minutes": 180,
+      "valid_from": "2026-12-11",
+      "valid_through": "2026-12-24",
+      "event": "外滩源暖冬嘉年华",
+      "open_days": [
+        "2026-12-11",
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-16",
+        "2026-12-17",
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "score": 86.92,
+      "stops": [
+        "上海邮政博物馆",
+        "女青年会大楼",
+        "圆明园路步行街",
+        "滇池路历史老建筑",
+        "外滩-观景平台",
+        "外滩-信号台"
+      ],
+      "sources": [
+        "https://www.smartshanghai.com/event/christkindlmarkt-on-the-bund-2026",
+        "https://www1.meet-in-shanghai.net/cn/news/warm-winter-carnival-rhapsody-circus-joyful-winter-holiday-a-weekly-guide-to-cultural-tourism-life-shanghai-mini-tour-is-here%E2%86%92-508122/",
+        "https://sh.bendibao.com/tour/20261123/310552.shtm",
+        "https://m.sh.bendibao.com/tour/310553.html"
+      ]
+    },
+    {
+      "district": "徐汇区",
+      "title_zh": "从像素到塔吊：西岸计算世界步行",
+      "title_en": "From Pixels to Cranes: A West Bund Computer Worlds Walk",
+      "walking_distance_m": 2692,
+      "walking_minutes": 35.9,
+      "stay_minutes": 135,
+      "experience_minutes": 171,
+      "valid_from": "2026-12-11",
+      "valid_through": "2026-12-24",
+      "event": "计算万千世界",
+      "open_days": [
+        "2026-12-11",
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-15",
+        "2026-12-16",
+        "2026-12-17",
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "score": 82.99,
+      "stops": [
+        "徐汇跑道公园",
+        "西岸美术馆",
+        "徐汇滨江海事塔广场",
+        "北票码头塔吊"
+      ],
+      "sources": [
+        "https://wbmshanghai.com/zh-hans/page/visit",
+        "https://wbmshanghai.com/zh-hans/article/1830-article-computer-worlds",
+        "https://wbmshanghai.com/zh-hans/exhibition/1615-event-computer-worlds"
+      ]
+    },
+    {
+      "district": "虹口区",
+      "title_zh": "从哈尔滨路桥到音乐谷：冬日街市与工业水岸",
+      "title_en": "From Harbin Road Bridge to Melody Valley: Winter Market & Industrial Waterfront",
+      "walking_distance_m": 2517,
+      "walking_minutes": 33.6,
+      "stay_minutes": 140,
+      "experience_minutes": 174,
+      "valid_from": "2026-12-11",
+      "valid_through": "2026-12-20",
+      "event": "上海音乐谷“旋外之音”冬日街市",
+      "open_days": [
+        "2026-12-11",
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20"
+      ],
+      "score": 83.24,
+      "stops": [
+        "哈尔滨路二号桥",
+        "虹口救火会旧址",
+        "景林庐旧址",
+        "四川北路公园",
+        "上海音乐谷"
+      ],
+      "sources": [
+        "https://www.jfdaily.com/sgh/detail?id=4109005"
+      ]
+    },
+    {
+      "district": "静安区",
+      "title_zh": "从河岸到地下：苏州河土层与土壤特展步行",
+      "title_en": "From Riverbank to Underground: Suzhou Creek Strata to the Soil Exhibition",
+      "walking_distance_m": 2756,
+      "walking_minutes": 36.8,
+      "stay_minutes": 120,
+      "experience_minutes": 157,
+      "valid_from": "2026-12-12",
+      "valid_through": "2026-12-24",
+      "event": "土生土长——土壤特展",
+      "open_days": [
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-14",
+        "2026-12-16",
+        "2026-12-17",
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20",
+        "2026-12-21",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "score": 81.2,
+      "stops": [
+        "浙江路桥",
+        "上海四行仓库抗战纪念馆",
+        "静安雕塑公园",
+        "上海自然博物馆"
+      ],
+      "sources": [
+        "https://www.snhm.org.cn/cgfw/cgzx.htm",
+        "https://art.idai.ly/events/dzymh7g",
+        "https://paper.xinmin.cn/html/xmwb/2026-11-07/7/251668.html"
+      ]
+    }
+  ],
+  "coverage": {
+    "readable_pages": 36,
+    "phase1_verified_by_category": {
+      "exhibition": 4,
+      "market": 2
+    },
+    "phase1_verified_by_district": {
+      "徐汇区": 1,
+      "静安区": 1,
+      "闵行区": 1,
+      "黄浦区": 1,
+      "虹口区": 1,
+      "浦东新区": 1
+    },
+    "phase1_with_automatic_sources": 1,
+    "phase1_using_manual_source_evidence": 5,
+    "verified_events": 6
+  },
+  "requests": {
+    "search": 25,
+    "fetch": 78,
+    "model": 30,
+    "amap": 122
+  },
+  "estimated_deepseek_usd": 0.146972868,
+  "actual_bill_usd": null,
+  "amap_cost_usd": null,
+  "replay_network_requests": 0,
+  "excluded_examples": [
+    {
+      "event": "达明安·赫斯特：制造相信",
+      "reason": "候选路径夹带泰公线轮渡，全部草案未通过步行核验"
+    },
+    {
+      "event": "第六届放鹤谷金秋菊花展",
+      "reason": "合适的公共探索节点不足"
+    },
+    {
+      "event": "青西水上森林",
+      "reason": "来源仅给出相对观赏期，缺少可核验的起止日期"
+    }
+  ]
+}

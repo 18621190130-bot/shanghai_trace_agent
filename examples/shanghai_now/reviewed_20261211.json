@@ -1,0 +1,166 @@
+{
+  "review_notes": [
+    "外滩源以市文旅公告和授权票务页为准。上海本地宝导语的11月24日与同页正文冲突；正文与市文旅公告均为11月25日。周三至周五15:00–22:00，周六至周日12:00–22:00。",
+    "西岸展览开放表按西岸美术馆参观指南的周二至周日和最晚入场时间核对。",
+    "浦东美术馆按当届官方展览页确认展名和展期。高德条目标记暂停开放，市文旅平台公告确认闭馆截至12月15日，路线从12月16日起安排。",
+    "土壤展使用馆方参观咨询的常规开放窗口。周六延长开放的结束时间在资料中不一致，实验仅安排日间参观。",
+    "放鹤谷免费入场与另外收费的游艺分开记录。若周边合适的公共探索节点不足，保留活动资料。",
+    "虹口音乐谷按周五、周末及元旦特例核对时段，12月25日为闭市日期。"
+  ],
+  "groups": [
+    {
+      "label": "外滩源",
+      "map_terms": ["上海邮政博物馆", "乍浦路桥", "外白渡桥", "外滩-信号台", "上海人民英雄纪念塔", "黄浦公园", "外滩-观景平台"],
+      "route_hint": "优先尝试由上海邮政博物馆外部出发，经乍浦路桥和外滩源木屋市集，再从外滩观景平台沿江向南收束于外滩信号台。活动停留60至75分钟。这个序列把苏州河至黄浦江的光线变化串起来，少走回头路。"
+    },
+    {
+      "label": "浦东当代艺术",
+      "sources": [
+        {
+          "url": "https://cmp.whlyj.sh.gov.cn/CMP/news_view.ac?id=8932fc1dc76e4a84a1570f183ac8a48a",
+          "title": "11月16日起，浦东美术馆临时闭馆公告",
+          "published": "2026-11-09",
+          "read_at": "2026-12-11T15:09:00+08:00",
+          "excerpt": "浦东美术馆将于2026年11月16日至2026年12月15日临时闭馆。\n达明安·赫斯特：制造相信"
+        }
+      ]
+    },
+    {
+      "label": "静安自然科普",
+      "sources": [
+        {"url": "https://www.snhm.org.cn/cgfw/cgzx.htm"}
+      ],
+      "route_hint": "建议依次使用浙江路桥、上海四行仓库抗战纪念馆外部、静安雕塑公园公共观赏处、上海自然博物馆土壤展（作为终点）。以河岸土层和城市植被过渡到展览，展览65分钟，前三点各约15至20分钟。每个点只使用一次。"
+    },
+    {
+      "label": "虹口水岸音乐",
+      "event_name": "上海音乐谷“旋外之音”冬日街市",
+      "sources": [
+        {"url": "https://www.jfdaily.com/sgh/detail?id=4109005", "published": "2026-12-09"},
+        {"url": "https://www.247tickets.com/t/melody-market-sh"}
+      ],
+      "map_terms": ["1933老场坊", "上海音乐谷", "哈尔滨路二号桥", "今潮8弄", "四川北路公园", "多伦路文化名人街", "半岛湾时尚文化创意产业园", "1913老洋行"],
+      "route_hint": "把老场坊、三条水岸的工业肌理与今天街巷里的公共音乐体验相连；街市演出以现场节目为准，勿承诺指定时段必有演出。"
+    }
+  ],
+  "reviewed_claims": [
+    {
+      "name": "外滩源暖冬嘉年华",
+      "name_en": "Christkindlmarkt on the Bund",
+      "category": "market",
+      "venue": {"name": "圆明园路步行街", "district": "黄浦区", "address": "北京东路99号", "kind": "area", "junction": ["圆明园路", "北京东路"]},
+      "dates": {"starts": "2026-11-25", "ends": "2026-12-27"},
+      "schedule": {"weekly": [
+        {"weekdays": ["周三", "周四", "周五"], "opens": "15:00", "closes": "22:00"},
+        {"weekdays": ["周六", "周日"], "opens": "12:00", "closes": "22:00"}
+      ]},
+      "admission": {"mode": "paid_ticket", "reservation": "check_availability", "note": "需购票。按选定时段入场，建议提前购票并确认入场时间。"},
+      "features": ["德式木屋、冬日灯光、姜饼及热饮"],
+      "citations": {
+        "name": [{"source_id": "1e547cdefea3108d", "quote": "外滩源暖冬嘉年华"}],
+        "venue": [{"source_id": "02e59b7ebb6478ea", "quote": "北京东路99号圆明园路步行街"}],
+        "dates": [{"source_id": "1e547cdefea3108d", "quote": "时间:11月25日-12月27日"}],
+        "hours": [
+          {"source_id": "02e59b7ebb6478ea", "quote": "Time: Wed-Fri: 3-10pm, Sat-Sun: 12-10pm"},
+          {"source_id": "cf7cec82b9bd39c3", "quote": "周一、周二休息"}
+        ],
+        "admission": [{"source_id": "02e59b7ebb6478ea", "quote": "Your ticket allows you to enter at any time during your selected time slot."}],
+        "features": [{"source_id": "1e547cdefea3108d", "quote": "德式木屋集市星光亮起。这里有热红酒、姜饼"}]
+      }
+    },
+    {
+      "name": "计算万千世界",
+      "name_en": "Computer Worlds",
+      "category": "exhibition",
+      "venue": {"name": "西岸美术馆", "district": "徐汇区", "address": "龙腾大道2600号", "kind": "point"},
+      "dates": {"starts": "2026-09-24", "ends": "2027-02-14"},
+      "schedule": {"weekly": [
+        {"weekdays": ["周二", "周三", "周四", "周五", "周六", "周日"], "opens": "11:00", "closes": "18:00", "last_entry": "17:00"}
+      ]},
+      "admission": {"mode": "venue_ticket", "reservation": "check_availability", "note": "持当日展览门票。若参加免费公众导览，另行预约。"},
+      "features": ["计算、像素、数字工艺与媒介艺术"],
+      "citations": {
+        "name": [{"source_id": "fc56c33f3c190719", "quote": "计算万千世界"}],
+        "venue": [
+          {"source_id": "fc56c33f3c190719", "quote": "西岸美术馆与蓬皮杜中心五年展陈合作项目特展单元"},
+          {"source_id": "39c6c38cd4b61403", "quote": "上海市徐汇区龙腾大道2600号"}
+        ],
+        "dates": [{"source_id": "fc56c33f3c190719", "quote": "2026.09.24-2027.02.14"}],
+        "hours": [{"source_id": "39c6c38cd4b61403", "quote": "周二至周日 11:00-18:00(周一闭馆)\n最晚入场时间 17:00"}],
+        "admission": [{"source_id": "39c6c38cd4b61403", "quote": "需提前预约,同时持有当日展览门票"}],
+        "features": [{"source_id": "ba65306c0b73c794", "quote": "像素美学"}]
+      }
+    },
+    {
+      "name": "达明安·赫斯特：制造相信",
+      "name_en": "Damien Hirst: Make | Believe",
+      "category": "exhibition",
+      "venue": {"name": "浦东美术馆", "district": "浦东新区", "address": "滨江大道2777号", "kind": "point", "closed_through": "2026-12-15"},
+      "dates": {"starts": "2026-12-16", "ends": "2027-08-15"},
+      "schedule": {"weekly": [
+        {"weekdays": ["周一", "周二", "周三", "周四", "周五", "周六", "周日"], "opens": "10:00", "closes": "21:00", "last_entry": "20:00"}
+      ]},
+      "admission": {"mode": "venue_ticket", "reservation": "check_availability", "note": "凭场馆门票入场。平日参观通常免预约，遇临时限流需按馆方安排确认。"},
+      "features": ["在美术馆三个楼层回顾艺术家自1986年以来的创作"],
+      "citations": {
+        "name": [{"source_id": "ea06650f39671f95", "quote": "达明安·赫斯特:制造相信"}],
+        "venue": [{"source_id": "1c3d7691d9aed8fa", "quote": "浦东美术馆\n上海市浦东新区滨江大道2777号"}],
+        "dates": [{"source_id": "ea06650f39671f95", "quote": "2026-12-16 - 2027-08-15"}],
+        "hours": [{"source_id": "1c3d7691d9aed8fa", "quote": "每日 10:00-21:00(最后入场时间20:00)"}],
+        "admission": [{"source_id": "062c20fb65b1dea4", "quote": "观众可凭票入馆参观,无需提前预约。如遇参观人流高峰,将采取临时性限流措施"}],
+        "features": [{"source_id": "ea06650f39671f95", "quote": "本次展览将在美术馆一层、三层和四层开展"}],
+        "venue_closure": [{"source_id": "ed51b46d2ff61f9c", "quote": "浦东美术馆将于2026年11月16日至2026年12月15日临时闭馆"}]
+      }
+    },
+    {
+      "name": "土生土长——土壤特展",
+      "name_en": "Soil and Life",
+      "category": "exhibition",
+      "venue": {"name": "上海自然博物馆", "district": "静安区", "address": "北京西路510号", "kind": "point"},
+      "dates": {"starts": "2026-11-07", "ends": "2027-03-31"},
+      "schedule": {"weekly": [
+        {"weekdays": ["周一", "周三", "周四", "周五", "周六", "周日"], "opens": "09:00", "closes": "17:00", "last_entry": "16:00"}
+      ]},
+      "admission": {"mode": "venue_ticket", "reservation": "check_availability", "note": "特展随博物馆门票入场；按馆方线上实名购票规则办理。"},
+      "features": ["土壤标本、地下生物与土壤保护互动展项"],
+      "citations": {
+        "name": [{"source_id": "c454538d04d2d726", "quote": "土生土长——土壤特展"}],
+        "venue": [{"source_id": "c454538d04d2d726", "quote": "上海自然博物馆B2临展厅"}],
+        "dates": [{"source_id": "68c650014bc7602a", "quote": "2026年11月7日 - 2027年3月31日"}],
+        "hours": [{"source_id": "19062749511cd2cc", "quote": "9:00-17:00(16:00停止入馆)(周二休馆,国定假日除外)"}],
+        "admission": [
+          {"source_id": "68c650014bc7602a", "quote": "Free(需入馆门票)"},
+          {"source_id": "19062749511cd2cc", "quote": "线上实名制购票和现场身份证检票"}
+        ],
+        "features": [{"source_id": "c454538d04d2d726", "quote": "45件标本带你探索地下生物世界,还设有13个互动展项"}]
+      }
+    },
+    {
+      "name": "上海音乐谷“旋外之音”冬日街市",
+      "name_en": "Melody Market",
+      "category": "market",
+      "venue": {"name": "上海音乐谷", "district": "虹口区", "kind": "area"},
+      "dates": {"starts": "2026-12-11", "ends": "2027-01-03"},
+      "schedule": {
+        "weekly": [
+          {"weekdays": ["周五"], "opens": "15:00", "closes": "21:00"},
+          {"weekdays": ["周六", "周日"], "opens": "12:00", "closes": "21:00"}
+        ],
+        "overrides": {
+          "2026-12-25": [],
+          "2027-01-01": [{"opens": "12:00", "closes": "21:00"}]
+        }
+      },
+      "admission": {"mode": "paid_ticket", "reservation": "check_availability", "note": "活动票18.8元/人，购票时选定合适的入场日期和时间。"},
+      "features": ["滨水街市、现场演出与创意手作。节目以当日现场安排为准。"],
+      "citations": {
+        "name": [{"source_id": "c73413f2fe2846a6", "quote": "上海音乐谷“旋外之音”冬日街市"}],
+        "venue": [{"source_id": "c73413f2fe2846a6", "quote": "地址:上海音乐谷(辽宁路‐柘皋路、哈尔滨路、嘉兴路周边)"}],
+        "dates": [{"source_id": "c73413f2fe2846a6", "quote": "2026年12月11日至2027年1月3日"}],
+        "hours": [{"source_id": "c73413f2fe2846a6", "quote": "周五 15:00-21:00\n周六、周日 12:00-21:00\n1月1日(元旦) 12:00-21:00\n12月25日闭市,其余未列日期不开放"}],
+        "admission": [{"source_id": "c73413f2fe2846a6", "quote": "门票18.8元/人"}],
+        "features": [{"source_id": "c73413f2fe2846a6", "quote": "乐队live、夜光巡游、快闪舞蹈轮番上演"}]
+      }
+    }
+  ]
+}

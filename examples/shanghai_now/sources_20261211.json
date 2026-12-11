@@ -1,0 +1,68 @@
+{
+  "groups": [
+    {
+      "label": "外滩源",
+      "event_name": "外滩源暖冬嘉年华",
+      "sources": [
+        {"url": "https://www1.meet-in-shanghai.net/cn/news/warm-winter-carnival-rhapsody-circus-joyful-winter-holiday-a-weekly-guide-to-cultural-tourism-life-shanghai-mini-tour-is-here%E2%86%92-508122/", "published": "2026-11-23"},
+        {"url": "https://www.smartshanghai.com/event/christkindlmarkt-on-the-bund-2026"},
+        {"url": "https://sh.bendibao.com/tour/20261123/310552.shtm", "published": "2026-11-23"}
+      ],
+      "map_terms": ["上海邮政博物馆", "乍浦路桥", "外白渡桥", "外滩气象信号台", "上海人民英雄纪念塔", "黄浦公园"],
+      "route_hint": "用苏州河桥梁、外滩立面和外滩源木屋的灯光接起黄昏到入夜的叙事。市集应为全程体验中心，可在逛完市集后沿外滩看建筑与江景。"
+    },
+    {
+      "label": "西岸数字艺术",
+      "event_name": "计算万千世界",
+      "sources": [
+        {"url": "https://wbmshanghai.com/zh-hans/article/1830-article-computer-worlds"},
+        {"url": "https://wbmshanghai.com/zh-hans/exhibition/1615-event-computer-worlds"},
+        {"url": "https://wbmshanghai.com/zh-hans/page/visit"}
+      ],
+      "map_terms": ["徐汇滨江海事塔广场", "徐汇滨江绿地", "上海油罐艺术中心", "西岸穹顶艺术中心", "云锦路地铁站"],
+      "route_hint": "展览前后沿西岸走一段，拿工业遗存的机械、建筑和重复结构对照展览中的算法、像素和数字工艺。"
+    },
+    {
+      "label": "浦东当代艺术",
+      "event_name": "达明安·赫斯特：制造相信",
+      "sources": [
+        {"url": "https://www.museumofartpd.org.cn/exhibitiondetail?id=223"},
+        {"url": "https://museumofartpd.org.cn/visit"},
+        {"url": "https://museumofartpd.org.cn/ticketing"},
+        {"url": "https://finance.sina.cn/2026-11-27/detail-inkaczqm3291635.d.html", "published": "2026-11-27"}
+      ],
+      "map_terms": ["陆家嘴中心绿地", "陆家嘴滨江公园", "浦东美术馆西门", "陆家嘴金融城滨江步道", "浦东滨江大道", "泰东路渡口", "东昌路渡口", "震旦国际大楼"],
+      "route_hint": "把赫斯特展的陈列与观看方式，同一侧陆家嘴街景的玻璃、倒影和浦江观景框相连。其他节点采用公开外部空间。"
+    },
+    {
+      "label": "静安自然科普",
+      "event_name": "土生土长",
+      "sources": [
+        {"url": "https://paper.xinmin.cn/html/xmwb/2026-11-07/7/251668.html", "published": "2026-11-07"},
+        {"url": "https://art.idai.ly/events/dzymh7g"},
+        {"url": "https://www.snhm.org.cn/?groupId=137"}
+      ],
+      "map_terms": ["上海自然博物馆", "静安雕塑公园", "苏河湾万象天地", "浙江路桥", "新闸路桥", "大悦城", "上海四行仓库抗战纪念馆", "苏州河亲水平台"],
+      "route_hint": "用苏州河岸地形和城市植被引出土地如何塑造城市，再进土壤展看形成、食物与修复。选择市政公共路径。"
+    },
+    {
+      "label": "闵行时令菊展",
+      "event_name": "第六届放鹤谷金秋菊花展",
+      "sources": [
+        {"url": "https://www.shanghai.gov.cn/nw17239/20261118/663b03f091294b0cadb1f4c62fb07b9b.html", "published": "2026-11-18"},
+        {"url": "https://sh.bendibao.com/tour/20261026/310041.shtm", "published": "2026-10-26"},
+        {"url": "https://www.sina.cn/news/detail/5368156015299267.html", "published": "2026-11-22"}
+      ],
+      "map_terms": ["放鹤谷鲜花农场", "放鹤路", "吴泾滨江公园"],
+      "route_hint": "优先核验农场的可达入口和周围连续步行条件，菊艺和冬日田园作为主线。"
+    },
+    {
+      "label": "青浦时令景观",
+      "event_name": "青西水上森林",
+      "sources": [
+        {"url": "https://www1.meet-in-shanghai.net/cn/news/qingxi-water-forest-has-become-popular-and-miracle-garden-is-open-for-free-the-weekly-cultural-and-tourism-lifestyle-shanghai-mini-tour-guide-is-here%E2%86%92-130970/", "published": "2026-12-07"},
+        {"url": "https://k.sina.com.cn/article_2010666107_77d8547b02001lar9.html", "published": "2026-11-29"}
+      ]
+    }
+  ]
+}
