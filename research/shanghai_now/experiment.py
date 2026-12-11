@@ -82,6 +82,7 @@ def manual_excerpt(lead, now):
 
 
 class Experiment:
+    product = False
     def __init__(self, base, *, materials=None, capture=None, replay=False, checkpoint=None, limits=None):
         self.base = base
         self.materials = materials or {}
@@ -307,7 +308,8 @@ class Experiment:
             if not page and source.reading == "manual_excerpt":
                 page = manual_excerpt(lead, utcnow())
             if not page or any(normalize(quote) not in normalize(page.text) for quote in quotes):
-                changes.append({"reason": "unreadable_or_changed_primary_evidence", "source_id": sid})
+                issue = ("changed_primary_evidence" if page else "unreadable_primary_evidence") if self.product else "unreadable_or_changed_primary_evidence"
+                changes.append({"reason": issue, "source_id": sid})
                 continue
             pages.append({"source_id": sid, "reading": page.reading, "retrieved_at": page.retrieved_at.isoformat()})
             seen.add(page.url)
@@ -420,8 +422,15 @@ class Experiment:
         trials = self.drafts.setdefault(event.id, [])
         anchor_role = getattr(event, "anchor_role", "event_anchor")
         instruction = DRAFT.replace("event_anchor", anchor_role)
+        if self.product:
+            instruction = instruction.replace("以高德实际步行约 2–5 公里和总体验 120–180 分钟为目标。",
+                                              "按叙事和步行连贯性确定长度。节点体验只估计必要停留，短路线不为凑距离加点。")
+            instruction += "\n同时提供 description_en 和每一站的 experience_en，英文包含同一站的可执行体验。"
         if anchor_role == "seasonal_anchor":
             instruction += "\n以已核实的观赏范围与当前景观状态为主题。用日间时段，避免捏造花期、峰值、门票、活动或园区内部步行距离。"
+            if self.product:
+                instruction += ("必须同时选择 urban_companion=true 的独立城市节点，例如街道、建筑外观或文化空间的公共外缘。"
+                                "不要只沿公园内部换点。让季节景观与街区生活形成前后联系，锚点可以在途中。")
         # A live continuation first reuses the retained proposals and map
         # results. Allow a single new revision when those proposals fall short.
         new_rounds = rounds_limit if rounds_limit is not None else (1 if trials else 2)
@@ -441,7 +450,7 @@ class Experiment:
                 drafts = result.routes
                 trials.append([draft.model_dump(mode="json") for draft in drafts])
             for draft in drafts:
-                route, failure = validate_draft(event, draft, pool, anchor, candidates, self.base, self.now)
+                route, failure = validate_draft(event, draft, pool, anchor, candidates, self.base, self.now, product=self.product)
                 if route:
                     qualified.append(route)
                     if "体验长度超出本轮半日目标范围" in route["limitations"]:

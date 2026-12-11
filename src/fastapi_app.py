@@ -89,7 +89,7 @@ def create_app(business=None, map_service=None, *, db_path=None):
         return APIContext(request).post(body.root)
 
     router=APIRouter()
-    for path in ['/healthz','/api/bootstrap','/api/curated','/api/map','/api/poi-images']:
+    for path in ['/healthz','/api/bootstrap','/api/curated','/api/shanghai-now','/api/map','/api/poi-images']:
         router.add_api_route(path,get_endpoint,methods=['GET'],name=path.strip('/').replace('/','_'))
     paths=['arrival/context','guidance/route','guidance/search','guidance/describe',
            'guidance/location','guidance/direction','arrival/check','arrival/content',
@@ -99,6 +99,18 @@ def create_app(business=None, map_service=None, *, db_path=None):
             openapi_extra={'requestBody':{'required':True,'content':{'application/json':{'schema':APIBody.model_json_schema()}}}})
     router.add_api_route('/api/account/{action}',post_endpoint,methods=['POST'])
     app.include_router(router)
+
+    @app.get('/api/shanghai-now/{walk_id}')
+    def current_walk(walk_id: str, request: Request):
+        context=APIContext(request)
+        catalogue=context.app.shanghai_now
+        try:
+            if catalogue:
+                return context.send(200,catalogue.detail(walk_id))
+        except KeyError:
+            pass
+        raise HTTPException(404,'not_found')
+
     from .mine_api import mount_mine
     mount_mine(app)
 

@@ -1,0 +1,118 @@
+from copy import deepcopy
+from datetime import datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from research.lab_maps import Maps
+from research.shanghai_now.events import SHANGHAI
+from src.account_store import Database
+from src.fastapi_app import create_app
+from src.shanghai_now import ShanghaiNow, availability, check_bundle
+from src.shanghai_now_jobs import UpdateJobs
+from src.shanghai_now_walk import check_theme
+
+
+FRIDAY = datetime(2026, 12, 11, 18, tzinfo=SHANGHAI)
+SATURDAY = FRIDAY.replace(day=12, hour=13)
+GUILIN = "guilin-park-autumn-colour-2026"
+MUSIC = "hongkou-melody-market-2026"
+
+
+@pytest.fixture
+def catalogue(tmp_path):
+    database = Database(tmp_path / "catalogue.sqlite3")
+    yield ShanghaiNow(database, clock=lambda: SATURDAY)
+    database.conn.close()
+
+
+def test_initial_pool_and_read_time_expiry_keep_published_history(catalogue):
+    walks = catalogue.catalogue()
+    assert len(walks) == 5
+    assert sum(w["museum_exhibit"] for w in walks) == 2
+    assert {w["theme"] for w in walks} == {"seasonal", "festival", "whats_on"}
+    assert all(3 <= len(w["images"]) <= 5 for w in walks)
+    original = catalogue.get(GUILIN)
+    assert [place["kind"] for place in original["payload"]["places"].values()].count("segment") == 1
+    assert catalogue.detail(GUILIN)["walking_distance_m"] == 1506
+    catalogue.clock = lambda: SATURDAY + timedelta(days=7)
+    assert catalogue.catalogue() == []
+    assert catalogue.detail(GUILIN)["availability"]["status"] == "expired"
+    assert catalogue.get(GUILIN)["payload"] == original["payload"]
+
+
+def test_anchors_and_actual_paths_are_required(catalogue):
+    bundle = deepcopy(catalogue.get(GUILIN)["payload"])
+    for node in bundle["route"]["nodes"]:
+        node["urban_companion"] = False
+    with pytest.raises(ValueError, match="seasonal_walk_needs_urban_companion"):
+        check_bundle(bundle)
+    bundle["route"]["nodes"][0]["urban_companion"] = True
+    bundle["route"]["legs"][1]["status"] = "estimate"
+    with pytest.raises(ValueError, match="unverified_walk_leg"):
+        check_bundle(bundle)
+
+
+def test_holiday_closure_opening_and_state_revisions(catalogue):
+    row = catalogue.get(MUSIC)
+    bundle = row["payload"]
+    christmas = FRIDAY.replace(day=25, hour=16)
+    bundle["checked_at"] = christmas.isoformat()
+    status, slots = availability(bundle, "published", christmas)
+    assert status["status"] == "upcoming"
+    assert not any(slot["date"] == "2026-12-25" for slot in slots)
+    assert next(slot for slot in slots if slot["date"] == "2027-01-01")["event_opens"] == "12:00"
+    jobs = UpdateJobs(catalogue)
+    assert jobs.change_state(MUSIC, "paused") == row["version"] + 1
+    with pytest.raises(ValueError, match="stale_walk_version"):
+        catalogue.save(bundle, expected_version=row["version"])
+    assert MUSIC not in {card["id"] for card in catalogue.catalogue()}
+    assert catalogue.detail(MUSIC)["availability"]["status"] == "paused"
+
+
+def test_rolling_run_key_retries_failure_and_deduplicates_success(catalogue):
+    jobs = UpdateJobs(catalogue)
+
+    def failed():
+        raise ValueError("provider unavailable")
+
+    with pytest.raises(ValueError, match="provider unavailable"):
+        jobs.once("review", "2026-12-12", failed)
+    assert len(catalogue.catalogue()) == 5
+    assert jobs.once("review", "2026-12-12", lambda: {"confirmed": 5}) == {"confirmed": 5}
+    assert jobs.once("review", "2026-12-12", failed) == {"already_completed": True, "confirmed": 5}
+
+
+def test_shared_task_preview_and_timed_anchor_with_no_map_refetch(tmp_path, monkeypatch):
+    def unexpected_map(*_args, **_kwargs):
+        raise AssertionError("published paths should be reused")
+
+    monkeypatch.setattr(Maps, "walk", unexpected_map)
+    app = create_app(db_path=tmp_path / "web.sqlite3")
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        product = app.state.business.shanghai_now
+        product.clock = lambda: SATURDAY
+        assert len(client.get("/api/shanghai-now").json()["walks"]) == 5
+        started = client.post("/api/mine/shanghai-now/" + GUILIN, json={})
+        assert started.status_code == 200
+        task = started.json()
+        route = task["versions"][0]
+        assert [leg["kind"] for leg in route["validation"]["legs"]] == ["connector", "segment", "connector", "connector"]
+        assert route["validation"]["distance_m"] == 1506
+        assert client.get("/api/bootstrap").json()["mine_task"] is None
+        check_theme(product, task, route["stops"], route["validation"], immediate=True)
+        product.clock = lambda: SATURDAY.replace(hour=17)
+        with pytest.raises(ValueError, match="shanghai_now_arrival_outside_window"):
+            check_theme(product, task, route["stops"], route["validation"], immediate=True)
+        shortened = [stop for stop in route["stops"] if stop["node_id"] != task["published_walk"]["node_id"]]
+        check_theme(product, task, shortened, route["validation"], immediate=True)
+        assert task["published_walk"]["theme_detached"] is True
+        by_other_guest = dict(client.cookies)
+        client.cookies.clear()
+        assert client.get("/api/mine/tasks/" + task["id"]).status_code == 404
+        client.cookies.update(by_other_guest)
+        assert client.post("/api/account/favorite", json={"kind": "shanghai_now", "target": GUILIN, "saved": True}).status_code == 200
+        UpdateJobs(product).change_state(GUILIN, "archived")
+        saved = client.get("/api/bootstrap").json()["account"]["favorite_now"]
+        assert saved[0]["availability"]["status"] == "archived"
+        assert client.get("/api/shanghai-now/" + GUILIN).status_code == 200

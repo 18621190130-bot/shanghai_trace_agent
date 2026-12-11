@@ -20,6 +20,7 @@ class DraftStop(Strict):
     place_id: SHORT
     role: Literal["setting", "transition", "event_anchor", "seasonal_anchor", "closing"]
     experience: Annotated[str, Field(min_length=8, max_length=220)]
+    experience_en: Annotated[str, Field(min_length=8, max_length=240)] | None = None
     stay_min: Annotated[int, Field(ge=0, le=130)]
 
 
@@ -32,6 +33,7 @@ class Draft(Strict):
     title_zh: SHORT
     title_en: SHORT
     description: Annotated[str, Field(min_length=20, max_length=360)]
+    description_en: Annotated[str, Field(min_length=20, max_length=500)] | None = None
     preferred_start: CLOCK
     stops: list[DraftStop] = Field(min_length=3, max_length=7)
     T: Rating
@@ -49,7 +51,8 @@ THEME_TAGS = {
     "market": {"photography", "architecture", "street_life", "historic_architecture"},
     "festival": {"street_life", "culture", "photography"},
     "pop_up": {"photography", "street_life", "architecture"},
-    "seasonal": {"nature", "photography", "park", "riverside", "slow_walk"},
+    "seasonal": {"nature", "photography", "park", "riverside", "slow_walk", "historic_architecture", "architecture",
+                 "street_life", "culture", "industrial_heritage"},
 }
 MAP_TERMS = {
     "exhibition": ("建筑", "滨江步道"),
@@ -61,7 +64,7 @@ MAP_TERMS = {
 THEME_SHARES = {"festival": .40, "seasonal": .30, "whats_on": .30}
 AUTONOMOUS_MAP_TERMS = {
     "festival": ("历史建筑", "桥", "滨江步道", "公共广场"),
-    "seasonal": ("公园", "滨水步道", "绿地", "桥"),
+    "seasonal": ("历史建筑", "文化活动中心", "街区", "地方书店", "步道"),
     "whats_on": ("建筑", "滨江步道"),
 }
 DISTRICTS = ("黄浦区", "徐汇区", "静安区", "虹口区", "杨浦区", "普陀区", "长宁区",
@@ -104,7 +107,23 @@ def public_companion(row):
     if "190301" in code.split("|") or code.startswith(("1202", "170")) or TEMPORARY.search(label):
         return False
     return code.startswith(("11", "14")) or bool(re.search(
-        r"路口|交叉口|桥$|塔$|广场|滨江|博物馆|美术馆|故居|书院|遗址|建筑|邮局|剧院|码头|公园|绿地|步道|弄$|洋行", label))
+        r"路口|交叉口|桥$|塔$|广场|滨江|博物馆|美术馆|故居|书院|遗址|建筑|邮局|剧院|码头|公园|绿地|步道|弄$|洋行|"
+        r"文化活动中心|文化空间|书店|街区|大学.*(?:门|校区)", label))
+
+
+def urban_companion(row, place, center):
+    """An independent urban stop, grounded outside the viewing venue."""
+    name = row["name"]
+    map_row = row.get("row") or {}
+    address = (map_row.get("address") or row.get("address") or "")
+    anchor = canonical(place["name"])
+    if (anchor and (anchor in canonical(name) or anchor in canonical(address)) or
+            (map_row.get("parent_id") and map_row.get("parent_id") == place.get("amap_poi_id"))):
+        return False
+    if distance(center, row["location"]) < 130 or re.search(r"入口|交叉口|公交站|地铁站|公园|绿地|草坪|码头停车", name):
+        return False
+    return bool(re.search(r"旧址|故居|建筑|博物馆|美术馆|邮局|剧院|洋行|书店|书院|历史|街区|文化(?:活动中心|空间)|大学|弄$|路$|桥$",
+                          name) or set(row.get("tags", ())) & {"architecture", "historic_architecture", "street_life", "industrial_heritage"})
 
 
 def valid_walk(leg):
@@ -358,6 +377,10 @@ class PlacePool:
             if len(pool) >= 25:
                 break
         pool.pop(anchor_id, None)
+        if event.category == "seasonal":
+            place = self.places[anchor_id]
+            for row in pool.values():
+                row["urban_companion"] = urban_companion(row, place, position)
         return pool
 
 
@@ -399,13 +422,15 @@ def feasible_slots(event, base, now, *, offset, dwell, total, preferred):
     return slots
 
 
-def score(draft, validation, total):
+def score(draft, validation, total, *, product=False):
     measures = {field: getattr(draft, field).model_dump() for field in "TWAE"}
     walk = validation["distance_m"]
     # Actual legs temper the editorial judgment. Out-of-profile itineraries
     # remain visible for review, with a lower W score.
     total_gap = max(120 - total, total - 180, 0)
-    distance_gap = max(2000 - walk, walk - 5000, 0)
+    distance_gap = max(2000 - walk, walk - 5000, 0) if not product else 0
+    if product:
+        total_gap = max(0, total - 180)
     longest = max(leg["distance_m"] for leg in validation["legs"])
     measured = max(0, 100 - distance_gap / 30 - total_gap - max(0, longest - 1500) / 40)
     measures["W"]["editorial_value"] = draft.W.value
@@ -437,7 +462,7 @@ def fit_half_day(stops, walk_minutes):
     return fitted, excess
 
 
-def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
+def validate_draft(event, draft, pool, anchor_id, candidates, base, now, *, product=False):
     ids = [stop.place_id for stop in draft.stops]
     role = getattr(event, "anchor_role", "event_anchor")
     seasonal = role == "seasonal_anchor"
@@ -450,6 +475,8 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
     invalid = [pid for pid in ids if pid != anchor_id and pid not in candidates]
     if invalid:
         return None, {"reason": "place_not_in_verified_candidate_pool", "remove_ids": invalid}
+    if seasonal and product and not any(candidates.get(pid, {}).get("urban_companion") for pid in ids):
+        return None, {"reason": "seasonal_walk_needs_urban_companion"}
     if (not any(stop.role == "setting" or stop.role == "closing" for stop in draft.stops)
             or len({stop.experience for stop in draft.stops}) != len(ids)):
         return None, {"reason": "missing_theme_progression"}
@@ -484,12 +511,13 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
             for point, key in ((leg["polyline"][0], "entry"), (leg["polyline"][-1], "exit")):
                 if distance({"lng": point[0], "lat": point[1]}, pool.places[target][key]) > 50:
                     return None, {"reason": "segment_endpoint_unverified", "place_id": target}
-        legs.append({**{k: v for k, v in leg.items() if k not in ("to_node", "steps")},
+        ends = {"origin": pool.places[target]["entry"], "destination": pool.places[target]["exit"]} if leg["kind"] == "segment" else {}
+        legs.append({**{k: v for k, v in leg.items() if k != "to_node" and (product or k != "steps")}, **ends,
                      "from_place_id": previous if previous is not None else ids[0],
                      "to_place_id": target, "provider": "amap", "coordinate_system": "GCJ02"})
         previous = target
     walking = sum(leg["minutes"] for leg in legs)
-    stops, shortened = fit_half_day(draft.stops, walking)
+    stops, shortened = (draft.stops, 0) if product else fit_half_day(draft.stops, walking)
     stay = sum(stop.stay_min for stop in stops)
     total = ceil(walking + stay)
     elapsed = 0.0
@@ -506,7 +534,7 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
                            total=total, preferred=minutes(draft.preferred_start))
     if not slots:
         return None, {"reason": "event_unreachable_in_open_hours"}
-    rating = score(draft, result, total)
+    rating = score(draft, result, total, product=product)
     if rating["components"]["A"]["value"] < 60 or rating["components"]["W"]["value"] < 60:
         return None, {"reason": "theme_or_walk_quality_too_low", "score": rating, "distance_m": result["distance_m"]}
     limitations = ["其他停靠点按公开可达的外部空间安排"]
@@ -518,7 +546,7 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
         limitations.append("已计入到达核验入口的路径，场地内部步行距离未知")
     if event.admission and (event.admission.reservation != "not_required" or event.admission.mode != "free"):
         limitations.append("出发前通过正规渠道核对票量、预约和当日入场安排")
-    if not 2000 <= result["distance_m"] <= 5000 or not 120 <= total <= 180:
+    if not product and (not 2000 <= result["distance_m"] <= 5000 or not 120 <= total <= 180):
         limitations.append("体验长度超出本轮半日目标范围")
 
     def public_stop(stop):
@@ -527,7 +555,8 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
         if seasonal and stop.role == role and not place.get("entrance_name"):
             text = re.sub(r"^(?:从|由)[^。；，,]{1,24}(?:入口|侧门|正门|东门|西门|南门|北门)"
                           r"(?:进园|入园|入场|进入)?[，,]", "从地图核验的入口入园后，", text)
-        return {**stop.model_dump(), "experience": text,
+        return {**stop.model_dump(exclude_none=True), "experience": text,
+                **({"urban_companion": bool(candidates.get(stop.place_id, {}).get("urban_companion"))} if product and seasonal else {}),
                 "event_id": event.id if stop.role == "event_anchor" else None,
                 "seasonal_anchor_id": event.id if stop.role == "seasonal_anchor" else None}
 
@@ -536,6 +565,7 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
         "theme": route_theme(event.category), "district": event.district, "category": event.category,
         "museum_exhibit": event.category == "exhibition" and bool(re.search("博物馆|美术馆|科技馆", event.venue.name)),
         "title_zh": draft.title_zh, "title_en": draft.title_en, "description": draft.description,
+        **({"description_en": draft.description_en} if draft.description_en else {}),
         "nodes": [public_stop(stop) for stop in stops], "legs": legs, "walking_distance_m": result["distance_m"],
         "walking_minutes": round(walking, 1), "stay_minutes": stay,
         "exterior_stay_minutes_shortened": shortened,

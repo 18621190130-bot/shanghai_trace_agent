@@ -84,6 +84,6 @@ Location source types: `AMAP_PROVIDER_ENTRANCE`, `TRACE_REVIEWED_ARRIVAL_POINT`,
 
 ## Curated walks (2026-10-29)
 
-导航新增 Curated walks（`/#curated`）；Plan a walk 只保留 Plan for me / Places in mind。精选内容与封面位置在 `data/curated_walks.json`；地图 PNG 在 `frontend/assets/curated/`，步行快照在 `data/curated_walking.json`。添加封面时填写对应 `cover.src` 与中英文 `cover.alt`。真实地图截图可用 `python scripts/capture_curated_maps.py` 更新。
+首页依次展示 Hero、Shanghai Now 和 Curated Walks。旧的 `/#curated` 链接滚动到首页精选区。两组路线共用路线卡片和详情页，点击开始后进入共享 Route Preview。精选内容与封面位置在 `data/curated_walks.json`；地图 PNG 在 `frontend/assets/curated/`，步行快照在 `data/curated_walking.json`。真实地图截图可用 `python scripts/capture_curated_maps.py` 更新。
 
 六条路线覆盖四区，使用 27 个不重复的既有 POI。启动、到达、导航与完成游览均复用现有业务状态；完整验证和维护说明见 [精选漫游验收记录](../docs/acceptance/CURATED_WALKS_20261029.md)。

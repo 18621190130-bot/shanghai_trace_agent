@@ -129,3 +129,11 @@ Object.assign(messages.zh,{
  walkGpsTimeout:'获取位置超时，请重新定位。',
  walkGpsUnavailable:'暂时无法获取当前位置，请重新定位。'
 });
+Object.assign(messages.en,{
+ shanghai_now_unavailable:'This walk has no currently verified departure.',
+ shanghai_now_geometry_unavailable:'The saved walking path could not be opened. Return to the walk details.'
+});
+Object.assign(messages.zh,{
+ shanghai_now_unavailable:'这条路线当前没有通过核验的出发时段。',
+ shanghai_now_geometry_unavailable:'暂时无法加载已核验的步行路径，请返回路线详情。'
+});

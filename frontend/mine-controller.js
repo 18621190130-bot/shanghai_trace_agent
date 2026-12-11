@@ -69,7 +69,7 @@ export class MineController{
   this.previewKind=null;this.previewId=null;this.draft=null;this.previewError=true;return false;
  }
  get classicSynchronized(){return this.classic&&this.classicWalk.classic_revision===this.state.trip.state_revision;}
- get needsClassicPreview(){return this.state.trip?.status==='PLANNED'&&!this.state.trip.curated_walk_id&&this.classicSynchronized&&!this.classicWalk.simulation_of&&(this.classicWalk.preview_confirmed_version!==this.classicWalk.active_version||!!this.classicWalk.assistant_proposal||!!Object.keys(this.classicWalk.proposals||{}).length);}
+ get needsClassicPreview(){return this.state.trip?.status==='PLANNED'&&this.classicSynchronized&&!this.classicWalk.simulation_of&&(this.classicWalk.preview_confirmed_version!==this.classicWalk.active_version||!!this.classicWalk.assistant_proposal||!!Object.keys(this.classicWalk.proposals||{}).length);}
  async attachClassic(){
   const trip=this.state.trip;
   const preview=this.state.screen==='preview'&&this.previewKind==='classic';
@@ -222,6 +222,8 @@ export class MineController{
  else if(fresh.job?.status==='done')this.message='';
  if(fresh.job?.action==='position'&&this.visible){this.positionFrame();return;}this.refresh();}catch{/* Keep saved route visible offline. */}}
  actionMessage(code){
+  if(code==='shanghai_now_unavailable')return this.label('这条主题路线当前没有可核验的出发时段。','This themed walk has no currently verified departure.');
+  if(code==='shanghai_now_arrival_outside_window')return this.label('按现在出发的预计抵达时间，锚点无法在开放时段内体验。请按建议时段再出发。','Starting now would miss the anchor’s opening window. Try the suggested departure time.');
   if(['guidanceUnavailable','gpsLowQuality','locationOutside','startNeedsLocation'].includes(code))return this.t(code);
   if(code==='walking_unavailable')return this.label('这段步行路线暂不可用。可以稍后再试。','A walking route isn’t available right now. Try again later.');
   if(code==='detour_budget')return this.label('支线可能超出剩余时间。可以请助手调整时间。','This detour may exceed your remaining time. Ask the assistant to change the budget.');
@@ -837,6 +839,12 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit')return this.map
   if(result){const input=document.getElementById('mine-adjust');if(input)input.value='';}return;
  }
  if(action==='discard-preview'){if(this.prefEdit)await this.saveInterests();return this.action('discard_preview');}
+ if(action==='back-walk-details'){
+  const s=this.task;
+  if(s?.published_walk)this.navigate('walk/now/'+encodeURIComponent(s.published_walk.id));
+  else if(s?.curated_walk_id)this.navigate('walk/curated/'+encodeURIComponent(s.curated_walk_id));
+  return;
+ }
  if(action==='back-preview'){
   if(this.task?.mine_status!=='ready'||this.task.simulation_of)return;
   return this.classic?this.openClassicPreview(this.state.trip):this.openImportedPreview(this.task);

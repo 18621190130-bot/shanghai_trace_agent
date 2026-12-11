@@ -32,9 +32,13 @@ class WebApplication:
             llm_client=DeepSeekLLMClient() if os.environ.get('DEEPSEEK_API_KEY') else None,
             walking_service=WalkingRouteService(AmapWalkingProvider(client)))
         self.accounts=None
+        self.shanghai_now=None
         if db_path is not None:
             from .account_store import Database,Accounts,SQLiteTripStore
             self.database=Database(db_path);self.accounts=Accounts(self.database,mailer)
+            from .shanghai_now import ShanghaiNow
+            self.shanghai_now=ShanghaiNow(self.database)
+            self.accounts.shanghai_now=self.shanghai_now
         self.store = SQLiteTripStore(self.database) if self.accounts else InMemoryTripStore()
         self.trips = TripService(self.store)
         self.replans = ReplanningCoordinator(self.store,self.repo,walking_service=self.entry.walking_service)

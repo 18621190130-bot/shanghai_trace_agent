@@ -34,7 +34,8 @@ export class AccountController{
   if(action==='account-record')await this.call('restore_record',{record_id:value});
   if(action==='account-open-current')await this.call('resume_current');
   if(action==='account-logout')await this.call('logout');
-  if(action==='account-curated'){this.navigate('curated');setTimeout(()=>document.getElementById('walk-'+value)?.scrollIntoView(),50);}
+  if(action==='account-curated')this.navigate('walk/curated/'+encodeURIComponent(value));
+  if(action==='account-now')this.navigate('walk/now/'+encodeURIComponent(value));
  }
  async uploadAvatar(file){
   if(!file)return;const s=this.state,epoch=this.avatarEpoch=(this.avatarEpoch||0)+1;s.avatarBusy=true;s.accountMessage=null;this.render();

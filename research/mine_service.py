@@ -107,6 +107,7 @@ class MineLab(Lab):
         self.discovery=RollingWalkDiscovery(self.maps,self.ai,self.validator,rolling_config,policy=self.discovery.policy)
         self.background_prefetch=background_prefetch;self.discovery_jobs=DiscoveryJobs(self)
         self.chat_events={}
+        self.published_walk_check=None
         self.schemas={'start':WalkStart,'access':Command,'access_fix':AccessFix,'start_search':StartSearch,'start_place':StartPlace,'preview':BranchCommand,'branch':BranchCommand,'return':Command,'cancel_branch':Command,'end':Command,'position':WalkPosition,'simulation':Simulate,'chat':WalkChat,'compare':Compare,
                       'preview_adjust':WalkChat,'discard_preview':Command,'prepare_walk':Command}
         with store.db() as c:
@@ -312,7 +313,13 @@ class MineLab(Lab):
             s['preview_confirmed_version']=s['active_version']
             return
         if action=='confirm':
+            proposal=s['proposals'].get(a['proposal_id'])
+            checked_walk=None
+            if s.get('published_walk') and self.published_walk_check and proposal and proposal['validation']['passed']:
+                checked_walk=deepcopy(s['published_walk'])
+                self.published_walk_check({**s,'published_walk':checked_walk},proposal['stops'],proposal['validation'])
             before=active_stops(s) or s['original'];walking=s.get('mine_status')=='walking';super().dispatch(s,action,a);s['mine_status']='walking' if walking else 'ready'
+            if checked_walk:s['published_walk']=checked_walk
             s['removed_names']=[s['nodes'][x['node_id']]['name'] for x in before if x['node_id'] not in {y['node_id'] for y in active_stops(s)}]
             s.update(branch_preview=None,assistant_proposal=None,on_spine_experience=None)
             self.discovery.reset_route(s)
@@ -356,6 +363,8 @@ class MineLab(Lab):
             stop=active_stops(s)[0];node=s['nodes'][stop['node_id']]
             first=node['spatial']['exit' if node['kind']=='segment' and stop.get('direction')=='reverse' else 'entry']
             if not usable_fix(s) or distance(s['position']['location'],first)>100:raise ValueError('startNeedsLocation')
+            if s.get('published_walk') and self.published_walk_check:
+                self.published_walk_check(s,active_stops(s),r,immediate=True)
             s.update(mine_status='walking',walk_started_at=business_time(s),branch=None)
             update_progress(s)
             self.discovery.sync_context(s)

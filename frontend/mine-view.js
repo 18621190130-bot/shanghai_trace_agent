@@ -55,6 +55,7 @@ function assistantPanel(c,s,{L,name,btn,t}){
  const pending=c.pendingChat?`<p class="user">${e(c.pendingChat)}</p>
   <p id="mine-live-reply" class="${c.streamText?'assistant':'mine-chat-progress'}">${e(c.streamText||c.streamProgress||L('正在想…','Thinking…'))}</p>`:'';
  const proposal=s.proposals[s.assistant_proposal];
+ const removedAnchor=s.published_walk&&!s.published_walk.theme_detached&&proposal&&!proposal.stops.some(stop=>stop.node_id===s.published_walk.node_id);
  const results=!c.pendingChat&&!c.failedChat?`
   ${(s.assistant_places||[]).map(x=>`<article class="assistant-result"><strong>${e(name(s.nodes[x.node_id])||x.name)}</strong>
     <small>${x.anchor_name?L('从','From ')+e(x.anchor_name)+' · ':['along_route','route_approach'].includes(x.anchor_kind)?L('从沿途位置 · ','From the route · '):x.anchor_kind==='current'?L('从当前位置 · ','From your location · '):''}
@@ -66,7 +67,8 @@ function assistantPanel(c,s,{L,name,btn,t}){
   ${proposal?.validation.passed?`<article class="assistant-result"><strong>${L('新的步行路线','Proposed walk')}</strong>
     <small>${e(formatDistance(proposal.validation.remaining_distance_m??proposal.validation.distance_m))} · ${e(minutes(proposal.validation.remaining_walking_minutes??proposal.validation.walking_minutes,t))}</small>
     ${btn('地图上预览','Preview on map','route-preview',proposal.id)}
-    ${btn('确认调整','Confirm change','confirm',proposal.id,true)}</article>`:''}
+    ${removedAnchor?`<p class="published-walk-note">${L('移除锚点后，路线将失去原来的主题体验。','Removing the anchor takes this walk away from its original theme.')}</p>`:''}
+    ${btn(removedAnchor?'确认移除主题锚点':'确认调整',removedAnchor?'Confirm anchor removal':'Confirm change','confirm',proposal.id,true)}</article>`:''}
   ${s.branch_preview&&!s.branch_preview.preview_only?btn('开始支线','Start detour','branch',s.branch_preview.node_id,true):''}`:'';
  const error=c.failedChat?`<p class="mine-chat-progress">${e(L('刚才没连上，再试一次？','That didn’t go through. Try again?'))}
   ${btn('重试','Retry','retry-chat')}</p>`:'';

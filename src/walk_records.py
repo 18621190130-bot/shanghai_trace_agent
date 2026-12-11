@@ -140,7 +140,8 @@ def task_record(s, *, canonical=None, ended_at=None):
     if canonical and not simulated and canonical['status'] in TERMINAL:
         status = canonical['status']
     return {'id': record_id, 'kind': kind, 'task_id': s['id'], 'trip_id': s.get('classic_trip_id'),
-            'simulation_of': s.get('simulation_of'), 'mode': (canonical or {}).get('current_intent', {}).get('route_mode')
+            'simulation_of': s.get('simulation_of'), 'published_walk': deepcopy(s.get('published_walk')),
+            'mode': (canonical or {}).get('current_intent', {}).get('route_mode')
             or s.get('planning_mode') or ('make_it_mine' if not s.get('classic_trip_id') else None),
             'status': status, 'started_at': started, 'ended_at': ended, 'elapsed_seconds': elapsed,
             'distance_m': measured(metrics.get('distance_m')), 'walking_seconds': measured(metrics.get('seconds')),
@@ -154,7 +155,7 @@ def summary(record):
     """Compact history index; route geometry and discovery details load on selection."""
     stops = record['route_snapshot']['stops']
     elapsed = record.get('elapsed_seconds')
-    return {k: record.get(k) for k in ('id','kind','mode','status','task_id','trip_id','simulation_of','ended_at',
+    return {k: record.get(k) for k in ('id','kind','mode','status','task_id','trip_id','simulation_of','ended_at','published_walk',
                 'elapsed_seconds','distance_m','walking_seconds','visited_count','total_stops','completion_rate','discoveries')} | {
             'elapsed_minutes': round(elapsed / 60) if elapsed is not None else None,
             'progress_m': record.get('distance_m'), 'stops': [x['name_zh'] for x in stops],

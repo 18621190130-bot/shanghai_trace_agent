@@ -1,0 +1,3919 @@
+{
+  "version": 1,
+  "walks": [
+    {
+      "id": "bund-christmas-2026",
+      "subject": {
+        "id": "16c10bab13d70803",
+        "name": "外滩源暖冬嘉年华",
+        "name_en": "Christkindlmarkt on the Bund",
+        "category": "market",
+        "district": "黄浦区",
+        "dates": {
+          "starts": "2026-11-25",
+          "ends": "2026-12-27"
+        },
+        "venue": {
+          "name": "圆明园路步行街",
+          "district": "黄浦区",
+          "address": "北京东路99号",
+          "kind": "area",
+          "entrance": null,
+          "junction": [
+            "圆明园路",
+            "北京东路"
+          ],
+          "segment_endpoints": [],
+          "closed_through": null
+        },
+        "schedule": {
+          "weekly": [
+            {
+              "opens": "15:00",
+              "closes": "22:00",
+              "last_entry": null,
+              "weekdays": [
+                "周三",
+                "周四",
+                "周五"
+              ]
+            },
+            {
+              "opens": "12:00",
+              "closes": "22:00",
+              "last_entry": null,
+              "weekdays": [
+                "周六",
+                "周日"
+              ]
+            }
+          ],
+          "overrides": {}
+        },
+        "admission": {
+          "mode": "paid_ticket",
+          "note": "预售票工作日30元、周末38元；现场票工作日40元、周末48元；1.3米以下儿童免费",
+          "reservation": "check_availability"
+        },
+        "features": [
+          "德式木屋、冬日灯光、姜饼及热饮"
+        ],
+        "citations": {
+          "venue": [
+            {
+              "source_id": "02e59b7ebb6478ea",
+              "quote": "北京东路99号圆明园路步行街"
+            }
+          ],
+          "dates": [
+            {
+              "source_id": "1e547cdefea3108d",
+              "quote": "时间:11月25日-12月27日"
+            }
+          ],
+          "hours": [
+            {
+              "source_id": "02e59b7ebb6478ea",
+              "quote": "Time: Wed-Fri: 3-10pm, Sat-Sun: 12-10pm"
+            },
+            {
+              "source_id": "cf7cec82b9bd39c3",
+              "quote": "周一、周二休息"
+            }
+          ],
+          "admission": [
+            {
+              "source_id": "d4366aa19d84162c",
+              "quote": "预售票:工作日30元、周末38元\n现场票:工作日40元、周末48元\n1.3m以下儿童免费"
+            }
+          ],
+          "features": [
+            {
+              "source_id": "1e547cdefea3108d",
+              "quote": "德式木屋集市星光亮起。这里有热红酒、姜饼"
+            }
+          ],
+          "name": [
+            {
+              "source_id": "1e547cdefea3108d",
+              "quote": "外滩源暖冬嘉年华"
+            }
+          ]
+        },
+        "session_start": null,
+        "place_id": "amap:B0FFHPKEVA"
+      },
+      "route": {
+        "event_id": "16c10bab13d70803",
+        "district": "黄浦区",
+        "category": "market",
+        "title_zh": "外滩源的冬日灯火",
+        "title_en": "Christmas lights at the Bund Origin",
+        "description": "从苏州河畔的邮政博物馆外部起步，沿圆明园路进入外滩源暖冬嘉年华，在德式木屋与老建筑之间停留约70分钟，再经滇池路窄街过渡到外滩观景平台，最后沿江向南收束于外滩信号台。全程以免费公开街道与外部观赏点串联，把苏州河、市集暖光与黄浦江灯光放在同一条单向线上；门票与预约以活动方信息为准。",
+        "nodes": [
+          {
+            "place_id": "amap:B00155F9RW",
+            "role": "setting",
+            "experience": "在邮政博物馆外的天潼路一侧看钟楼与转角立面，观察苏州河桥面车流与对岸建筑轮廓，为“河—桥—立面”的线索定调；不进入馆内。",
+            "stay_min": 15,
+            "event_id": null,
+            "description": {
+              "zh": "在邮政博物馆外的天潼路一侧看钟楼与转角立面，观察苏州河桥面车流与对岸建筑轮廓，为“河—桥—立面”的线索定调；不进入馆内。",
+              "en": "Read the monumental riverside façade of the Postal Museum from the public pavement."
+            }
+          },
+          {
+            "place_id": "amap:B00155QPRT",
+            "role": "transition",
+            "experience": "沿圆明园路南行，在女青年会大楼外抬头看红砖与竖向线条，与刚才邮政大楼的石材立面做一次材料与年代的对照。",
+            "stay_min": 15,
+            "event_id": null,
+            "description": {
+              "zh": "沿圆明园路南行，在女青年会大楼外抬头看红砖与竖向线条，与刚才邮政大楼的石材立面做一次材料与年代的对照。",
+              "en": "Compare the YWCA building’s brickwork with the streets around the market."
+            }
+          },
+          {
+            "place_id": "amap:B0FFHPKEVA",
+            "role": "event_anchor",
+            "experience": "进入外滩源暖冬嘉年华：在德式木屋之间慢走一圈，留意灯光如何落在木构与砖墙上，挑一杯热饮或姜饼，比较木屋尺度与身后老建筑的体量差；门票与预约以活动方信息为准。",
+            "stay_min": 70,
+            "event_id": "16c10bab13d70803",
+            "description": {
+              "zh": "进入外滩源暖冬嘉年华：在德式木屋之间慢走一圈，留意灯光如何落在木构与砖墙上，挑一杯热饮或姜饼，比较木屋尺度与身后老建筑的体量差；门票与预约以活动方信息为准。",
+              "en": "Visit the wooden stalls and look for craft work and seasonal food among the lights."
+            }
+          },
+          {
+            "place_id": "amap:B0FFJJ7RSS",
+            "role": "transition",
+            "experience": "出市集后拐入滇池路，在较窄的街道里看两侧老建筑的檐口与窗洞排列，感受从市集喧闹到街道安静的过渡。",
+            "stay_min": 15,
+            "event_id": null,
+            "description": {
+              "zh": "出市集后拐入滇池路，在较窄的街道里看两侧老建筑的檐口与窗洞排列，感受从市集喧闹到街道安静的过渡。",
+              "en": "Follow Dianchi Road and compare the streetscape with the market frontage."
+            }
+          },
+          {
+            "place_id": "amap:B0FFFR6GDS",
+            "role": "transition",
+            "experience": "站上外滩观景平台，回望刚才走过的外滩源方向，看万国建筑群立面与江面反光，把市集暖光与城市灯光放在同一视野里对照。",
+            "stay_min": 15,
+            "event_id": null,
+            "description": {
+              "zh": "站上外滩观景平台，回望刚才走过的外滩源方向，看万国建筑群立面与江面反光，把市集暖光与城市灯光放在同一视野里对照。",
+              "en": "Pause on the Bund promenade for a view across the Huangpu."
+            }
+          },
+          {
+            "place_id": "amap:B0FFGEQZXS",
+            "role": "closing",
+            "experience": "沿江向南走到外滩信号台附近，回望北侧走过的路线，把苏州河方向、市集暖光与黄浦江灯光收进同一视野，结束这条南北单向线。",
+            "stay_min": 19,
+            "event_id": null,
+            "description": {
+              "zh": "沿江向南走到外滩信号台附近，回望北侧走过的路线，把苏州河方向、市集暖光与黄浦江灯光收进同一视野，结束这条南北单向线。",
+              "en": "Look back along the waterfront from the historic signal tower."
+            }
+          }
+        ],
+        "legs": [
+          {
+            "status": "verified",
+            "minutes": 6.87,
+            "distance_m": 515.0,
+            "polyline": [
+              [121.485673, 31.244423],
+              [121.485694, 31.244427],
+              [121.485755, 31.24401],
+              [121.485859, 31.243359],
+              [121.485977, 31.242986],
+              [121.486081, 31.242674],
+              [121.486081, 31.242669],
+              [121.486814, 31.242769],
+              [121.4874, 31.242839],
+              [121.487778, 31.242856],
+              [121.487821, 31.242101],
+              [121.487826, 31.242096],
+              [121.488095, 31.242161],
+              [121.488095, 31.242157],
+              [121.488155, 31.241771]
+            ],
+            "roads": [
+              "北苏州路",
+              "四川北路",
+              "香港路",
+              "安仁里",
+              "圆明园路"
+            ],
+            "retrieved_at": "2026-12-11T06:59:40.428812+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.244426,
+              "lng": 121.485672,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.241769,
+              "lng": 121.488159,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B00155F9RW",
+            "to_place_id": "amap:B00155QPRT",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 4.42,
+            "distance_m": 331.0,
+            "polyline": [
+              [121.488155, 31.241766],
+              [121.488099, 31.242157],
+              [121.488095, 31.242161],
+              [121.48783, 31.242101],
+              [121.487821, 31.242096],
+              [121.487834, 31.241944],
+              [121.487834, 31.241936],
+              [121.487765, 31.241858],
+              [121.487713, 31.241836],
+              [121.487378, 31.241771],
+              [121.487378, 31.241766],
+              [121.487378, 31.241476],
+              [121.487378, 31.241372],
+              [121.487383, 31.241189],
+              [121.487387, 31.241128],
+              [121.487405, 31.240738],
+              [121.487405, 31.240734],
+              [121.488216, 31.240725],
+              [121.488268, 31.240725]
+            ],
+            "roads": [
+              "圆明园路",
+              "虎丘路",
+              "北京东路"
+            ],
+            "retrieved_at": "2026-12-11T06:59:40.918240+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.241769,
+              "lng": 121.488159,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.240722,
+              "lng": 121.488271,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B00155QPRT",
+            "to_place_id": "amap:B0FFHPKEVA",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 2.22,
+            "distance_m": 166.0,
+            "polyline": [
+              [121.488268, 31.24072],
+              [121.48822, 31.24072],
+              [121.488216, 31.24072],
+              [121.48819, 31.240421],
+              [121.48816, 31.240221],
+              [121.488073, 31.239774],
+              [121.488025, 31.23954],
+              [121.488021, 31.239536],
+              [121.487704, 31.239553]
+            ],
+            "roads": [
+              "北京东路",
+              "圆明园路",
+              "滇池路"
+            ],
+            "retrieved_at": "2026-12-11T06:59:41.424988+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.240722,
+              "lng": 121.488271,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.23956,
+              "lng": 121.487703,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFHPKEVA",
+            "to_place_id": "amap:B0FFJJ7RSS",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 5.03,
+            "distance_m": 377.0,
+            "polyline": [
+              [121.4877, 31.239553],
+              [121.488021, 31.23954],
+              [121.48855, 31.239492],
+              [121.488707, 31.239475],
+              [121.489774, 31.239319],
+              [121.489852, 31.239327],
+              [121.489944, 31.239397],
+              [121.490039, 31.23951],
+              [121.490052, 31.239631],
+              [121.490139, 31.240117],
+              [121.490243, 31.240634],
+              [121.490334, 31.240621],
+              [121.490334, 31.240616],
+              [121.490347, 31.240716]
+            ],
+            "roads": [
+              "滇池路",
+              "中山东一路",
+              "北京东路",
+              "中山东一路"
+            ],
+            "retrieved_at": "2026-12-11T06:59:41.937390+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.23956,
+              "lng": 121.487703,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.240719,
+              "lng": 121.49035,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFJJ7RSS",
+            "to_place_id": "amap:B0FFFR6GDS",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 11.97,
+            "distance_m": 898.0,
+            "polyline": [
+              [121.490347, 31.240716],
+              [121.490339, 31.240621],
+              [121.490295, 31.240339],
+              [121.490122, 31.23957],
+              [121.490087, 31.239314],
+              [121.490048, 31.23895],
+              [121.490152, 31.237951],
+              [121.490273, 31.236966],
+              [121.490356, 31.236359],
+              [121.49043, 31.23592],
+              [121.490512, 31.235655],
+              [121.490573, 31.235516],
+              [121.490677, 31.235334],
+              [121.490946, 31.234909],
+              [121.491233, 31.234453],
+              [121.491454, 31.234132],
+              [121.491458, 31.234123],
+              [121.491927, 31.23329],
+              [121.492018, 31.233181],
+              [121.492196, 31.232999],
+              [121.492214, 31.232986]
+            ],
+            "roads": [
+              "中山东一路"
+            ],
+            "retrieved_at": "2026-12-11T07:07:52.067576+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.240719,
+              "lng": 121.49035,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.232981,
+              "lng": 121.492211,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFFR6GDS",
+            "to_place_id": "amap:B0FFGEQZXS",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          }
+        ],
+        "walking_distance_m": 2287,
+        "walking_minutes": 30.5,
+        "stay_minutes": 149,
+        "exterior_stay_minutes_shortened": 11,
+        "experience_minutes": 180,
+        "queue_minutes": null,
+        "valid_from": "2026-12-11",
+        "valid_through": "2026-12-24",
+        "experience_slots": [
+          {
+            "date": "2026-12-11",
+            "start_earliest": "15:14",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "15:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-12",
+            "start_earliest": "11:18",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "12:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-13",
+            "start_earliest": "11:18",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "12:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-16",
+            "start_earliest": "14:18",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "15:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-17",
+            "start_earliest": "14:18",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "15:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-18",
+            "start_earliest": "14:18",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "15:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-19",
+            "start_earliest": "11:18",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "12:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-20",
+            "start_earliest": "11:18",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "12:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-23",
+            "start_earliest": "14:18",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "15:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-24",
+            "start_earliest": "14:18",
+            "start_latest": "20:00",
+            "suggested_start": "15:30",
+            "expected_event_arrival": "16:12",
+            "suggested_finish": "18:30",
+            "event_opens": "15:00",
+            "event_closes": "22:00",
+            "event_last_entry": null
+          }
+        ],
+        "source_ids": [
+          "02e59b7ebb6478ea",
+          "1e547cdefea3108d",
+          "cf7cec82b9bd39c3",
+          "d4366aa19d84162c"
+        ],
+        "score": {
+          "components": {
+            "T": {
+              "value": 88,
+              "basis": "活动期为2026-11-25至12-27，属当季限时市集，冬季夜间灯光与热饮体验契合。"
+            },
+            "W": {
+              "value": 90.4,
+              "basis": "邮政博物馆—圆明园路—市集—滇池路—观景平台—信号台基本单向向南，河到江的光线线索连贯。",
+              "editorial_value": 84,
+              "measured_basis": {
+                "distance_m": 2287,
+                "experience_minutes": 180,
+                "longest_leg_m": 898.0
+              }
+            },
+            "A": {
+              "value": 82,
+              "basis": "德式木屋、冬日灯光、姜饼与热饮为活动明示特征，叠加万国建筑群外部观赏，主题集中。"
+            },
+            "E": {
+              "value": 86,
+              "basis": "市集仅约一个月且需购票，工作日与周末开放时间不同，错过难以替代。"
+            }
+          },
+          "total": 86.92
+        },
+        "limitations": [
+          "活动现场排队时间未知",
+          "其他停靠点按公开可达的外部空间安排",
+          "已计入到达核验入口的路径，场地内部步行距离未知",
+          "出发前通过正规渠道核对票量、预约和当日入场安排"
+        ],
+        "theme": "festival",
+        "museum_exhibit": false
+      },
+      "places": {
+        "amap:B00155F9RW": {
+          "place_id": "amap:B00155F9RW",
+          "name": "上海邮政博物馆",
+          "name_en": "Shanghai Postal Museum",
+          "kind": "point",
+          "origin": "amap",
+          "address": "天潼路395号(天潼路地铁站3号口步行290米)",
+          "location": {
+            "lat": 31.244286,
+            "lng": 121.484749,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.244426,
+            "lng": 121.485672,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.244426,
+            "lng": 121.485672,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B00155F9RW",
+          "verified_at": "2026-12-11T07:13:27.837475+00:00",
+          "area_boundary": null
+        },
+        "amap:B00155QPRT": {
+          "place_id": "amap:B00155QPRT",
+          "name": "女青年会大楼",
+          "name_en": "YWCA Building",
+          "kind": "point",
+          "origin": "amap",
+          "address": "圆明园路133号",
+          "location": {
+            "lat": 31.241731,
+            "lng": 121.488019,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.241769,
+            "lng": 121.488159,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.241769,
+            "lng": 121.488159,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B00155QPRT",
+          "verified_at": "2026-12-11T07:13:27.837584+00:00",
+          "area_boundary": null
+        },
+        "amap:B0FFHPKEVA": {
+          "place_id": "amap:B0FFHPKEVA",
+          "name": "圆明园路步行街",
+          "origin": "amap",
+          "location": {
+            "lat": 31.240722,
+            "lng": 121.488271,
+            "coordinate_system": "GCJ02"
+          },
+          "kind": "area",
+          "entrance_name": "北京东路与圆明园路交叉口",
+          "address": "北京东路99号",
+          "entry": {
+            "lat": 31.240722,
+            "lng": 121.488271,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.240722,
+            "lng": 121.488271,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "reported_location_at_verified_map_junction",
+          "amap_poi_id": "B0FFHPKEVA",
+          "verified_at": "2026-12-11T07:13:27.827730+00:00",
+          "area_boundary": "unknown",
+          "name_en": "Yuanmingyuan Road Pedestrian Street"
+        },
+        "amap:B0FFJJ7RSS": {
+          "place_id": "amap:B0FFJJ7RSS",
+          "name": "滇池路历史老建筑",
+          "name_en": "Dianchi Road Historic Buildings",
+          "kind": "point",
+          "origin": "amap",
+          "address": "滇池路63号万国建筑博览群(西北角)",
+          "location": {
+            "lat": 31.239615,
+            "lng": 121.487451,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.23956,
+            "lng": 121.487703,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.23956,
+            "lng": 121.487703,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B0FFJJ7RSS",
+          "verified_at": "2026-12-11T07:13:27.837678+00:00",
+          "area_boundary": null
+        },
+        "amap:B0FFFR6GDS": {
+          "place_id": "amap:B0FFFR6GDS",
+          "name": "外滩-观景平台",
+          "name_en": "Bund Promenade",
+          "kind": "point",
+          "origin": "amap",
+          "address": "中山东一路49号外滩内(北侧)",
+          "location": {
+            "lat": 31.240821,
+            "lng": 121.490926,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.240719,
+            "lng": 121.49035,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.240719,
+            "lng": 121.49035,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B0FFFR6GDS",
+          "verified_at": "2026-12-11T07:13:27.837774+00:00",
+          "area_boundary": null
+        },
+        "amap:B0FFGEQZXS": {
+          "place_id": "amap:B0FFGEQZXS",
+          "name": "外滩-信号台",
+          "name_en": "Bund Signal Tower",
+          "kind": "point",
+          "origin": "amap",
+          "address": "外滩街道中山东二路1号甲外滩-信号台",
+          "location": {
+            "lat": 31.233187,
+            "lng": 121.4922,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.232981,
+            "lng": 121.492211,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.232981,
+            "lng": 121.492211,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B0FFGEQZXS",
+          "verified_at": "2026-12-11T07:13:27.841933+00:00",
+          "area_boundary": null
+        }
+      },
+      "checked_at": "2026-12-11T08:59:21.942305+00:00",
+      "introduction": {
+        "zh": "从邮政博物馆沿苏州河走到外滩源，逛过德式木屋市集，再到黄浦江边看夜色。",
+        "en": "Walk from the Postal Museum past the Christmas market’s lit wooden stalls, then take in the Huangpu riverfront."
+      },
+      "description": {
+        "zh": "从苏州河畔的邮政博物馆外部起步，沿圆明园路进入外滩源暖冬嘉年华，在德式木屋与老建筑之间停留约70分钟，再经滇池路窄街过渡到外滩观景平台，最后沿江向南收束于外滩信号台。全程以免费公开街道与外部观赏点串联，把苏州河、市集暖光与黄浦江灯光放在同一条单向线上；门票与预约以活动方信息为准。",
+        "en": "Start on the Suzhou Creek side at the Shanghai Postal Museum and take in the brick façades around the YWCA building. Step into the Christmas market when the wooden stalls open, then follow Dianchi Road to the Huangpu riverfront. End at the signal tower with a view of the illuminated Bund."
+      },
+      "sources": {
+        "02e59b7ebb6478ea": {
+          "url": "https://www.smartshanghai.com/event/christkindlmarkt-on-the-bund-2026",
+          "title": "Thank you for your feedback",
+          "published_on": null,
+          "retrieved_at": "2026-12-11T06:51:54.185094Z",
+          "channels": [
+            "manual_public"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "外滩源"
+          ],
+          "publisher_rank": 2
+        },
+        "1e547cdefea3108d": {
+          "url": "https://www1.meet-in-shanghai.net/cn/news/warm-winter-carnival-rhapsody-circus-joyful-winter-holiday-a-weekly-guide-to-cultural-tourism-life-shanghai-mini-tour-is-here%E2%86%92-508122/",
+          "title": "暖冬嘉年华、狂想马戏城、乐满冬日假期......一周文旅生活\"沪小游\"指南来了→-上海市文旅推广网",
+          "published_on": "2026-11-23",
+          "retrieved_at": "2026-12-11T06:51:48.470384Z",
+          "channels": [
+            "manual_public"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "外滩源"
+          ],
+          "publisher_rank": 3
+        },
+        "cf7cec82b9bd39c3": {
+          "url": "https://sh.bendibao.com/tour/20261123/310552.shtm",
+          "title": "2026上海外滩源暖冬嘉年华活动时间- 上海本地宝",
+          "published_on": "2026-11-23",
+          "retrieved_at": "2026-12-11T06:52:07.900081Z",
+          "channels": [
+            "deepseek_search",
+            "manual_public"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "外滩源",
+            "市集"
+          ],
+          "publisher_rank": 2
+        },
+        "d4366aa19d84162c": {
+          "url": "https://m.sh.bendibao.com/tour/310553.html",
+          "title": "2026年上海外滩源暖冬嘉年华门票多少钱- 上海本地宝",
+          "published_on": "2026-11-22",
+          "retrieved_at": "2026-12-11T06:54:03.593604Z",
+          "channels": [
+            "deepseek_search"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "外滩源",
+            "市集"
+          ],
+          "publisher_rank": 2
+        }
+      },
+      "images": [
+        {
+          "src": "https://sghimages.shobserver.cn/img/sgh/20261125/7cBJqjG8Pq/b6ef585cc774469586e537db95a1e1a3.png",
+          "source_url": "https://www.jfdaily.com/sgh/detail?id=4100916",
+          "alt": {
+            "zh": "外滩源德式市集摊位",
+            "en": "Stalls at the Bund Origin Christmas market"
+          },
+          "credit": {
+            "zh": "上海黄浦／上观新闻",
+            "en": "Shanghai Huangpu / Shanghai Observer"
+          },
+          "year": 2026,
+          "place_id": "amap:B0FFHPKEVA"
+        },
+        {
+          "src": "https://sghimages.shobserver.cn/img/sgh/20261125/PbdPp6TbXF/4ce1fbb219a643d9878557c1c0d168f8.png",
+          "source_url": "https://www.jfdaily.com/sgh/detail?id=4100916",
+          "alt": {
+            "zh": "暖冬市集的热饮摊位",
+            "en": "Seasonal drinks at the winter market"
+          },
+          "credit": {
+            "zh": "上海黄浦／上观新闻",
+            "en": "Shanghai Huangpu / Shanghai Observer"
+          },
+          "year": 2026
+        },
+        {
+          "src": "https://sghimages.shobserver.cn/img/sgh/20261125/hpw1trSzZI/3517e0bd97334b418747b6eb683c9eb1.png",
+          "source_url": "https://www.jfdaily.com/sgh/detail?id=4100916",
+          "alt": {
+            "zh": "外滩源冬日市集实景",
+            "en": "Inside the Bund Origin winter market"
+          },
+          "credit": {
+            "zh": "上海黄浦／上观新闻",
+            "en": "Shanghai Huangpu / Shanghai Observer"
+          },
+          "year": 2026
+        }
+      ],
+      "admission_note": {
+        "zh": "活动购票入场，票量及指定日期入场条件以官方票务为准。",
+        "en": "A paid market ticket is required. Check ticket availability and date conditions before departing."
+      },
+      "features": {
+        "zh": [
+          "德式木屋、冬日灯光、姜饼及热饮"
+        ],
+        "en": [
+          "Wooden market stalls, mulled drinks and festive lights among the historic streets.",
+          "Browse handcrafts and seasonal food after the market opens."
+        ]
+      }
+    },
+    {
+      "id": "hongkou-melody-market-2026",
+      "subject": {
+        "id": "3abde222bc8e9d18",
+        "name": "上海音乐谷“旋外之音”冬日街市",
+        "name_en": "Melody.Market",
+        "category": "market",
+        "district": "虹口区",
+        "dates": {
+          "starts": "2026-12-11",
+          "ends": "2027-01-03"
+        },
+        "venue": {
+          "name": "上海音乐谷",
+          "district": "虹口区",
+          "address": null,
+          "kind": "area",
+          "entrance": null,
+          "junction": [],
+          "segment_endpoints": [],
+          "closed_through": null
+        },
+        "schedule": {
+          "weekly": [
+            {
+              "opens": "15:00",
+              "closes": "21:00",
+              "last_entry": null,
+              "weekdays": [
+                "周五"
+              ]
+            },
+            {
+              "opens": "12:00",
+              "closes": "21:00",
+              "last_entry": null,
+              "weekdays": [
+                "周六",
+                "周日"
+              ]
+            }
+          ],
+          "overrides": {
+            "2026-12-25": [],
+            "2027-01-01": [
+              {
+                "opens": "12:00",
+                "closes": "21:00",
+                "last_entry": null
+              }
+            ]
+          }
+        },
+        "admission": {
+          "mode": "paid_ticket",
+          "note": "门票18.8元/人，大麦、美团、抖音、247tickets等平台开售；凭当日门票可兑换指定爆米花或虹口文创雪糕",
+          "reservation": "check_availability"
+        },
+        "features": [
+          "童话感木屋摊位，售卖创意手作、特色文创与暖心小食",
+          "乐队live、夜光巡游、快闪舞蹈等现场演出",
+          "荧光舞、踩高跷、造雪互动、小丑互动等趣味表演",
+          "“童趣村”免费手工体验课堂，参与可领限量爱心回礼",
+          "票根联动音乐谷片区多家商户折扣与限定套餐"
+        ],
+        "citations": {
+          "venue": [
+            {
+              "source_id": "c73413f2fe2846a6",
+              "quote": "地址：上海音乐谷（辽宁路‑柘皋路、哈尔滨路、嘉兴路周边）"
+            }
+          ],
+          "dates": [
+            {
+              "source_id": "c73413f2fe2846a6",
+              "quote": "2026年12月11日至2027年1月3日"
+            }
+          ],
+          "hours": [
+            {
+              "source_id": "c73413f2fe2846a6",
+              "quote": "周五：15:00‑21:00"
+            },
+            {
+              "source_id": "c73413f2fe2846a6",
+              "quote": "周六、周日、元旦1月1日：12:00‑21:00"
+            },
+            {
+              "source_id": "c73413f2fe2846a6",
+              "quote": "12月25日闭市休整"
+            }
+          ],
+          "admission": [
+            {
+              "source_id": "c73413f2fe2846a6",
+              "quote": "门票18.8元/人。"
+            }
+          ],
+          "features": [
+            {
+              "source_id": "c73413f2fe2846a6",
+              "quote": "童话感满满的木屋摊位错落排布"
+            },
+            {
+              "source_id": "c73413f2fe2846a6",
+              "quote": "乐队live、夜光巡游、快闪舞蹈轮番上演"
+            }
+          ],
+          "name": [
+            {
+              "source_id": "c73413f2fe2846a6",
+              "quote": "上海音乐谷“旋外之音”冬日街市"
+            }
+          ]
+        },
+        "session_start": null,
+        "place_id": "amap:B0FFG4F6H2"
+      },
+      "route": {
+        "event_id": "3abde222bc8e9d18",
+        "district": "虹口区",
+        "category": "market",
+        "title_zh": "音乐谷的冬日街市",
+        "title_en": "A winter market in Music Valley",
+        "description": "以哈尔滨路二号桥的水岸视角开场，沿虹口老城肌理向南步行，经救火会旧址、景林庐旧址等免费外部观赏点，把工业与市井的层次一路铺陈，最后进入上海音乐谷“旋外之音”冬日街市作为收束。街市内的木屋摊位、童趣村手工课堂与现场演出以当日节目为准，不预设具体时段。",
+        "nodes": [
+          {
+            "place_id": "amap:B0FFGQ9K65",
+            "role": "setting",
+            "experience": "站在桥上先看俞泾浦水面与两侧老厂房立面，记下水面反光与砖墙颜色的对照，作为整条线路的“底色”。",
+            "stay_min": 15,
+            "event_id": null,
+            "description": {
+              "zh": "站在桥上先看俞泾浦水面与两侧老厂房立面，记下水面反光与砖墙颜色的对照，作为整条线路的“底色”。",
+              "en": "Start at the bridge and look down the old waterways that shape the district."
+            }
+          },
+          {
+            "place_id": "amap:B0FFL0DTCV",
+            "role": "transition",
+            "experience": "在路口东北侧观察救火会旧址的塔楼轮廓与红砖细节，对照刚才水岸的工业立面，找出同一种砖在不同年代的用法。",
+            "stay_min": 10,
+            "event_id": null,
+            "description": {
+              "zh": "在路口东北侧观察救火会旧址的塔楼轮廓与红砖细节，对照刚才水岸的工业立面，找出同一种砖在不同年代的用法。",
+              "en": "Read the old fire brigade building’s exterior from the street."
+            }
+          },
+          {
+            "place_id": "amap:B0FFG0GZYE",
+            "role": "transition",
+            "experience": "沿乍浦路走到260号，从街道上观看景林庐旧址的外立面与沿街界面，留意底层与上层的尺度差异。",
+            "stay_min": 10,
+            "event_id": null,
+            "description": {
+              "zh": "沿乍浦路走到260号，从街道上观看景林庐旧址的外立面与沿街界面，留意底层与上层的尺度差异。",
+              "en": "Pause at the former Jinglinlu residence for another layer of neighbourhood architecture."
+            }
+          },
+          {
+            "place_id": "core:pz_0b545bb1cf2a",
+            "role": "transition",
+            "experience": "穿行四川北路公园，观察本地居民的日常活动与树形，把“公共空间里的声音”作为进入街市前的听觉预热。",
+            "stay_min": 15,
+            "event_id": null,
+            "description": {
+              "zh": "穿行四川北路公园，观察本地居民的日常活动与树形，把“公共空间里的声音”作为进入街市前的听觉预热。",
+              "en": "Cross the public edge of Sichuan North Road Park."
+            }
+          },
+          {
+            "place_id": "amap:B0FFG4F6H2",
+            "role": "event_anchor",
+            "experience": "进入冬日街市：先绕一圈木屋摊位看手作与文创，再按当日现场节目单选择乐队live、夜光巡游或小丑互动；可参加“童趣村”免费手工课堂。门票18.8元，凭当日票可兑换指定爆米花或虹口文创雪糕，票根联动片区商户折扣以现场公示为准。",
+            "stay_min": 90,
+            "event_id": "3abde222bc8e9d18",
+            "description": {
+              "zh": "进入冬日街市：先绕一圈木屋摊位看手作与文创，再按当日现场节目单选择乐队live、夜光巡游或小丑互动；可参加“童趣村”免费手工课堂。门票18.8元，凭当日票可兑换指定爆米花或虹口文创雪糕，票根联动片区商户折扣以现场公示为准。",
+              "en": "Finish in Music Valley with the winter market’s stalls, lights and live performances when scheduled."
+            }
+          }
+        ],
+        "legs": [
+          {
+            "status": "verified",
+            "minutes": 5.43,
+            "distance_m": 408.0,
+            "polyline": [
+              [121.490165, 31.25579],
+              [121.490026, 31.255655],
+              [121.489909, 31.255538],
+              [121.489757, 31.255391],
+              [121.489709, 31.255343],
+              [121.489523, 31.255156],
+              [121.489266, 31.254891],
+              [121.489093, 31.254718],
+              [121.488928, 31.254479],
+              [121.488845, 31.254392],
+              [121.488724, 31.254293],
+              [121.488438, 31.254089],
+              [121.488234, 31.253928],
+              [121.488095, 31.253811],
+              [121.487613, 31.25342],
+              [121.487609, 31.253416],
+              [121.487904, 31.253151],
+              [121.487904, 31.253147],
+              [121.488034, 31.253199]
+            ],
+            "roads": [
+              "哈尔滨路",
+              "吴淞路",
+              "武进路"
+            ],
+            "retrieved_at": "2026-12-11T07:05:26.237806+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.255794,
+              "lng": 121.490169,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.253203,
+              "lng": 121.488035,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFGQ9K65",
+            "to_place_id": "amap:B0FFL0DTCV",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 6.97,
+            "distance_m": 522.0,
+            "polyline": [
+              [121.488034, 31.253199],
+              [121.487908, 31.253151],
+              [121.487799, 31.253108],
+              [121.487795, 31.253103],
+              [121.487899, 31.252982],
+              [121.488286, 31.252405],
+              [121.488286, 31.2524],
+              [121.487431, 31.25197],
+              [121.487253, 31.251819],
+              [121.486819, 31.251515],
+              [121.486758, 31.251471],
+              [121.486719, 31.251428],
+              [121.486688, 31.251367],
+              [121.486684, 31.251363],
+              [121.486636, 31.251128],
+              [121.486636, 31.251037],
+              [121.486671, 31.250907],
+              [121.486719, 31.250742],
+              [121.486784, 31.250477],
+              [121.486814, 31.250347],
+              [121.486975, 31.249701],
+              [121.487027, 31.249457],
+              [121.487053, 31.249457]
+            ],
+            "roads": [
+              "武进路",
+              "吴淞路",
+              "北海宁路",
+              "乍浦路"
+            ],
+            "retrieved_at": "2026-12-11T07:05:26.710037+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.253203,
+              "lng": 121.488035,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.249456,
+              "lng": 121.487057,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFL0DTCV",
+            "to_place_id": "amap:B0FFG0GZYE",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 9.6,
+            "distance_m": 720.0,
+            "polyline": [
+              [121.487053, 31.249457],
+              [121.487031, 31.249457],
+              [121.487027, 31.249453],
+              [121.486979, 31.249696],
+              [121.486819, 31.250347],
+              [121.486788, 31.250473],
+              [121.486723, 31.250738],
+              [121.486675, 31.250903],
+              [121.486636, 31.251033],
+              [121.486636, 31.251124],
+              [121.486684, 31.251363],
+              [121.486714, 31.251424],
+              [121.486753, 31.251467],
+              [121.486667, 31.251645],
+              [121.486563, 31.251793],
+              [121.486259, 31.252157],
+              [121.486055, 31.252405],
+              [121.48605, 31.252405],
+              [121.48576, 31.252318],
+              [121.485755, 31.252313],
+              [121.485668, 31.252565],
+              [121.485655, 31.252613],
+              [121.485599, 31.252791],
+              [121.485477, 31.252999],
+              [121.485438, 31.25306],
+              [121.485391, 31.253134],
+              [121.485004, 31.253746],
+              [121.485, 31.25375],
+              [121.484909, 31.253863],
+              [121.484857, 31.253932],
+              [121.484839, 31.25401],
+              [121.484809, 31.254067],
+              [121.484761, 31.25411],
+              [121.484701, 31.254162],
+              [121.484579, 31.254227],
+              [121.484575, 31.254227],
+              [121.484635, 31.254553],
+              [121.48464, 31.25474],
+              [121.484648, 31.254792],
+              [121.484666, 31.254909],
+              [121.48467, 31.254935],
+              [121.484679, 31.254961],
+              [121.484705, 31.254983],
+              [121.484818, 31.254891]
+            ],
+            "roads": [
+              "昆山路",
+              "乍浦路",
+              "乍浦路",
+              "武进路",
+              "乍浦路"
+            ],
+            "retrieved_at": "2026-12-11T07:05:27.212299+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.249456,
+              "lng": 121.487057,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.254871,
+              "lng": 121.484802,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFG0GZYE",
+            "to_place_id": "core:pz_0b545bb1cf2a",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 11.57,
+            "distance_m": 867.0,
+            "polyline": [
+              [121.484818, 31.254887],
+              [121.484974, 31.254761],
+              [121.485187, 31.254575],
+              [121.485187, 31.25457],
+              [121.485443, 31.25457],
+              [121.485525, 31.254527],
+              [121.485525, 31.254523],
+              [121.485616, 31.254484],
+              [121.485616, 31.254479],
+              [121.485699, 31.254444],
+              [121.485768, 31.254523],
+              [121.485903, 31.254701],
+              [121.485942, 31.254874],
+              [121.486159, 31.254701],
+              [121.486398, 31.254501],
+              [121.486753, 31.254141],
+              [121.486753, 31.254136],
+              [121.486814, 31.254115],
+              [121.486888, 31.254084],
+              [121.486888, 31.25408],
+              [121.487023, 31.253937],
+              [121.487609, 31.25342],
+              [121.487609, 31.253416],
+              [121.48809, 31.253806],
+              [121.488229, 31.253924],
+              [121.488433, 31.254084],
+              [121.48872, 31.254288],
+              [121.488841, 31.254388],
+              [121.488924, 31.254475],
+              [121.489089, 31.254714],
+              [121.490525, 31.25431],
+              [121.490677, 31.254266],
+              [121.491671, 31.253971],
+              [121.491671, 31.253967],
+              [121.49168, 31.254223],
+              [121.491641, 31.254223]
+            ],
+            "roads": [
+              "衡水路",
+              "吴淞路",
+              "吴淞路",
+              "吴淞路",
+              "哈尔滨路",
+              "溧阳路",
+              "沙泾路"
+            ],
+            "retrieved_at": "2026-12-11T07:05:27.681691+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.254871,
+              "lng": 121.484802,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.254219,
+              "lng": 121.491638,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "core:pz_0b545bb1cf2a",
+            "to_place_id": "amap:B0FFG4F6H2",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          }
+        ],
+        "walking_distance_m": 2517,
+        "walking_minutes": 33.6,
+        "stay_minutes": 140,
+        "exterior_stay_minutes_shortened": 0,
+        "experience_minutes": 174,
+        "queue_minutes": null,
+        "valid_from": "2026-12-11",
+        "valid_through": "2026-12-20",
+        "experience_slots": [
+          {
+            "date": "2026-12-11",
+            "start_earliest": "15:14",
+            "start_latest": "18:06",
+            "suggested_start": "15:14",
+            "expected_event_arrival": "16:38",
+            "suggested_finish": "18:08",
+            "event_opens": "15:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-12",
+            "start_earliest": "10:36",
+            "start_latest": "18:06",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "16:24",
+            "suggested_finish": "17:54",
+            "event_opens": "12:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-13",
+            "start_earliest": "10:36",
+            "start_latest": "18:06",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "16:24",
+            "suggested_finish": "17:54",
+            "event_opens": "12:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-18",
+            "start_earliest": "13:36",
+            "start_latest": "18:06",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "16:24",
+            "suggested_finish": "17:54",
+            "event_opens": "15:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-19",
+            "start_earliest": "10:36",
+            "start_latest": "18:06",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "16:24",
+            "suggested_finish": "17:54",
+            "event_opens": "12:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-20",
+            "start_earliest": "10:36",
+            "start_latest": "18:06",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "16:24",
+            "suggested_finish": "17:54",
+            "event_opens": "12:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          }
+        ],
+        "source_ids": [
+          "c73413f2fe2846a6"
+        ],
+        "score": {
+          "components": {
+            "T": {
+              "value": 88,
+              "basis": "活动期为2026-12-11至2027-01-03，正值冬季档期，出发日即开幕期"
+            },
+            "W": {
+              "value": 86.8,
+              "basis": "由北向南单向推进，水岸—街巷—公园—街市层层递进，主题连贯",
+              "editorial_value": 78,
+              "measured_basis": {
+                "distance_m": 2517,
+                "experience_minutes": 174,
+                "longest_leg_m": 867.0
+              }
+            },
+            "A": {
+              "value": 74,
+              "basis": "街市有木屋摊位、现场演出与手工课堂等明确证据；前段为免费外部观赏点"
+            },
+            "E": {
+              "value": 82,
+              "basis": "街市限时约三周，且票根联动与手工回礼具时效性"
+            }
+          },
+          "total": 83.24
+        },
+        "limitations": [
+          "活动现场排队时间未知",
+          "其他停靠点按公开可达的外部空间安排",
+          "已计入到达核验入口的路径，场地内部步行距离未知",
+          "出发前通过正规渠道核对票量、预约和当日入场安排"
+        ],
+        "theme": "festival",
+        "museum_exhibit": false
+      },
+      "places": {
+        "amap:B0FFGQ9K65": {
+          "place_id": "amap:B0FFGQ9K65",
+          "name": "哈尔滨路二号桥",
+          "name_en": "Harbin Road No. 2 Bridge",
+          "kind": "point",
+          "origin": "amap",
+          "address": "虹口区",
+          "location": {
+            "lat": 31.255794,
+            "lng": 121.490169,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.255794,
+            "lng": 121.490169,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.255794,
+            "lng": 121.490169,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "amap_walking_arrival_with_unique_identity",
+          "amap_poi_id": "B0FFGQ9K65",
+          "verified_at": "2026-12-11T07:13:28.704194+00:00",
+          "area_boundary": null
+        },
+        "amap:B0FFL0DTCV": {
+          "place_id": "amap:B0FFL0DTCV",
+          "name": "虹口救火会旧址",
+          "name_en": "Former Hongkou Fire Brigade",
+          "kind": "point",
+          "origin": "amap",
+          "address": "武进路与吴淞路交叉口东北20米",
+          "location": {
+            "lat": 31.253355,
+            "lng": 121.488035,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.253203,
+            "lng": 121.488035,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.253203,
+            "lng": 121.488035,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B0FFL0DTCV",
+          "verified_at": "2026-12-11T07:13:28.704411+00:00",
+          "area_boundary": null
+        },
+        "amap:B0FFG0GZYE": {
+          "place_id": "amap:B0FFG0GZYE",
+          "name": "景林庐旧址",
+          "name_en": "Former Jinglinlu Residence",
+          "kind": "point",
+          "origin": "amap",
+          "address": "乍浦路260号",
+          "location": {
+            "lat": 31.249342,
+            "lng": 121.487171,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.249456,
+            "lng": 121.487057,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.249456,
+            "lng": 121.487057,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B0FFG0GZYE",
+          "verified_at": "2026-12-11T07:13:28.704600+00:00",
+          "area_boundary": null
+        },
+        "core:pz_0b545bb1cf2a": {
+          "place_id": "core:pz_0b545bb1cf2a",
+          "name": "四川北路公园",
+          "name_en": "Sichuan North Road Park",
+          "origin": "tracemate",
+          "core_poi_id": "pz_0b545bb1cf2a",
+          "kind": "area",
+          "location": {
+            "lat": 31.254871,
+            "lng": 121.484802,
+            "coordinate_system": "GCJ02"
+          },
+          "entrance_name": null,
+          "entry": {
+            "lat": 31.254871,
+            "lng": 121.484802,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.254871,
+            "lng": 121.484802,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "tracemate_route_anchor",
+          "amap_poi_id": null,
+          "verified_at": "2026-12-11T07:13:28.704665+00:00",
+          "area_boundary": "unknown"
+        },
+        "amap:B0FFG4F6H2": {
+          "place_id": "amap:B0FFG4F6H2",
+          "name": "上海音乐谷",
+          "name_en": "Shanghai Music Valley",
+          "kind": "area",
+          "origin": "amap",
+          "address": "辽宁路46号(海伦路地铁站2号口步行370米)",
+          "location": {
+            "lat": 31.256064,
+            "lng": 121.490308,
+            "coordinate_system": "GCJ02"
+          },
+          "entrance_name": null,
+          "provider_reported_name": null,
+          "entry": {
+            "lat": 31.254219,
+            "lng": 121.491638,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.254219,
+            "lng": 121.491638,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B0FFG4F6H2",
+          "verified_at": "2026-12-11T07:13:28.691099+00:00",
+          "area_boundary": "unknown"
+        }
+      },
+      "checked_at": "2026-12-11T09:16:48.359256+00:00",
+      "introduction": {
+        "zh": "经过哈尔滨路二号桥和虹口的老建筑，在音乐谷的木屋摊位、节日灯饰和街头演出之间收尾。",
+        "en": "Follow Hongkou’s bridges and historic façades to Music Valley for wooden market stalls, winter lights and street performances."
+      },
+      "description": {
+        "zh": "以哈尔滨路二号桥的水岸视角开场，沿虹口老城肌理向南步行，经救火会旧址、景林庐旧址等免费外部观赏点，把工业与市井的层次一路铺陈，最后进入上海音乐谷“旋外之音”冬日街市作为收束。街市内的木屋摊位、童趣村手工课堂与现场演出以当日节目为准，不预设具体时段。",
+        "en": "The two sides of Harbin Road Bridge introduce the old canals behind today’s Music Valley. Read the façades of the old fire brigade and Jinglinlu residence, cross the park edge and let the street market finish the walk with its wooden stalls and seasonal lights."
+      },
+      "sources": {
+        "c73413f2fe2846a6": {
+          "url": "https://www.jfdaily.com/sgh/detail?id=4109005",
+          "title": "12月11日“开市”！就在虹口音乐谷~",
+          "published_on": "2026-12-08",
+          "retrieved_at": "2026-12-11T06:54:07.920309Z",
+          "channels": [
+            "deepseek_search"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "市集",
+            "演出"
+          ],
+          "publisher_rank": 2
+        }
+      },
+      "images": [
+        {
+          "src": "https://sghimages.shobserver.cn/img/sgh/20261007/vhyqWTGczK/6a88b95ca9ca44f98190364bb3ffbde2.webp",
+          "source_url": "https://www.jfdaily.com/sgh/detail?id=4070133",
+          "alt": {
+            "zh": "虹口音乐谷的水岸与历史建筑",
+            "en": "Music Valley’s waterways and historic architecture"
+          },
+          "credit": {
+            "zh": "音乐谷街区档案／虹口区融媒体中心",
+            "en": "Music Valley neighbourhood archive / Hongkou Media Centre"
+          },
+          "year": 2026,
+          "place_id": "amap:B0FFG4F6H2"
+        },
+        {
+          "src": "https://sghimages.shobserver.cn/img/sgh/20261029/p3CX1hXeI4/c4444c919b7d435a9749df1e81dbc86b.jpg",
+          "source_url": "https://www.jfdaily.com/sgh/detail?id=4084467",
+          "alt": {
+            "zh": "音乐谷过往街区演出",
+            "en": "An earlier Music Valley neighbourhood performance"
+          },
+          "credit": {
+            "zh": "音乐谷街区档案／虹口区融媒体中心",
+            "en": "Music Valley neighbourhood archive / Hongkou Media Centre"
+          },
+          "year": 2026
+        },
+        {
+          "src": "https://sghimages.shobserver.cn/img/sgh/20261007/p3u1LzrwH7/beb7cfef78e646e8bb08f7576b4dbc47.webp",
+          "source_url": "https://www.jfdaily.com/sgh/detail?id=4070133",
+          "alt": {
+            "zh": "音乐谷过往街区市集",
+            "en": "An earlier Music Valley market"
+          },
+          "credit": {
+            "zh": "音乐谷街区档案／虹口区融媒体中心",
+            "en": "Music Valley neighbourhood archive / Hongkou Media Centre"
+          },
+          "year": 2026
+        }
+      ],
+      "admission_note": {
+        "zh": "门票18.8元，以票务平台的当日余量为准。",
+        "en": "Tickets are RMB 18.80. Check availability for your date."
+      },
+      "features": {
+        "zh": [
+          "童话感木屋摊位，售卖创意手作、特色文创与暖心小食",
+          "乐队live、夜光巡游、快闪舞蹈等现场演出",
+          "荧光舞、踩高跷、造雪互动、小丑互动等趣味表演",
+          "“童趣村”免费手工体验课堂，参与可领限量爱心回礼",
+          "票根联动音乐谷片区多家商户折扣与限定套餐"
+        ],
+        "en": [
+          "Winter stalls and festive lighting.",
+          "The organisers announce live music and street performances; programming varies by date."
+        ]
+      }
+    },
+    {
+      "id": "west-bund-computer-worlds-2026",
+      "subject": {
+        "id": "282853ca72068523",
+        "name": "计算万千世界",
+        "name_en": "Computer Worlds",
+        "category": "exhibition",
+        "district": "徐汇区",
+        "dates": {
+          "starts": "2026-09-24",
+          "ends": "2027-02-14"
+        },
+        "venue": {
+          "name": "西岸美术馆",
+          "district": "徐汇区",
+          "address": "龙腾大道2600号",
+          "kind": "point",
+          "entrance": null,
+          "junction": [],
+          "segment_endpoints": [],
+          "closed_through": null
+        },
+        "schedule": {
+          "weekly": [
+            {
+              "opens": "11:00",
+              "closes": "18:00",
+              "last_entry": "17:00",
+              "weekdays": [
+                "周二",
+                "周三",
+                "周四",
+                "周五",
+                "周六",
+                "周日"
+              ]
+            }
+          ],
+          "overrides": {}
+        },
+        "admission": {
+          "mode": "venue_ticket",
+          "note": "需持当日展览门票入馆；是否需预约未明确，建议查询",
+          "reservation": "check_availability"
+        },
+        "features": [
+          "依托蓬皮杜中心馆藏，展出近180件作品与档案文献",
+          "涵盖生成艺术、NFT、数据处理与3D打印物件",
+          "沿七个章节展开，包括“计算之形”“像素美学”“数字工艺”“流量与网络”“智能数据?”等",
+          "纳入万杨、林科、陆扬等中国艺术家创作",
+          "呈现赫伯特·弗兰克、薇拉·莫尔纳等经典馆藏与档案文献"
+        ],
+        "citations": {
+          "venue": [
+            {
+              "source_id": "ba65306c0b73c794",
+              "quote": "西岸美术馆|展厅 3"
+            },
+            {
+              "source_id": "39c6c38cd4b61403",
+              "quote": "地址:\n上海市徐汇区龙腾大道2600号"
+            }
+          ],
+          "dates": [
+            {
+              "source_id": "ba65306c0b73c794",
+              "quote": "2026年9月24日 – 2027年2月14日"
+            },
+            {
+              "source_id": "fc56c33f3c190719",
+              "quote": "展期\n2026.09.24-2027.02.14"
+            }
+          ],
+          "hours": [
+            {
+              "source_id": "39c6c38cd4b61403",
+              "quote": "周二至周日 11:00-18:00(周一闭馆)\n最晚入场时间 17:00"
+            }
+          ],
+          "admission": [
+            {
+              "source_id": "39c6c38cd4b61403",
+              "quote": "需提前预约,同时持有当日展览门票,一人一票,凭预约信息及门票参与。"
+            }
+          ],
+          "features": [
+            {
+              "source_id": "ba65306c0b73c794",
+              "quote": "以近180件作品与档案文献——涵盖数字与平面作品、装置、建筑模型与设计物件——对自20世纪50年代至今的数字创作脉络进行了一次“考古”。从生成艺术的诞生到非同质化代币(NFT),从数据处理到3D打印物件"
+            },
+            {
+              "source_id": "ba65306c0b73c794",
+              "quote": "从代码与算法“计算”而生图像的“计算之形”,到把图像还原为最小单元、追问我们如何观看的“像素美学”;从串起穿孔卡织机与3D打印、暗藏一条隐秘血脉的“数字工艺”(中国艺术家万杨亦在其中)"
+            },
+            {
+              "source_id": "ba65306c0b73c794",
+              "quote": "呈现网络艺术与NFT等新生态的“流量与网络”(中国艺术家林科、陆扬参展其间),并最终落到从图灵到生成式AI的“智能数据?”"
+            },
+            {
+              "source_id": "ba65306c0b73c794",
+              "quote": "观众将看到赫伯特·弗兰克、曼弗雷德·莫尔、薇拉·莫尔纳、万塞讷艺术与信息小组等经典馆藏"
+            },
+            {
+              "source_id": "ba65306c0b73c794",
+              "quote": "展览亦呈现了罕见的档案文献,追溯薇拉·莫尔纳、埃托·索特萨斯等重要艺术家与设计师的创作过程。"
+            }
+          ],
+          "name": [
+            {
+              "source_id": "ba65306c0b73c794",
+              "quote": "西岸美术馆与蓬皮杜中心五年展陈合作项目呈献年度特展\n计算万千世界"
+            },
+            {
+              "source_id": "fc56c33f3c190719",
+              "quote": "计算万千世界\n西岸美术馆与蓬皮杜中心五年展陈合作项目特展单元"
+            }
+          ]
+        },
+        "session_start": null,
+        "place_id": "core:p28"
+      },
+      "route": {
+        "event_id": "282853ca72068523",
+        "district": "徐汇区",
+        "category": "exhibition",
+        "title_zh": "从计算世界到西岸塔吊",
+        "title_en": "Computer Worlds to waterfront cranes",
+        "description": "以“计算之形”为线索，把西岸的工业遗存当作一台巨大的机器来读：先看跑道公园里被重新编排的旧机场直线，再进西岸美术馆看算法、像素与数字工艺如何生成图像，出馆后沿龙腾大道向北，用海事塔广场的重复结构与北票码头塔吊的机械骨架对照展览中的网格与重复。全程沿江单向北上，以免费公共空间承接展览主题。",
+        "nodes": [
+          {
+            "place_id": "core:p39",
+            "role": "setting",
+            "experience": "在跑道公园沿保留的旧机场跑道走一段，观察直线、标线与新铺装如何叠合；把这条被重新编排的直线记下来，作为看展时“计算之形”的第一组参照。",
+            "stay_min": 20,
+            "event_id": null,
+            "description": {
+              "zh": "在跑道公园沿保留的旧机场跑道走一段，观察直线、标线与新铺装如何叠合；把这条被重新编排的直线记下来，作为看展时“计算之形”的第一组参照。",
+              "en": "Read the outline of the former runway in the waterfront park."
+            }
+          },
+          {
+            "place_id": "core:p28",
+            "role": "event_anchor",
+            "experience": "按七个章节顺序看“计算之形”“像素美学”“数字工艺”“流量与网络”“智能数据?”等部分，重点对照赫伯特·弗兰克、薇拉·莫尔纳的经典馆藏与万杨、林科、陆扬的中国艺术家作品，留意近180件作品与档案文献中“手工—机器—算法”的转换痕迹。",
+            "stay_min": 80,
+            "event_id": "282853ca72068523",
+            "description": {
+              "zh": "按七个章节顺序看“计算之形”“像素美学”“数字工艺”“流量与网络”“智能数据?”等部分，重点对照赫伯特·弗兰克、薇拉·莫尔纳的经典馆藏与万杨、林科、陆扬的中国艺术家作品，留意近180件作品与档案文献中“手工—机器—算法”的转换痕迹。",
+              "en": "Explore the relationships between early computer art, pattern and motion in Computer Worlds."
+            }
+          },
+          {
+            "place_id": "core:p42",
+            "role": "transition",
+            "experience": "出馆后沿龙腾大道向北走到海事塔广场，在开阔江面上找重复的栏杆、灯柱与航标结构，把它们当作展览里网格与像素排布的户外版本，顺便确认下一段步行方向。",
+            "stay_min": 15,
+            "event_id": null,
+            "description": {
+              "zh": "出馆后沿龙腾大道向北走到海事塔广场，在开阔江面上找重复的栏杆、灯柱与航标结构，把它们当作展览里网格与像素排布的户外版本，顺便确认下一段步行方向。",
+              "en": "Contrast the maritime tower plaza with the rhythms and shapes seen in the exhibition."
+            }
+          },
+          {
+            "place_id": "core:p43",
+            "role": "closing",
+            "experience": "以塔吊的钢桁架收束：数一数重复的斜撑与节点，对照展览中“数字工艺”与3D打印物件的结构逻辑，在江风里完成从屏幕像素到工业构件的对照。",
+            "stay_min": 20,
+            "event_id": null,
+            "description": {
+              "zh": "以塔吊的钢桁架收束：数一数重复的斜撑与节点，对照展览中“数字工艺”与3D打印物件的结构逻辑，在江风里完成从屏幕像素到工业构件的对照。",
+              "en": "End by the surviving coal-wharf cranes and take in the river skyline."
+            }
+          }
+        ],
+        "legs": [
+          {
+            "status": "verified",
+            "minutes": 10.3,
+            "distance_m": 772.0,
+            "polyline": [
+              [121.457669, 31.168581],
+              [121.457752, 31.168138],
+              [121.457752, 31.168134],
+              [121.457873, 31.168147],
+              [121.457899, 31.167947],
+              [121.458047, 31.166905],
+              [121.458121, 31.166411],
+              [121.458121, 31.166406],
+              [121.458424, 31.166445],
+              [121.45849, 31.16645],
+              [121.458624, 31.166467],
+              [121.458707, 31.166476],
+              [121.458776, 31.166484],
+              [121.459366, 31.166554],
+              [121.459805, 31.166606],
+              [121.459961, 31.166628],
+              [121.460829, 31.166736],
+              [121.461753, 31.166849],
+              [121.46201, 31.166875],
+              [121.462782, 31.166957],
+              [121.462882, 31.166966],
+              [121.463038, 31.16697],
+              [121.463121, 31.166984],
+              [121.463529, 31.167018],
+              [121.463516, 31.167066]
+            ],
+            "roads": [
+              "龙兰路"
+            ],
+            "retrieved_at": "2026-12-11T07:00:37.935706+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.168592,
+              "lng": 121.45773,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.167067,
+              "lng": 121.463512,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "core:p39",
+            "to_place_id": "core:p28",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 16.9,
+            "distance_m": 1268.0,
+            "polyline": [
+              [121.463511, 31.167066],
+              [121.463529, 31.167023],
+              [121.463529, 31.167018],
+              [121.463125, 31.166988],
+              [121.463121, 31.166984],
+              [121.463286, 31.16747],
+              [121.463346, 31.167734],
+              [121.463481, 31.168125],
+              [121.463494, 31.168212],
+              [121.463533, 31.168442],
+              [121.463555, 31.168763],
+              [121.463511, 31.16921],
+              [121.463364, 31.169696],
+              [121.462973, 31.170803],
+              [121.462886, 31.17102],
+              [121.462856, 31.171098],
+              [121.462839, 31.171128],
+              [121.46247, 31.172096],
+              [121.46227, 31.172739],
+              [121.462044, 31.173893],
+              [121.462031, 31.174167],
+              [121.461997, 31.174379],
+              [121.461884, 31.174826],
+              [121.46181, 31.175317],
+              [121.461784, 31.175469],
+              [121.46178, 31.175508],
+              [121.461727, 31.175569],
+              [121.461693, 31.175846],
+              [121.461775, 31.176159],
+              [121.461806, 31.176285],
+              [121.461871, 31.176749],
+              [121.461966, 31.17717],
+              [121.461966, 31.177227],
+              [121.461962, 31.177227],
+              [121.462057, 31.177465],
+              [121.462122, 31.177452],
+              [121.46224, 31.177422],
+              [121.46224, 31.177418],
+              [121.4623, 31.177574]
+            ],
+            "roads": [
+              "龙腾大道辅路",
+              "徐汇滨江绿道"
+            ],
+            "retrieved_at": "2026-12-11T07:00:38.410662+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.167067,
+              "lng": 121.463512,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.177546,
+              "lng": 121.4624,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "core:p28",
+            "to_place_id": "core:p42",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 8.7,
+            "distance_m": 652.0,
+            "polyline": [
+              [121.4623, 31.177574],
+              [121.462244, 31.177422],
+              [121.46224, 31.177418],
+              [121.462127, 31.177448],
+              [121.462062, 31.177465],
+              [121.46191, 31.177509],
+              [121.461905, 31.177509],
+              [121.462574, 31.179123],
+              [121.462687, 31.179145],
+              [121.462765, 31.179175],
+              [121.462782, 31.179197],
+              [121.462826, 31.179271],
+              [121.463199, 31.180174],
+              [121.463277, 31.180373],
+              [121.46342, 31.180851],
+              [121.463607, 31.181289],
+              [121.463759, 31.181276],
+              [121.463993, 31.181254],
+              [121.464284, 31.181298],
+              [121.464353, 31.181319],
+              [121.464436, 31.181385],
+              [121.464718, 31.181914]
+            ],
+            "roads": [
+              "徐汇滨江绿道",
+              "徐汇滨江绿道"
+            ],
+            "retrieved_at": "2026-12-11T07:00:38.932344+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.177546,
+              "lng": 121.4624,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.1819,
+              "lng": 121.464763,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "core:p42",
+            "to_place_id": "core:p43",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          }
+        ],
+        "walking_distance_m": 2692,
+        "walking_minutes": 35.9,
+        "stay_minutes": 135,
+        "exterior_stay_minutes_shortened": 0,
+        "experience_minutes": 171,
+        "queue_minutes": null,
+        "valid_from": "2026-12-11",
+        "valid_through": "2026-12-24",
+        "experience_slots": [
+          {
+            "date": "2026-12-11",
+            "start_earliest": "15:14",
+            "start_latest": "16:09",
+            "suggested_start": "15:14",
+            "expected_event_arrival": "15:45",
+            "suggested_finish": "18:05",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-12",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-13",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-15",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-16",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-17",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-18",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-19",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-20",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-22",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-23",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-24",
+            "start_earliest": "10:29",
+            "start_latest": "16:09",
+            "suggested_start": "13:00",
+            "expected_event_arrival": "13:31",
+            "suggested_finish": "15:51",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          }
+        ],
+        "source_ids": [
+          "39c6c38cd4b61403",
+          "ba65306c0b73c794",
+          "fc56c33f3c190719"
+        ],
+        "score": {
+          "components": {
+            "T": {
+              "value": 82,
+              "basis": "展览2026-09-24开幕、持续至2027-02-14，属近期新开幕且跨季可看；西岸户外段为常态开放空间，无季节性依赖。"
+            },
+            "W": {
+              "value": 86.8,
+              "basis": "跑道公园—美术馆—海事塔广场—塔吊基本单向北上，主题由“直线/网格”贯穿；但美术馆到海事塔广场约1公里为纯步行过渡，探索密度略降。",
+              "editorial_value": 78,
+              "measured_basis": {
+                "distance_m": 2692,
+                "experience_minutes": 171,
+                "longest_leg_m": 1268.0
+              }
+            },
+            "A": {
+              "value": 85,
+              "basis": "锚点依托蓬皮杜馆藏、近180件作品与七个章节，主题证据充分；户外三点均为工业遗存改造的公开空间，与算法、像素、数字工艺形成可验证的对照。"
+            },
+            "E": {
+              "value": 74,
+              "basis": "展览有明确起止日期且需当日门票，属限时内容；塔吊与海事塔广场为常态开放，替代性较高，故未给更高分。"
+            }
+          },
+          "total": 82.99
+        },
+        "limitations": [
+          "活动现场排队时间未知",
+          "其他停靠点按公开可达的外部空间安排",
+          "已计入到达核验入口的路径，场地内部步行距离未知",
+          "出发前通过正规渠道核对票量、预约和当日入场安排"
+        ],
+        "theme": "whats_on",
+        "museum_exhibit": true
+      },
+      "places": {
+        "core:p39": {
+          "place_id": "core:p39",
+          "name": "徐汇跑道公园",
+          "name_en": "Xuhui Runway Park",
+          "origin": "tracemate",
+          "core_poi_id": "p39",
+          "kind": "area",
+          "location": {
+            "lat": 31.168592,
+            "lng": 121.45773,
+            "coordinate_system": "GCJ02"
+          },
+          "entrance_name": null,
+          "entry": {
+            "lat": 31.168592,
+            "lng": 121.45773,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.168592,
+            "lng": 121.45773,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "tracemate_route_anchor",
+          "amap_poi_id": null,
+          "verified_at": "2026-12-11T07:13:29.020641+00:00",
+          "area_boundary": "unknown"
+        },
+        "core:p28": {
+          "place_id": "core:p28",
+          "name": "西岸美术馆",
+          "name_en": "West Bund Museum",
+          "origin": "tracemate",
+          "core_poi_id": "p28",
+          "kind": "point",
+          "location": {
+            "lat": 31.167682,
+            "lng": 121.463841,
+            "coordinate_system": "GCJ02"
+          },
+          "entrance_name": null,
+          "address": "龙腾大道2600号",
+          "provider_reported_name": null,
+          "entry": {
+            "lat": 31.167067,
+            "lng": 121.463512,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.167067,
+            "lng": 121.463512,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B0FFJGOAFY",
+          "verified_at": "2026-12-11T07:13:29.013563+00:00",
+          "area_boundary": null
+        },
+        "core:p42": {
+          "place_id": "core:p42",
+          "name": "徐汇滨江海事塔广场",
+          "name_en": "Xuhui Riverside Maritime Tower Plaza",
+          "origin": "tracemate",
+          "core_poi_id": "p42",
+          "kind": "area",
+          "location": {
+            "lat": 31.177546,
+            "lng": 121.4624,
+            "coordinate_system": "GCJ02"
+          },
+          "entrance_name": null,
+          "entry": {
+            "lat": 31.177546,
+            "lng": 121.4624,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.177546,
+            "lng": 121.4624,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "tracemate_route_anchor",
+          "amap_poi_id": null,
+          "verified_at": "2026-12-11T07:13:29.020674+00:00",
+          "area_boundary": "unknown"
+        },
+        "core:p43": {
+          "place_id": "core:p43",
+          "name": "北票码头塔吊",
+          "name_en": "Beipiao Wharf Cranes",
+          "origin": "tracemate",
+          "core_poi_id": "p43",
+          "kind": "point",
+          "location": {
+            "lat": 31.1819,
+            "lng": 121.464763,
+            "coordinate_system": "GCJ02"
+          },
+          "entrance_name": null,
+          "entry": {
+            "lat": 31.1819,
+            "lng": 121.464763,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.1819,
+            "lng": 121.464763,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "tracemate_route_anchor",
+          "amap_poi_id": null,
+          "verified_at": "2026-12-11T07:13:29.020703+00:00",
+          "area_boundary": null
+        }
+      },
+      "checked_at": "2026-12-11T08:59:26.523592+00:00",
+      "introduction": {
+        "zh": "从徐汇跑道公园走到西岸美术馆看计算艺术，再沿滨江辨认海事塔和北票码头塔吊的工业线条。",
+        "en": "Walk from the former runway to Computer Worlds at the West Bund Museum, then trace the shapes of the maritime tower and old wharf cranes along the river."
+      },
+      "description": {
+        "zh": "以“计算之形”为线索，把西岸的工业遗存当作一台巨大的机器来读：先看跑道公园里被重新编排的旧机场直线，再进西岸美术馆看算法、像素与数字工艺如何生成图像，出馆后沿龙腾大道向北，用海事塔广场的重复结构与北票码头塔吊的机械骨架对照展览中的网格与重复。全程沿江单向北上，以免费公共空间承接展览主题。",
+        "en": "Follow the former runway before entering the West Bund Museum’s Computer Worlds exhibition. Then take the visual language of the show outdoors: look for repeated forms and hard edges on the maritime tower plaza and at the old coal-wharf cranes."
+      },
+      "sources": {
+        "39c6c38cd4b61403": {
+          "url": "https://wbmshanghai.com/zh-hans/page/visit",
+          "title": "参观指南",
+          "published_on": null,
+          "retrieved_at": "2026-12-11T06:52:21.606215Z",
+          "channels": [
+            "manual_public"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "西岸数字艺术"
+          ],
+          "publisher_rank": 4
+        },
+        "ba65306c0b73c794": {
+          "url": "https://wbmshanghai.com/zh-hans/article/1830-article-computer-worlds",
+          "title": "计算万千世界",
+          "published_on": null,
+          "retrieved_at": "2026-12-11T06:52:08.144594Z",
+          "channels": [
+            "manual_public"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "西岸数字艺术"
+          ],
+          "publisher_rank": 4
+        },
+        "fc56c33f3c190719": {
+          "url": "https://wbmshanghai.com/zh-hans/exhibition/1615-event-computer-worlds",
+          "title": "计算万千世界",
+          "published_on": null,
+          "retrieved_at": "2026-12-11T06:52:08.338645Z",
+          "channels": [
+            "manual_public"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "西岸数字艺术"
+          ],
+          "publisher_rank": 4
+        }
+      },
+      "images": [
+        {
+          "src": "https://westbundmuseum-storage.event-lightning.com/OFFICIAL-WEBSITE/2026-08/%E4%B8%BB%E8%A7%86%E8%A7%89%E4%BD%9C%E5%93%81%E5%9B%BE-S5omeq-3ZBb9M.jpg?x-oss-process=image/resize,m_lfit,color_ffffff,limit_1,w_3000,h_1350/quality,q_95&itok=RTGu7IHf",
+          "source_url": "https://wbmshanghai.com/zh-hans/exhibition/1615-event-computer-worlds",
+          "alt": {
+            "zh": "西岸美术馆「计算万千世界」",
+            "en": "Computer Worlds at West Bund Museum"
+          },
+          "credit": {
+            "zh": "西岸美术馆／展览主视觉",
+            "en": "West Bund Museum / exhibition artwork"
+          },
+          "year": 2026,
+          "place_id": "core:p28"
+        },
+        {
+          "src": "https://westbundmuseum-storage.event-lightning.com/OFFICIAL-WEBSITE/inline-images/%E5%9B%BE%E7%89%871-f1IYTf.png",
+          "source_url": "https://wbmshanghai.com/zh-hans/article/1830-article-computer-worlds",
+          "alt": {
+            "zh": "《计算机城市》作品",
+            "en": "Computer City by Archigram"
+          },
+          "credit": {
+            "zh": "建筑电讯／蓬皮杜中心，Georges Méguerditchian",
+            "en": "Archigram / Centre Pompidou, Georges Méguerditchian"
+          },
+          "year": 2026
+        },
+        {
+          "src": "/assets/poi-images/p28.jpg",
+          "source_url": "https://wbmshanghai.com/zh-hans/page/visit",
+          "alt": {
+            "zh": "西岸美术馆建筑外观",
+            "en": "West Bund Museum exterior"
+          },
+          "credit": {
+            "zh": "TraceMate 地点图库",
+            "en": "TraceMate place photo collection"
+          }
+        }
+      ],
+      "admission_note": {
+        "zh": "按馆方展览票务及参观指南购票，团体导览另有预约规定。",
+        "en": "Check the museum’s exhibition tickets and visitor guide. Group tours follow separate booking rules."
+      },
+      "features": {
+        "zh": [
+          "依托蓬皮杜中心馆藏，展出近180件作品与档案文献",
+          "涵盖生成艺术、NFT、数据处理与3D打印物件",
+          "沿七个章节展开，包括“计算之形”“像素美学”“数字工艺”“流量与网络”“智能数据?”等",
+          "纳入万杨、林科、陆扬等中国艺术家创作",
+          "呈现赫伯特·弗兰克、薇拉·莫尔纳等经典馆藏与档案文献"
+        ],
+        "en": [
+          "See early digital works and the relationship between computation and artistic form."
+        ]
+      }
+    },
+    {
+      "id": "suzhou-creek-soil-exhibition-2026",
+      "subject": {
+        "id": "ee6590d8b7cb0a2b",
+        "name": "土生土长——土壤特展",
+        "name_en": null,
+        "category": "exhibition",
+        "district": "静安区",
+        "dates": {
+          "starts": "2026-11-07",
+          "ends": "2027-03-31"
+        },
+        "venue": {
+          "name": "上海自然博物馆",
+          "district": "静安区",
+          "address": "北京西路510号",
+          "kind": "point",
+          "entrance": null,
+          "junction": [],
+          "segment_endpoints": [],
+          "closed_through": null
+        },
+        "schedule": {
+          "weekly": [
+            {
+              "opens": "09:00",
+              "closes": "17:00",
+              "last_entry": "16:00",
+              "weekdays": [
+                "周一",
+                "周三",
+                "周四",
+                "周五",
+                "周六",
+                "周日"
+              ]
+            }
+          ],
+          "overrides": {}
+        },
+        "admission": {
+          "mode": "venue_ticket",
+          "note": "特展随博物馆门票入场；按馆方线上实名购票规则办理。",
+          "reservation": "check_availability"
+        },
+        "features": [
+          "五大板块，45件标本探索地下生物世界",
+          "13个互动展项",
+          "汇集15件土壤标本、30件土壤生物标本及9件动物模型",
+          "介绍土壤形成过程及土壤与文明、食物、健康的关系",
+          "展示土壤退化危机与保护利用"
+        ],
+        "citations": {
+          "venue": [
+            {
+              "source_id": "68c650014bc7602a",
+              "quote": "展馆\n上海自然博物馆\n地址\n上海市静安区北京西路510号\n展厅\nB2临展厅"
+            }
+          ],
+          "dates": [
+            {
+              "source_id": "68c650014bc7602a",
+              "quote": "2026年11月7日 - 2027年3月31日 9:00 - 17:00"
+            },
+            {
+              "source_id": "c454538d04d2d726",
+              "quote": "展期持续至2027年3月31日。"
+            }
+          ],
+          "hours": [
+            {
+              "source_id": "19062749511cd2cc",
+              "quote": "9:00-17:00(16:00停止入馆)(周二休馆,国定假日除外)"
+            }
+          ],
+          "admission": [
+            {
+              "source_id": "68c650014bc7602a",
+              "quote": "Free(需入馆门票)"
+            },
+            {
+              "source_id": "19062749511cd2cc",
+              "quote": "线上实名制购票和现场身份证检票"
+            }
+          ],
+          "features": [
+            {
+              "source_id": "c454538d04d2d726",
+              "quote": "展览设有五大板块,带你重新认识土壤,45件标本带你探索地下生物世界,还设有13个互动展项。"
+            },
+            {
+              "source_id": "68c650014bc7602a",
+              "quote": "本次展览汇集15件土壤标本、30件土壤生物标本及9件动物模型,配合13个互动展项,向公众介绍土壤形成过程,揭示土壤与文明、食物、健康的关系,展示土壤退化危机与保护利用。"
+            }
+          ],
+          "name": [
+            {
+              "source_id": "c454538d04d2d726",
+              "quote": "今天上午,“土生土长——土壤特展”在上海自然博物馆B2临展厅开幕。"
+            }
+          ]
+        },
+        "session_start": null,
+        "place_id": "amap:B00156NVZG"
+      },
+      "route": {
+        "event_id": "ee6590d8b7cb0a2b",
+        "district": "静安区",
+        "category": "exhibition",
+        "title_zh": "从苏州河岸到土壤深处",
+        "title_en": "From Suzhou Creek to the soil beneath",
+        "description": "以苏州河为开场：先在浙江路桥观察河岸与桥体，再沿光复路看四行仓库西墙的外部材质与岁月痕迹，把“城市地表如何被水、砖石与人改写”作为铺垫；随后经静安雕塑公园的公共绿地对照城市植被与铺装，最后进入上海自然博物馆“土生土长——土壤特展”，用45件标本与13个互动展项收束到地下生物世界。全程以免费街道与外部观赏点承接，馆内停留约65分钟。",
+        "nodes": [
+          {
+            "place_id": "amap:B0FFH4K395",
+            "role": "setting",
+            "experience": "站在桥面看苏州河水面与两岸驳岸，留意桥体钢架与河岸石材的接缝，记录水位痕迹与墙面深浅色差，作为“土层与城市地表”的第一组对照。",
+            "stay_min": 15,
+            "event_id": null,
+            "description": {
+              "zh": "站在桥面看苏州河水面与两岸驳岸，留意桥体钢架与河岸石材的接缝，记录水位痕迹与墙面深浅色差，作为“土层与城市地表”的第一组对照。",
+              "en": "Watch the water and compare its banks from Zhejiang Road Bridge."
+            }
+          },
+          {
+            "place_id": "amap:B0GKOS77AU",
+            "role": "transition",
+            "experience": "沿光复路走到纪念馆外部，只看西墙与沿街立面：数一数弹孔状斑驳与后期修补的色块，比较砖、混凝土与涂层的质感差异，不进入馆内。",
+            "stay_min": 20,
+            "event_id": null,
+            "description": {
+              "zh": "沿光复路走到纪念馆外部，只看西墙与沿街立面：数一数弹孔状斑驳与后期修补的色块，比较砖、混凝土与涂层的质感差异，不进入馆内。",
+              "en": "Pause outside Sihang Warehouse to read the site’s industrial and historical layers."
+            }
+          },
+          {
+            "place_id": "amap:B00155KKCG",
+            "role": "transition",
+            "experience": "在公园公共区域观察草坡、树池与硬质铺装的交界，找一处裸土或树根隆起处，记录植被覆盖与土壤裸露的分布，为展览中的“土壤形成”做现场预演。",
+            "stay_min": 20,
+            "event_id": null,
+            "description": {
+              "zh": "在公园公共区域观察草坡、树池与硬质铺装的交界，找一处裸土或树根隆起处，记录植被覆盖与土壤裸露的分布，为展览中的“土壤形成”做现场预演。",
+              "en": "Cross the sculpture park and watch the ground surface change."
+            }
+          },
+          {
+            "place_id": "amap:B00156NVZG",
+            "role": "event_anchor",
+            "experience": "进入“土生土长——土壤特展”，按五大板块顺序看15件土壤标本与30件土壤生物标本，挑3个互动展项动手操作，重点对照土壤与食物、健康的关系及退化危机部分。门票与实名购票按馆方规则办理，开放时间以馆方公布为准。",
+            "stay_min": 65,
+            "event_id": "ee6590d8b7cb0a2b",
+            "description": {
+              "zh": "进入“土生土长——土壤特展”，按五大板块顺序看15件土壤标本与30件土壤生物标本，挑3个互动展项动手操作，重点对照土壤与食物、健康的关系及退化危机部分。门票与实名购票按馆方规则办理，开放时间以馆方公布为准。",
+              "en": "Explore the soil exhibition and look for connections to the material city just walked through."
+            }
+          }
+        ],
+        "legs": [
+          {
+            "status": "verified",
+            "minutes": 8.28,
+            "distance_m": 621.0,
+            "polyline": [
+              [121.476554, 31.241432],
+              [121.476584, 31.241806],
+              [121.476285, 31.241849],
+              [121.475938, 31.241849],
+              [121.475707, 31.241819],
+              [121.475499, 31.241806],
+              [121.474978, 31.241784],
+              [121.47477, 31.241758],
+              [121.474688, 31.24174],
+              [121.474618, 31.241727],
+              [121.474431, 31.241693],
+              [121.474201, 31.241615],
+              [121.473628, 31.241372],
+              [121.47322, 31.241181],
+              [121.473103, 31.241115],
+              [121.472743, 31.240911],
+              [121.472227, 31.240629],
+              [121.47214, 31.240582],
+              [121.471832, 31.240434],
+              [121.471827, 31.24043],
+              [121.47168, 31.240747],
+              [121.471675, 31.240747],
+              [121.471406, 31.24066],
+              [121.471224, 31.240608],
+              [121.471107, 31.24059]
+            ],
+            "roads": [
+              "浙江北路",
+              "北苏州路",
+              "西藏北路辅路",
+              "国庆路"
+            ],
+            "retrieved_at": "2026-12-11T07:00:51.999033+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.241434,
+              "lng": 121.476553,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.240588,
+              "lng": 121.471105,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFH4K395",
+            "to_place_id": "amap:B0GKOS77AU",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 22.45,
+            "distance_m": 1684.0,
+            "polyline": [
+              [121.471102, 31.240586],
+              [121.470864, 31.240577],
+              [121.470525, 31.240569],
+              [121.470286, 31.240569],
+              [121.470069, 31.240573],
+              [121.469922, 31.240582],
+              [121.469809, 31.240616],
+              [121.469701, 31.240612],
+              [121.469518, 31.240603],
+              [121.469323, 31.240608],
+              [121.469123, 31.240629],
+              [121.468971, 31.240673],
+              [121.468776, 31.240786],
+              [121.468433, 31.241098],
+              [121.468273, 31.241198],
+              [121.46809, 31.241276],
+              [121.467934, 31.241293],
+              [121.467639, 31.241272],
+              [121.467635, 31.241267],
+              [121.4677, 31.241033],
+              [121.467713, 31.240842],
+              [121.467713, 31.240738],
+              [121.467691, 31.24056],
+              [121.46763, 31.240378],
+              [121.467622, 31.240373],
+              [121.467682, 31.240178],
+              [121.467682, 31.240174],
+              [121.467639, 31.240022],
+              [121.467522, 31.239731],
+              [121.467517, 31.239727],
+              [121.4674, 31.239466],
+              [121.467192, 31.239375],
+              [121.467187, 31.239371],
+              [121.467092, 31.239375],
+              [121.466927, 31.239358],
+              [121.466771, 31.239314],
+              [121.466593, 31.239236],
+              [121.466337, 31.239093],
+              [121.466332, 31.239089],
+              [121.466311, 31.239054],
+              [121.466085, 31.238924],
+              [121.46602, 31.238876],
+              [121.465742, 31.238728],
+              [121.465569, 31.238646],
+              [121.465456, 31.238589],
+              [121.465265, 31.23852],
+              [121.464844, 31.23842],
+              [121.464839, 31.23842],
+              [121.464453, 31.238329],
+              [121.464275, 31.238286],
+              [121.46408, 31.238247],
+              [121.463451, 31.238082],
+              [121.463151, 31.237964],
+              [121.462878, 31.237834],
+              [121.462465, 31.237643],
+              [121.462135, 31.237487],
+              [121.461806, 31.237296],
+              [121.461736, 31.237244],
+              [121.461706, 31.237222],
+              [121.461454, 31.237031],
+              [121.461228, 31.236836],
+              [121.46102, 31.236706],
+              [121.460486, 31.236293],
+              [121.460438, 31.23622],
+              [121.460286, 31.235972],
+              [121.460195, 31.235773],
+              [121.460191, 31.235768],
+              [121.460373, 31.235408],
+              [121.460421, 31.235304],
+              [121.460564, 31.234965],
+              [121.460621, 31.234831],
+              [121.460612, 31.234705],
+              [121.460716, 31.23447],
+              [121.460877, 31.234132],
+              [121.460898, 31.23408],
+              [121.460968, 31.233924],
+              [121.461094, 31.23365],
+              [121.461224, 31.233333],
+              [121.461337, 31.233073]
+            ],
+            "roads": [
+              "国庆路",
+              "乌镇路",
+              "新闸路",
+              "新闸路",
+              "石门二路"
+            ],
+            "retrieved_at": "2026-12-11T07:00:52.469806+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.240588,
+              "lng": 121.471105,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.233071,
+              "lng": 121.461337,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0GKOS77AU",
+            "to_place_id": "amap:B00155KKCG",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 6.02,
+            "distance_m": 451.0,
+            "polyline": [
+              [121.461337, 31.233069],
+              [121.461228, 31.233329],
+              [121.461098, 31.233646],
+              [121.460972, 31.233919],
+              [121.460903, 31.234076],
+              [121.460881, 31.234128],
+              [121.46072, 31.234466],
+              [121.460612, 31.234701],
+              [121.460608, 31.234701],
+              [121.461163, 31.234857],
+              [121.461332, 31.234918],
+              [121.461528, 31.235048],
+              [121.461758, 31.2352],
+              [121.462292, 31.235586],
+              [121.462331, 31.235616],
+              [121.462504, 31.235712],
+              [121.462839, 31.235846],
+              [121.462982, 31.235894]
+            ],
+            "roads": [
+              "石门二路",
+              "山海关路"
+            ],
+            "retrieved_at": "2026-12-11T07:00:52.907257+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.233071,
+              "lng": 121.461337,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.235898,
+              "lng": 121.462981,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B00155KKCG",
+            "to_place_id": "amap:B00156NVZG",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          }
+        ],
+        "walking_distance_m": 2756,
+        "walking_minutes": 36.8,
+        "stay_minutes": 120,
+        "exterior_stay_minutes_shortened": 0,
+        "experience_minutes": 157,
+        "queue_minutes": null,
+        "valid_from": "2026-12-12",
+        "valid_through": "2026-12-24",
+        "experience_slots": [
+          {
+            "date": "2026-12-12",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-13",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-14",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-16",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-17",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-18",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-19",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-20",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-21",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-23",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          },
+          {
+            "date": "2026-12-24",
+            "start_earliest": "07:28",
+            "start_latest": "14:23",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "15:02",
+            "suggested_finish": "16:07",
+            "event_opens": "09:00",
+            "event_closes": "17:00",
+            "event_last_entry": "16:00"
+          }
+        ],
+        "source_ids": [
+          "19062749511cd2cc",
+          "68c650014bc7602a",
+          "c454538d04d2d726"
+        ],
+        "score": {
+          "components": {
+            "T": {
+              "value": 82,
+              "basis": "特展2026-11-07开幕、展至2027-03-31，属近期新开幕且跨冬春季，适合当季安排。"
+            },
+            "W": {
+              "value": 85.0,
+              "basis": "河岸—仓库外墙—城市绿地—土壤展层层递进，单向由东向西收束，主题连贯且含外部观赏点探索。",
+              "editorial_value": 78,
+              "measured_basis": {
+                "distance_m": 2756,
+                "experience_minutes": 157,
+                "longest_leg_m": 1684.0
+              }
+            },
+            "A": {
+              "value": 80,
+              "basis": "活动证据含45件标本、13个互动展项与五大板块，主题明确；前三站为免费公开街道与公园公共区域。"
+            },
+            "E": {
+              "value": 74,
+              "basis": "特展有明确起止日期且随馆门票入场，展期结束后体验不可复制；票量与排队时间无法保证。"
+            }
+          },
+          "total": 81.2
+        },
+        "limitations": [
+          "活动现场排队时间未知",
+          "其他停靠点按公开可达的外部空间安排",
+          "已计入到达核验入口的路径，场地内部步行距离未知",
+          "出发前通过正规渠道核对票量、预约和当日入场安排"
+        ],
+        "theme": "whats_on",
+        "museum_exhibit": true
+      },
+      "places": {
+        "amap:B0FFH4K395": {
+          "place_id": "amap:B0FFH4K395",
+          "name": "浙江路桥",
+          "name_en": "Zhejiang Road Bridge",
+          "kind": "point",
+          "origin": "amap",
+          "address": "黄浦区",
+          "location": {
+            "lat": 31.241434,
+            "lng": 121.476553,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.241434,
+            "lng": 121.476553,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.241434,
+            "lng": 121.476553,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "amap_walking_arrival_with_unique_identity",
+          "amap_poi_id": "B0FFH4K395",
+          "verified_at": "2026-12-11T07:13:29.338562+00:00",
+          "area_boundary": null
+        },
+        "amap:B0GKOS77AU": {
+          "place_id": "amap:B0GKOS77AU",
+          "name": "上海四行仓库抗战纪念馆",
+          "name_en": "Shanghai Sihang Warehouse Memorial",
+          "kind": "point",
+          "origin": "amap",
+          "address": "光复路21号(曲阜路地铁站2号口步行300米)",
+          "location": {
+            "lat": 31.24034,
+            "lng": 121.471104,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.240588,
+            "lng": 121.471105,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.240588,
+            "lng": 121.471105,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B0GKOS77AU",
+          "verified_at": "2026-12-11T07:13:29.338666+00:00",
+          "area_boundary": null
+        },
+        "amap:B00155KKCG": {
+          "place_id": "amap:B00155KKCG",
+          "name": "静安雕塑公园",
+          "name_en": "Jing’an Sculpture Park",
+          "kind": "area",
+          "origin": "amap",
+          "address": "石门二路128号(近北京西路)(自然博物馆地铁站1号口旁)",
+          "location": {
+            "lat": 31.234819,
+            "lng": 121.463871,
+            "coordinate_system": "GCJ02"
+          },
+          "entry": {
+            "lat": 31.233071,
+            "lng": 121.461337,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.233071,
+            "lng": 121.461337,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B00155KKCG",
+          "verified_at": "2026-12-11T07:13:29.338755+00:00",
+          "area_boundary": "unknown"
+        },
+        "amap:B00156NVZG": {
+          "place_id": "amap:B00156NVZG",
+          "name": "上海自然博物馆",
+          "name_en": "Shanghai Natural History Museum",
+          "kind": "point",
+          "origin": "amap",
+          "address": "北京西路510号",
+          "location": {
+            "lat": 31.235021,
+            "lng": 121.462672,
+            "coordinate_system": "GCJ02"
+          },
+          "entrance_name": null,
+          "provider_reported_name": null,
+          "entry": {
+            "lat": 31.235898,
+            "lng": 121.462981,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.235898,
+            "lng": 121.462981,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B00156NVZG",
+          "verified_at": "2026-12-11T07:13:29.332522+00:00",
+          "area_boundary": null
+        }
+      },
+      "checked_at": "2026-12-11T09:00:03.340265+00:00",
+      "introduction": {
+        "zh": "沿苏州河经过工业遗存和雕塑公园，走进上海自然博物馆，看看脚下的泥土如何成为一场展览。",
+        "en": "Trace Suzhou Creek’s built history before heading to the Shanghai Natural History Museum for an exhibition on soil."
+      },
+      "description": {
+        "zh": "以苏州河为开场：先在浙江路桥观察河岸与桥体，再沿光复路看四行仓库西墙的外部材质与岁月痕迹，把“城市地表如何被水、砖石与人改写”作为铺垫；随后经静安雕塑公园的公共绿地对照城市植被与铺装，最后进入上海自然博物馆“土生土长——土壤特展”，用45件标本与13个互动展项收束到地下生物世界。全程以免费街道与外部观赏点承接，馆内停留约65分钟。",
+        "en": "Start on Zhejiang Road Bridge and follow Suzhou Creek past Sihang Warehouse. The route turns through the sculpture park to the Natural History Museum. The exhibition is a chance to connect what lies beneath the city to the riverbanks, buildings and surfaces you just crossed."
+      },
+      "sources": {
+        "19062749511cd2cc": {
+          "url": "https://www.snhm.org.cn/cgfw/cgzx.htm",
+          "title": "主题教育活动预约",
+          "published_on": null,
+          "retrieved_at": "2026-12-11T06:59:27.939708Z",
+          "channels": [
+            "manual_public"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "静安自然科普"
+          ],
+          "publisher_rank": 4
+        },
+        "68c650014bc7602a": {
+          "url": "https://art.idai.ly/events/dzymh7g",
+          "title": "土生土长：上海自然博物馆土壤特展",
+          "published_on": null,
+          "retrieved_at": "2026-12-11T06:53:13.233284Z",
+          "channels": [
+            "manual_public"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "静安自然科普"
+          ],
+          "publisher_rank": 2
+        },
+        "c454538d04d2d726": {
+          "url": "https://paper.xinmin.cn/html/xmwb/2026-11-07/7/251668.html",
+          "title": "上海自然博物馆举办“土壤特展”",
+          "published_on": "2026-11-07",
+          "retrieved_at": "2026-12-11T06:52:59.408907Z",
+          "channels": [
+            "manual_public"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "静安自然科普"
+          ],
+          "publisher_rank": 2
+        }
+      },
+      "images": [
+        {
+          "src": "https://img1.xinmin.cn/xmwb/2026-11-07/71107_p9.jpg",
+          "source_url": "https://paper.xinmin.cn/html/xmwb/2026-11-07/7/251668.html",
+          "alt": {
+            "zh": "上海自然博物馆土壤特展现场",
+            "en": "Soil exhibition visitors at Shanghai Natural History Museum"
+          },
+          "credit": {
+            "zh": "新民晚报",
+            "en": "Xinmin Evening News"
+          },
+          "year": 2026,
+          "place_id": "amap:B00156NVZG"
+        },
+        {
+          "src": "https://imgpai.thepaper.cn/pphimage/20261108/a30a892f-20e4-41ed-bb7e-ab78a95a62ce.jpg",
+          "source_url": "https://www.thepaper.cn/newsDetail_forward_34434052",
+          "alt": {
+            "zh": "土壤特展入口通道",
+            "en": "The passage into the soil exhibition"
+          },
+          "credit": {
+            "zh": "上海自然博物馆／澎湃政务",
+            "en": "Shanghai Natural History Museum / The Paper"
+          },
+          "year": 2026
+        },
+        {
+          "src": "https://imgpai.thepaper.cn/pphimage/20261108/8b9a8738-ac5d-4ecb-8a2b-78b90e6797d2.jpg",
+          "source_url": "https://www.thepaper.cn/newsDetail_forward_34434052",
+          "alt": {
+            "zh": "土壤特展内的分层图示",
+            "en": "A display explaining layers of soil"
+          },
+          "credit": {
+            "zh": "上海自然博物馆／澎湃政务",
+            "en": "Shanghai Natural History Museum / The Paper"
+          },
+          "year": 2026
+        },
+        {
+          "src": "https://imgpai.thepaper.cn/pphimage/20261108/8345de05-96f1-4641-baca-64ccf0a24a17.jpg",
+          "source_url": "https://www.thepaper.cn/newsDetail_forward_34434052",
+          "alt": {
+            "zh": "土壤剖面展示与观众",
+            "en": "Visitors beside a large soil profile in the exhibition"
+          },
+          "credit": {
+            "zh": "上海自然博物馆／澎湃政务",
+            "en": "Shanghai Natural History Museum / The Paper"
+          },
+          "year": 2026
+        }
+      ],
+      "admission_note": {
+        "zh": "按上海自然博物馆参观须知购票；部分馆内活动需另行预约。",
+        "en": "Follow the Shanghai Natural History Museum ticketing guide. Some museum activities require separate booking."
+      },
+      "features": {
+        "zh": [
+          "五大板块，45件标本探索地下生物世界",
+          "13个互动展项",
+          "汇集15件土壤标本、30件土壤生物标本及9件动物模型",
+          "介绍土壤形成过程及土壤与文明、食物、健康的关系",
+          "展示土壤退化危机与保护利用"
+        ],
+        "en": [
+          "Look closely at forest floors, soil layers and the organisms that sustain them."
+        ]
+      }
+    },
+    {
+      "id": "guilin-park-autumn-colour-2026",
+      "subject": {
+        "id": "8c789ecc89694b01",
+        "name": "桂林公园色叶（百年银杏、百年黄连木、鸡爪槭）",
+        "district": "徐汇区",
+        "landscape": "江南园林色叶：银杏金黄、黄连木暖红、鸡爪槭红绿过渡",
+        "state": "viewable",
+        "observed_on": "2026-12-09",
+        "venue": {
+          "name": "桂林公园",
+          "district": "徐汇区",
+          "address": null,
+          "kind": "area",
+          "entrance": null,
+          "junction": [],
+          "segment_endpoints": [],
+          "closed_through": null
+        },
+        "scheduling_basis": "published_hours",
+        "schedule": {
+          "weekly": [
+            {
+              "opens": "05:00",
+              "closes": "21:00",
+              "last_entry": null,
+              "weekdays": [
+                "周一",
+                "周二",
+                "周三",
+                "周四",
+                "周五",
+                "周六",
+                "周日"
+              ]
+            }
+          ],
+          "overrides": {}
+        },
+        "admission": {
+          "mode": "free",
+          "note": "免费开放，无需预约",
+          "reservation": "not_required"
+        },
+        "valid_from": "2026-12-11",
+        "valid_through": "2026-12-15",
+        "citations": {
+          "venue": [
+            {
+              "source_id": "0feee9575e4122c7",
+              "quote": "桂林公园 江南园林里的色叶“接棒” 桂花落尽,色叶登场。在桂林公园,古典的白墙黛瓦与绚烂的彩叶相映成趣"
+            },
+            {
+              "source_id": "6a98b2e0a4dd570f",
+              "quote": "百年黄连木(西北门附近):羽状复叶层叠铺展,向阳处暖红,背阴处留青,一树之间冷暖交织。"
+            }
+          ],
+          "observation": [
+            {
+              "source_id": "6a98b2e0a4dd570f",
+              "quote": "园内的鸡爪槭、银杏、黄连木、乌桕、三角枫等树种已陆续换装,整体观赏期预计持续至12月中旬。二道门附近的百年银杏、百年黄连木目前也已进入最佳观赏期。"
+            }
+          ],
+          "hours": [
+            {
+              "source_id": "0feee9575e4122c7",
+              "quote": "游园信息 地址:桂林路128号 开放时间:5:00—21:00"
+            },
+            {
+              "source_id": "93c5a226f46157dd",
+              "quote": "公园开放时间:5:00-21:00(全新夜游时段)"
+            }
+          ],
+          "admission": [
+            {
+              "source_id": "93c5a226f46157dd",
+              "quote": "门票:免费开放,无需预约"
+            }
+          ]
+        },
+        "place_id": "amap:B00155L0UC"
+      },
+      "route": {
+        "event_id": null,
+        "seasonal_anchor_id": "8c789ecc89694b01",
+        "theme": "seasonal",
+        "district": "徐汇区",
+        "category": "seasonal",
+        "museum_exhibit": false,
+        "title_zh": "桂林公园的秋色与漕河泾街巷",
+        "title_en": "Guilin Park autumn colour and Caohejing streets",
+        "description": "从康健路的社区文化空间穿过冠生园路，在桂林公园看银杏、黄连木和鸡爪槭，最后走到上师大校门外。",
+        "nodes": [
+          {
+            "place_id": "amap:B00155CIV2",
+            "role": "setting",
+            "experience": "在康健路135号的社区文化活动中心外停一停，看看沿街生活如何围绕这个邻里文化空间展开。",
+            "stay_min": 10,
+            "urban_companion": true,
+            "event_id": null,
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "在康健路135号的社区文化活动中心外停一停，看看沿街生活如何围绕这个邻里文化空间展开。",
+              "en": "Pause outside the community centre on Kangjian Road and see where neighbourhood life gathers."
+            }
+          },
+          {
+            "place_id": "amap:B00155PU9S:liuzhou-guilin",
+            "role": "transition",
+            "experience": "从柳州路沿冠生园路向西，留意街道逐渐从社区店面过渡到桂林路边的树荫。",
+            "stay_min": 5,
+            "urban_companion": true,
+            "event_id": null,
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "从柳州路沿冠生园路向西，留意街道逐渐从社区店面过渡到桂林路边的树荫。",
+              "en": "Take Guanshengyuan Road west from Liuzhou Road, leaving the shopfronts for the trees of Guilin Road."
+            }
+          },
+          {
+            "place_id": "amap:B00155L0UC",
+            "role": "seasonal_anchor",
+            "experience": "在桂林公园核验入口进园，沿开放园路辨认三种秋色：银杏的金黄、黄连木的暖红和鸡爪槭的层次。",
+            "stay_min": 40,
+            "urban_companion": false,
+            "event_id": null,
+            "seasonal_anchor_id": "8c789ecc89694b01",
+            "description": {
+              "zh": "在桂林公园核验入口进园，沿开放园路辨认三种秋色：银杏的金黄、黄连木的暖红和鸡爪槭的层次。",
+              "en": "Enter through the mapped park entrance and look for the gold ginkgo, red pistache and layered maple colours."
+            }
+          },
+          {
+            "place_id": "amap:B00155MMFN",
+            "role": "closing",
+            "experience": "沿桂林路走到上师大校门外。从公共人行道看校园与街巷的交界，回想一路从社区到园林的尺度变化。",
+            "stay_min": 8,
+            "urban_companion": true,
+            "event_id": null,
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "沿桂林路走到上师大校门外。从公共人行道看校园与街巷的交界，回想一路从社区到园林的尺度变化。",
+              "en": "Finish at the university gates on Guilin Road and compare the scale of the campus, streets and garden."
+            }
+          }
+        ],
+        "legs": [
+          {
+            "status": "verified",
+            "minutes": 3.75,
+            "distance_m": 281.0,
+            "polyline": [
+              [121.425799, 31.165434],
+              [121.425803, 31.165399],
+              [121.425803, 31.165395],
+              [121.42533, 31.165339],
+              [121.425326, 31.165334],
+              [121.425339, 31.165169],
+              [121.425369, 31.164722],
+              [121.425382, 31.164583],
+              [121.425499, 31.163242],
+              [121.425499, 31.163238]
+            ],
+            "roads": [
+              "康健路",
+              "柳州路"
+            ],
+            "steps": [
+              {
+                "instruction": "向南步行4米右转",
+                "road": null,
+                "distance_m": 4.0,
+                "duration_s": 3.0,
+                "polyline": [
+                  [121.425799, 31.165434],
+                  [121.425803, 31.165399]
+                ]
+              },
+              {
+                "instruction": "沿康健路向西步行46米左转",
+                "road": "康健路",
+                "distance_m": 46.0,
+                "duration_s": 37.0,
+                "polyline": [
+                  [121.425803, 31.165395],
+                  [121.42533, 31.165339]
+                ]
+              },
+              {
+                "instruction": "沿柳州路步行231米到达目的地",
+                "road": "柳州路",
+                "distance_m": 231.0,
+                "duration_s": 185.0,
+                "polyline": [
+                  [121.425326, 31.165334],
+                  [121.425339, 31.165169],
+                  [121.425369, 31.164722],
+                  [121.425382, 31.164583],
+                  [121.425499, 31.163242],
+                  [121.425499, 31.163238]
+                ]
+              }
+            ],
+            "retrieved_at": "2026-12-11T09:07:06.216738+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.165437,
+              "lng": 121.425803,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.163237,
+              "lng": 121.4255,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B00155CIV2",
+            "to_place_id": "amap:B00155PU9S:liuzhou-guilin",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "kind": "segment",
+            "status": "verified",
+            "minutes": 7.77,
+            "distance_m": 583.0,
+            "polyline": [
+              [121.425499, 31.163234],
+              [121.425499, 31.163238],
+              [121.424809, 31.163216],
+              [121.424023, 31.163168],
+              [121.423624, 31.163147],
+              [121.423511, 31.163134],
+              [121.422869, 31.16306],
+              [121.422478, 31.163016],
+              [121.421658, 31.162938],
+              [121.420898, 31.162839],
+              [121.420859, 31.162834],
+              [121.420456, 31.162826],
+              [121.41987, 31.162813],
+              [121.419405, 31.162752],
+              [121.419401, 31.162752]
+            ],
+            "roads": [
+              "冠生园路"
+            ],
+            "steps": [
+              {
+                "instruction": "沿冠生园路向西步行583米到达目的地",
+                "road": "冠生园路",
+                "distance_m": 583.0,
+                "duration_s": 466.0,
+                "polyline": [
+                  [121.425499, 31.163234],
+                  [121.425499, 31.163238],
+                  [121.424809, 31.163216],
+                  [121.424023, 31.163168],
+                  [121.423624, 31.163147],
+                  [121.423511, 31.163134],
+                  [121.422869, 31.16306],
+                  [121.422478, 31.163016],
+                  [121.421658, 31.162938],
+                  [121.420898, 31.162839],
+                  [121.420859, 31.162834],
+                  [121.420456, 31.162826],
+                  [121.41987, 31.162813],
+                  [121.419405, 31.162752],
+                  [121.419401, 31.162752]
+                ]
+              }
+            ],
+            "retrieved_at": "2026-12-11T09:07:05.682247+00:00",
+            "origin": {
+              "lat": 31.163237,
+              "lng": 121.4255,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.16275,
+              "lng": 121.419399,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B00155PU9S:liuzhou-guilin",
+            "to_place_id": "amap:B00155PU9S:liuzhou-guilin",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 3.37,
+            "distance_m": 252.0,
+            "polyline": [
+              [121.419397, 31.162747],
+              [121.419306, 31.162739],
+              [121.419301, 31.162734],
+              [121.419201, 31.163416],
+              [121.419093, 31.164084],
+              [121.419028, 31.16451],
+              [121.419023, 31.16451],
+              [121.41875, 31.164423],
+              [121.418646, 31.164401],
+              [121.418641, 31.164397],
+              [121.418615, 31.164462]
+            ],
+            "roads": [
+              "冠生园路",
+              "桂林路",
+              "康健路"
+            ],
+            "steps": [
+              {
+                "instruction": "沿冠生园路步行9米右转",
+                "road": "冠生园路",
+                "distance_m": 9.0,
+                "duration_s": 7.0,
+                "polyline": [
+                  [121.419397, 31.162747],
+                  [121.419306, 31.162739]
+                ]
+              },
+              {
+                "instruction": "沿桂林路向北步行198米左转",
+                "road": "桂林路",
+                "distance_m": 198.0,
+                "duration_s": 158.0,
+                "polyline": [
+                  [121.419301, 31.162734],
+                  [121.419201, 31.163416],
+                  [121.419093, 31.164084],
+                  [121.419028, 31.16451]
+                ]
+              },
+              {
+                "instruction": "沿康健路向西步行38米右转",
+                "road": "康健路",
+                "distance_m": 38.0,
+                "duration_s": 30.0,
+                "polyline": [
+                  [121.419023, 31.16451],
+                  [121.41875, 31.164423],
+                  [121.418646, 31.164401]
+                ]
+              },
+              {
+                "instruction": "向北步行7米到达目的地",
+                "road": null,
+                "distance_m": 7.0,
+                "duration_s": 6.0,
+                "polyline": [
+                  [121.418641, 31.164397],
+                  [121.418615, 31.164462]
+                ]
+              }
+            ],
+            "retrieved_at": "2026-12-11T09:07:06.717218+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.16275,
+              "lng": 121.419399,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.164463,
+              "lng": 121.418611,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B00155PU9S:liuzhou-guilin",
+            "to_place_id": "amap:B00155L0UC",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          },
+          {
+            "status": "verified",
+            "minutes": 5.2,
+            "distance_m": 390.0,
+            "polyline": [
+              [121.418611, 31.164462],
+              [121.418641, 31.164401],
+              [121.418746, 31.164418],
+              [121.419023, 31.16451],
+              [121.419089, 31.164089],
+              [121.419197, 31.16342],
+              [121.419301, 31.162739],
+              [121.419501, 31.161584],
+              [121.419501, 31.16158],
+              [121.419323, 31.161554],
+              [121.419319, 31.161554]
+            ],
+            "roads": [
+              "康健路",
+              "桂林路",
+              "学思西路"
+            ],
+            "steps": [
+              {
+                "instruction": "沿康健路向东步行45米右转",
+                "road": "康健路",
+                "distance_m": 45.0,
+                "duration_s": 36.0,
+                "polyline": [
+                  [121.418611, 31.164462],
+                  [121.418641, 31.164401],
+                  [121.418746, 31.164418],
+                  [121.419023, 31.16451]
+                ]
+              },
+              {
+                "instruction": "沿桂林路向南步行327米右转",
+                "road": "桂林路",
+                "distance_m": 327.0,
+                "duration_s": 262.0,
+                "polyline": [
+                  [121.419023, 31.16451],
+                  [121.419089, 31.164089],
+                  [121.419197, 31.16342],
+                  [121.419301, 31.162739],
+                  [121.419501, 31.161584]
+                ]
+              },
+              {
+                "instruction": "沿学思西路向西步行18米到达目的地",
+                "road": "学思西路",
+                "distance_m": 18.0,
+                "duration_s": 14.0,
+                "polyline": [
+                  [121.419501, 31.16158],
+                  [121.419323, 31.161554],
+                  [121.419319, 31.161554]
+                ]
+              }
+            ],
+            "retrieved_at": "2026-12-11T09:07:07.194916+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.164463,
+              "lng": 121.418611,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.161552,
+              "lng": 121.419318,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B00155L0UC",
+            "to_place_id": "amap:B00155MMFN",
+            "provider": "amap",
+            "coordinate_system": "GCJ02"
+          }
+        ],
+        "walking_distance_m": 1506,
+        "walking_minutes": 20.1,
+        "stay_minutes": 63,
+        "exterior_stay_minutes_shortened": 0,
+        "experience_minutes": 84,
+        "queue_minutes": null,
+        "valid_from": "2026-12-12",
+        "valid_through": "2026-12-15",
+        "experience_slots": [
+          {
+            "date": "2026-12-12",
+            "start_earliest": "07:00",
+            "start_latest": "15:36",
+            "suggested_start": "13:40",
+            "expected_event_arrival": "14:10",
+            "suggested_finish": "15:04",
+            "event_opens": "05:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-13",
+            "start_earliest": "07:00",
+            "start_latest": "15:36",
+            "suggested_start": "13:40",
+            "expected_event_arrival": "14:10",
+            "suggested_finish": "15:04",
+            "event_opens": "05:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-14",
+            "start_earliest": "07:00",
+            "start_latest": "15:36",
+            "suggested_start": "13:40",
+            "expected_event_arrival": "14:10",
+            "suggested_finish": "15:04",
+            "event_opens": "05:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-15",
+            "start_earliest": "07:00",
+            "start_latest": "15:36",
+            "suggested_start": "13:40",
+            "expected_event_arrival": "14:10",
+            "suggested_finish": "15:04",
+            "event_opens": "05:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          }
+        ],
+        "source_ids": [
+          "0feee9575e4122c7",
+          "6a98b2e0a4dd570f",
+          "93c5a226f46157dd"
+        ],
+        "score": {
+          "components": {
+            "T": {
+              "value": 87,
+              "basis": "12月9日发布的实况记录了桂林公园多种色叶树种的变化。"
+            },
+            "W": {
+              "value": 91.0,
+              "basis": "社区文化场所、冠生园路公共街段、桂林公园和校门外步行连接。",
+              "editorial_value": 85,
+              "measured_basis": {
+                "distance_m": 1506,
+                "experience_minutes": 84,
+                "longest_leg_m": 583.0
+              }
+            },
+            "A": {
+              "value": 89,
+              "basis": "园林古树色叶与社区文化空间、街巷、校园公共外缘形成对照。"
+            },
+            "E": {
+              "value": 84,
+              "basis": "以近期色叶实况为限，冬季落叶后重新核验。"
+            }
+          },
+          "total": 88.25
+        },
+        "limitations": [
+          "其他停靠点按公开可达的外部空间安排",
+          "景观状态来自近期实况，变化后需要再次复核",
+          "已计入到达核验入口的路径，场地内部步行距离未知"
+        ]
+      },
+      "places": {
+        "amap:B00155CIV2": {
+          "place_id": "amap:B00155CIV2",
+          "name": "漕河泾社区文化活动中心",
+          "name_en": "Caohejing Community Cultural Centre",
+          "kind": "point",
+          "origin": "amap",
+          "address": "康健路135号康健大楼C座",
+          "location": {
+            "lat": 31.165854,
+            "lng": 121.425759,
+            "coordinate_system": "GCJ02"
+          },
+          "urban_companion": true,
+          "entry": {
+            "lat": 31.165437,
+            "lng": 121.425803,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.165437,
+            "lng": 121.425803,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B00155CIV2",
+          "verified_at": "2026-12-11T09:07:05.683149+00:00",
+          "area_boundary": null
+        },
+        "amap:B00155PU9S:liuzhou-guilin": {
+          "place_id": "amap:B00155PU9S:liuzhou-guilin",
+          "name": "冠生园路",
+          "name_en": "Guanshengyuan Road",
+          "origin": "amap",
+          "kind": "segment",
+          "address": "柳州路至桂林路",
+          "location": {
+            "lat": 31.163237,
+            "lng": 121.4255,
+            "coordinate_system": "GCJ02"
+          },
+          "urban_companion": true,
+          "entry": {
+            "lat": 31.163237,
+            "lng": 121.4255,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.16275,
+            "lng": 121.419399,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "amap_verified_segment",
+          "amap_poi_id": null,
+          "verified_at": "2026-12-11T09:07:05.682342+00:00",
+          "area_boundary": null
+        },
+        "amap:B00155L0UC": {
+          "place_id": "amap:B00155L0UC",
+          "name": "桂林公园",
+          "name_en": "Guilin Park",
+          "kind": "area",
+          "origin": "amap",
+          "address": "漕宝路188号(桂林公园地铁站5号口步行100米)",
+          "location": {
+            "lat": 31.16532,
+            "lng": 121.417929,
+            "coordinate_system": "GCJ02"
+          },
+          "entrance_name": null,
+          "provider_reported_name": null,
+          "entry": {
+            "lat": 31.164463,
+            "lng": 121.418611,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.164463,
+            "lng": 121.418611,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": null,
+          "verified_at": "2026-12-11T09:07:04.601739+00:00",
+          "area_boundary": "unknown"
+        },
+        "amap:B00155MMFN": {
+          "place_id": "amap:B00155MMFN",
+          "name": "上海师范大学徐汇校区（校门外）",
+          "name_en": "Shanghai Normal University · Campus Gates",
+          "kind": "point",
+          "origin": "amap",
+          "address": "桂林路100号",
+          "location": {
+            "lat": 31.161112,
+            "lng": 121.418456,
+            "coordinate_system": "GCJ02"
+          },
+          "urban_companion": true,
+          "entry": {
+            "lat": 31.161552,
+            "lng": 121.419318,
+            "coordinate_system": "GCJ02"
+          },
+          "exit": {
+            "lat": 31.161552,
+            "lng": 121.419318,
+            "coordinate_system": "GCJ02"
+          },
+          "entry_basis": "provider_entrance",
+          "amap_poi_id": "B00155MMFN",
+          "verified_at": "2026-12-11T09:07:05.683306+00:00",
+          "area_boundary": null
+        }
+      },
+      "checked_at": "2026-12-11T09:00:04.481330+00:00",
+      "introduction": {
+        "zh": "从康健路的社区文化空间穿过冠生园路，在桂林公园看银杏、黄连木和鸡爪槭，最后走到上师大校门外。",
+        "en": "Start at a Caohejing community cultural centre, cross the neighbourhood on Guanshengyuan Road, then see Guilin Park’s autumn leaves before reaching the university gates."
+      },
+      "description": {
+        "zh": "从康健路的社区文化空间穿过冠生园路，在桂林公园看银杏、黄连木和鸡爪槭，最后走到上师大校门外。",
+        "en": "Start in the neighbourhood outside the Caohejing community cultural centre and follow Guanshengyuan Road west. At Guilin Park, set aside time to compare ginkgo, Chinese pistache and maple leaves. Return to the public pavement on Guilin Road and finish outside the Shanghai Normal University gates."
+      },
+      "sources": {
+        "0feee9575e4122c7": {
+          "url": "https://www.jfdaily.com/sgh/detail?id=4108984",
+          "title": "徐汇捡秋指南快收藏！这几个公园已经美成油画",
+          "published_on": "2026-12-08",
+          "retrieved_at": "2026-12-11T08:05:38.399552Z",
+          "channels": [
+            "deepseek_search"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "seasonal"
+          ],
+          "publisher_rank": 2
+        },
+        "6a98b2e0a4dd570f": {
+          "url": "https://ep.shxwcb.com/2026/12/10/20261210-02-2_20261209223528.html",
+          "title": "徐汇多处公园美如油画",
+          "published_on": "2026-12-09",
+          "retrieved_at": "2026-12-11T08:05:51.714991Z",
+          "channels": [
+            "deepseek_search"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "seasonal"
+          ],
+          "publisher_rank": 2
+        },
+        "93c5a226f46157dd": {
+          "url": "https://www.meet-in-shanghai.net/cn/news/a-year-away-shanghais-centuryold-guilin-park-has-returned-with-a-fresh-look-900925/",
+          "title": "阔别一年!上海百年桂林公园焕新归来-上海市文旅推广网",
+          "published_on": "2026-07-31",
+          "retrieved_at": "2026-12-11T08:12:47.543023Z",
+          "channels": [
+            "deepseek_search"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "seasonal"
+          ],
+          "publisher_rank": 3
+        },
+        "urban-context": {
+          "url": "https://www.shanghai.gov.cn/nw17239/20250407/ae738fee3de248e19b1e2df223d131b7.html",
+          "title": "徐汇区人民政府 · 桂林公园地铁站西侧公共空间",
+          "published_on": "2025-04-07"
+        }
+      },
+      "images": [
+        {
+          "src": "https://sghimages.shobserver.cn/img/sgh/20261209/TMXfUJs3P1/6c9d429921434dcbb8e3e1c2d3f00f76.jpg",
+          "source_url": "https://www.jfdaily.com/sgh/detail?id=4108984",
+          "alt": {
+            "zh": "桂林公园的色叶与园林建筑",
+            "en": "Autumn leaves and garden architecture in Guilin Park"
+          },
+          "credit": {
+            "zh": "徐汇文旅／上观新闻",
+            "en": "Xuhui culture and tourism / Shanghai Observer"
+          },
+          "year": 2026,
+          "place_id": "amap:B00155L0UC"
+        },
+        {
+          "src": "https://sghimages.shobserver.cn/img/sgh/20261209/Th4VTIKWnN/47d48cf9c3a64e7bb764a48ab20a8386.jpg",
+          "source_url": "https://www.jfdaily.com/sgh/detail?id=4108984",
+          "alt": {
+            "zh": "桂林公园近景秋色",
+            "en": "Autumn foliage in Guilin Park"
+          },
+          "credit": {
+            "zh": "徐汇文旅／上观新闻",
+            "en": "Xuhui culture and tourism / Shanghai Observer"
+          },
+          "year": 2026
+        },
+        {
+          "src": "https://sghimages.shobserver.cn/img/sgh/20261209/6DOOevoHoB/e521757116944f4a95eec1e9207a7ee1.jpg",
+          "source_url": "https://www.jfdaily.com/sgh/detail?id=4108984",
+          "alt": {
+            "zh": "桂林公园当季林荫与色叶",
+            "en": "Seasonal colours along a tree-lined path in Guilin Park"
+          },
+          "credit": {
+            "zh": "徐汇文旅／上观新闻",
+            "en": "Xuhui culture and tourism / Shanghai Observer"
+          },
+          "year": 2026
+        }
+      ],
+      "admission_note": {
+        "zh": "桂林公园免费开放，无需预约。",
+        "en": "Admission to Guilin Park is free and no booking is required."
+      },
+      "features": {
+        "zh": [],
+        "en": []
+      },
+      "season_note": {
+        "zh": "12月9日的实况记录了百年银杏、黄连木和鸡爪槭的色叶变化。",
+        "en": "The 9 December report records autumn colour on century-old ginkgo and Chinese pistache and on Japanese maple."
+      }
+    }
+  ]
+}

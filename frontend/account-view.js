@@ -39,7 +39,7 @@ export function accountView(state){
   </button>${favoriteButton(state,'trip',row.id,{compact:true})}
  </article>`;
  const recordCard=row=>`<article class="account-walk account-list-row"><button class="account-row-open" data-action="account-record" data-value="${e(row.id)}">
-  <span class="account-row-copy"><strong>${e((row.route_names?.map(x=>x[state.lang])||row.stops).join(' → '))}</strong>
+  <span class="account-row-copy"><strong>${e(row.published_walk?.title?.[state.lang]||(row.route_names?.map(x=>x[state.lang])||row.stops).join(' → '))}</strong>
   <small>${row.kind==='simulation'?txt('Simulation','模拟漫游')+' · ':''}${e(status(row.status))} · ${row.visited_count??row.visited_stops?.length??0}/${row.total_stops??row.stops.length} ${txt('visited','已到访')}
   ${row.elapsed_minutes!=null?' · '+e(row.elapsed_minutes)+' min':''}<br>${Number.isFinite(row.ended_at)?e(date(row.ended_at*1000)):txt('Date unavailable','结束日期未知')}</small></span>${icon('chevron')}</button></article>`;
  const empty=(heading,copy,href,label)=>`<div class="account-empty"><strong>${heading}</strong><p>${copy}</p>${href?`<a class="text-link" href="${href}">${label}${icon('arrow')}</a>`:''}</div>`;
@@ -52,6 +52,12 @@ export function accountView(state){
   return `<article class="account-place account-list-row"><button class="account-row-open" data-action="gallery-poi" data-value="${e(f.target)}">${picture(f.target)}<span class="account-row-copy"><strong>${e(name(f.target))}</strong><small>${e(poi?.[zh?'zone_zh':'zone_en']||'Shanghai')}</small></span>${icon('chevron')}</button>${favoriteButton(state,'poi',f.target,{compact:true})}</article>`;
  }).join('')||empty(txt('Keep a place in mind','记下心仪的地点'),txt('Tap the heart on a place to find it here.','在地点卡片点击收藏，下次在这里找到它。'),'#explore',txt('Explore places','探索地点')):
  savedRoutes.map(f=>{
+  if(f.kind==='shanghai_now'){
+   const walk=(a.favorite_now||[]).find(w=>w.id===f.target);
+   const label={upcoming:txt('Upcoming','即将可走'),paused:txt('Paused','暂停推荐'),expired:txt('Expired','已过期'),
+    cancelled:txt('Cancelled','已取消'),archived:txt('Archived','已归档')}[walk?.availability?.status];
+   return `<article class="account-list-row"><button class="account-row-open" data-action="account-now" data-value="${e(f.target)}"><span class="account-row-copy"><strong>${e(walk?.title?.[state.lang]||f.target)}</strong><small>${txt('Shanghai Now','此刻上海')}${label?' · '+e(label):''}</small></span>${icon('chevron')}</button>${favoriteButton(state,'shanghai_now',f.target,{compact:true})}</article>`;
+  }
   if(f.kind==='mine'){
    const guide=(state.favoriteGuides||[]).find(row=>row.id===f.target);
    if(!guide)return '';

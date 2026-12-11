@@ -12,6 +12,7 @@ export async function request(path,body,options={}) {
   return data;
 }
 export const api={curated:()=>request('/api/curated'),bootstrap:()=>request('/api/bootstrap'),generate:body=>request('/api/generate',body),
+  shanghaiNow:()=>request('/api/shanghai-now'),nowDetail:id=>request('/api/shanghai-now/'+encodeURIComponent(id)),
   clarify:body=>request('/api/clarify',body),action:body=>request('/api/trip/action',body),
   turn:body=>request('/api/trip/turn',body),reality:body=>request('/api/reality',body),poi:poi_id=>request('/api/poi',{poi_id}),
   nearby:body=>request('/api/nearby',body),content:()=>request('/content.json')};

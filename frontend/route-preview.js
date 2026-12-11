@@ -38,13 +38,18 @@ function adjustment({c,s,L,name,btn,t}){
 export function routePreview({c,s,L,name,btn,t,stops,pending,checks,stats,notice,resolve,previewDetails,interests,debug}){
  const mode=previewMode(s);
  const ai=!!pending&&(pending.origin==='walk_assistant_request'||!!s.active_version);
- const modebar=`<div class="preview-source" aria-label="${L('路线来源','Route source')}">${Object.entries(modes).map(([key,label])=>`<span class="${mode===key?'current':''}" ${mode===key?'aria-current="true"':''}>${L(...label)}</span>`).join('')}${s.curated_walk_id?`<span class="current">${L('精选路线','Curated walk')}</span>`:''}</div>`;
- const confirm=pending?.validation.passed?btn(ai?'确认调整':'确认路线',ai?'Confirm change':'Confirm route','confirm',pending.id,true):'';
+ const story=s.published_walk, anchorRemoved=story&&!story.theme_detached&&pending&&!pending.stops.some(stop=>stop.node_id===story.node_id);
+ const modebar=`<div class="preview-source" aria-label="${L('路线来源','Route source')}">${story?`<span class="current">${L('此刻上海','Shanghai Now')}</span>`:s.curated_walk_id?`<span class="current">${L('精选路线','Curated walk')}</span>`:Object.entries(modes).map(([key,label])=>`<span class="${mode===key?'current':''}" ${mode===key?'aria-current="true"':''}>${L(...label)}</span>`).join('')}</div>`;
+ const confirm=pending?.validation.passed?btn(anchorRemoved?'确认移除主题锚点':ai?'确认调整':'确认路线',anchorRemoved?'Confirm anchor removal':ai?'Confirm change':'Confirm route','confirm',pending.id,true):'';
  const begin=s.mine_status==='ready'&&s.active_version&&!pending&&!s.extraction_review?btn('确认路线并继续','Confirm route & continue','start','',true):'';
- const back=mode==='make_it_mine'?btn('导入新攻略','Import a new guide','new'):btn('返回规划','Back to planning','back-planning');
+ const back=story||s.curated_walk_id?btn('返回路线详情','Back to walk details','back-walk-details'):mode==='make_it_mine'?btn('导入新攻略','Import a new guide','new'):btn('返回规划','Back to planning','back-planning');
  const estimate=checks?.legs?.some(x=>x.status==='estimate');
+ const slot=story?.availability?.next_slot;
+ const storyNote=anchorRemoved||story?.theme_detached?L('移除锚点后，路线将失去原来的主题体验。','Removing the anchor takes this walk away from its original theme.'):
+  slot?`${L('核验出发时段','Verified departure')} · ${slot.date} · ${slot.start_earliest}–${slot.start_latest}`:'';
  return `<main id="main" class="mine-page mine-has-route route-preview-page"><header class="mine-heading preview-heading"><h1>${L('路线预览','Route Preview')}</h1></header><section class="preview-summary" aria-label="${L('路线概览','Route overview')}">${modebar}${routeTimeline({s,stops,L,name,selected:c.selected})}</section>
  <p class="mine-message" role="status">${e(c.message||'')}</p>
+ ${storyNote?`<p class="published-walk-note" role="status">${e(storyNote)}</p>`:''}
  <section class="workspace mine-workspace preview-workspace"><div class="mine-map-shell"><div id="mine-map"></div></div><aside class="itinerary-panel mine-panel" aria-label="${L('路线设置','Route settings')}"><div class="sheet-handle" tabindex="0" role="slider" aria-label="${L('面板高度','Panel height')}"></div><div class="mine-panel-body">${stats}${Number.isFinite(checks?.total_minutes)?`<p class="small">${L('含停留预计','Including stops')} · ${e(minutes(checks.total_minutes,t))}</p>`:''}${estimate?`<p class="small mine-warning">${L('部分步行路径为估算，尚未取得实际路线。','Some walking legs are estimates; actual routes are not verified.')}</p>`:''}${ai?`<p class="preview-change-note" role="status">${L('正在预览 AI 调整，确认前原路线保持不变。','Previewing AI changes. Your saved route is unchanged until confirmed.')}</p>`:''}${notice}${stops.filter(x=>s.nodes[x.node_id].status!=='verified').map(x=>resolve(s.nodes[x.node_id])).join('')}
  ${s.extraction_review?btn('查看识别文字','Show extracted text','ocr-view')+btn('已核对识别文字','Confirm extracted text','ocr'):''}
  ${adjustment({c,s,L,name,btn,t})}${explorationInterests({s,L,interests})}${previewDetails}<div class="mine-start preview-actions"><button type="button" class="preview-interest-jump text-link" data-mine="preview-interests">${L('沿途探索兴趣设置','Discovery preferences')} · ${s.preferences.include?.length||0} ${L('项已选','selected')}</button>${confirm}${ai?btn('放弃本次调整','Discard change','discard-preview'):''}${begin}${back}</div>${debug}</div></aside></section></main>`;

@@ -217,7 +217,8 @@ class Validator:
         old_version=next((v for v in s['versions'] if v['id']==s['active_version']),None)
         old_legs={(x['to_node'],x['kind']):x for x in (old_version or {}).get('validation',{}).get('legs',[])}
         previous_links={x['to_node']:x for x in (old_version or {}).get('validation',{}).get('legs',[])
-                        if x['kind']=='connector' and x.get('basis')=='amap_walking_via_named_junction'}
+                        if x['kind']=='connector' and (x.get('basis')=='amap_walking_via_named_junction' or
+                                                       (s.get('published_walk') and x.get('status')=='verified'))}
         constraints=constraints or {}
         limits={key:constraints.get(key,s['preferences'].get(key)) for key in ROUTE_LIMITS}
         avoided=[pool_node(s,nid) for nid in avoid_segments]

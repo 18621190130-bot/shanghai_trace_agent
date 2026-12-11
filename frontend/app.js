@@ -1,10 +1,10 @@
 import {WalkVoice} from './walk-voice.js';
 import {walkHeading,walkWorkspace,walkItinerary,walkSheet} from './walk-layout.js';
 import {MineController} from './mine-controller.js';
-import {siteNavigation,exploreSwitcher} from './navigation-view.js';
+import {siteNavigation} from './navigation-view.js';
 import {emptyWalk} from './account-view.js';
 import {accountView,favoriteButton,AccountController} from './account.js';
-import {curatedView} from './curated-view.js';
+import {bindWalkRails,homeWalkRail,walkDetails} from './walk-stories.js';
 import {newSetup,markExplicit,setupError} from './setup-state.js';
 import {setupView,pickerView} from './setup-view.js';
 import {generationView} from './generation-view.js';
@@ -63,13 +63,17 @@ arrivals.onArrival=(id,source)=>{
 
 function photo(id,cls=''){return imageSlot(resolvePoiImage(id,{manifest:state.imageManifest,curated:state.content?.pois,poi:getPoi(id),lang:state.lang}),name(id),cls,`poi-${id}`);}
 function announce(text){document.querySelector('#announcement').textContent=text;}
-function navigate(screen){state.error=null;state.entry=null;state.detail=null;if(location.hash===`#${screen}`){state.screen=screen;render();}else location.hash=screen;window.scrollTo({top:0});}
+function navigate(screen){state.error=null;state.entry=null;state.detail=null;if(location.hash===`#${screen}`)showScreen(screen);else location.hash=screen;}
 function selectPlanningMode(mode){if(state.form.mode!==mode){state.forms[state.form.mode]=state.form;state.form=state.forms[mode]||newSetup(mode);}}
-const screens=['home','plan','preview','explore','curated','route','me'];
+const screens=['home','plan','preview','explore','route','me'];
+let unbindWalkRails=null;
+let screenRequest=0;
 
 function header(){return `<header class="site-header ${state.screen==='route'?'workspace-header':''}"><a class="wordmark" href="#home" aria-label="TraceMate · Home"><img src="/assets/brand.jpg" alt="">TraceMate<span class="brand-local">沪迹</span></a>${siteNavigation({state,t})}<div class="header-right"><button class="language-switch" data-action="language" aria-label="${e(t('language'))}"><span class="${state.lang==='en'?'current':''}">EN</span><span class="slash">/</span><span class="${state.lang==='zh'?'current':''}">${state.lang==='en'?'ZH':'中文'}</span></button></div></header>`;}
 function errorBanner(){return state.error?`<div class="error-banner ${state.screen==='plan'?'setup-error-banner':''}" role="alert"><span>${e(t(state.error))}</span><button data-action="clear-error" aria-label="${e(t('close'))}">${icon('close')}</button></div>`:'';}
 function footer(){return `<footer class="site-footer"><span class="wordmark">TraceMate${state.lang==='zh'?'<span>沪迹</span>':''}</span><p>${e(t('footer'))}</p><span>${e(t('footerCity'))} ↗</span></footer>`;}
+function scrollToWalks(){const label=state.lang==='zh'?'向下看路线':'Explore walks';return `<a class="scroll-cue story-scroll-cue" href="#shanghai-now"><span class="story-down" aria-hidden="true">↓</span>${label}</a>`;}
+function homeWalks(){return homeWalkRail(state.nowWalks||[],'now',state,t,distance)+homeWalkRail(state.curated||[],'curated',state,t,distance)+footer();}
 
 const mobileCoverQuery=matchMedia('(max-width:760px), (max-width:1024px) and (pointer:coarse)');
 function mobileHome(cards){
@@ -79,17 +83,15 @@ function mobileHome(cards){
  <div class="journal-kicker"><span>SHANGHAI FIELD NOTES</span><span>31° N / 121° E</span></div>
  <div class="journal-heading"><p>${zh?'城市自有故事，漫步由你定义。':'A city of stories. A walk of your own.'}</p><h1 id="journal-title">${zh?'走进<span>上海。</span>':'Meet<span>Shanghai.</span>'}</h1><span class="journal-aside">${zh?'慢一点，近一点。':'At your own pace.'}</span></div>
  <div class="journal-gallery" aria-hidden="true"><svg class="journal-thread" viewBox="0 0 440 300" preserveAspectRatio="none"><path d="M-20 230 C100 330 370 310 380 140 S240 0 270 80 S460 180 490 20"/></svg><div class="journal-reel"><div class="journal-group">${photos}</div><div class="journal-group">${photos}</div></div><span class="journal-stamp">${zh?'在地视角<br>自由漫游':'LOCAL STORIES<br>YOUR OWN WALK'}<b>↗</b></span></div>
- <div class="journal-bottom"><p>${zh?'转过街角，遇见另一面的上海。<br>属于你的路线，从这里开始。':'Around the corner, a different Shanghai.<br>Find a walk that feels like you.'}</p><div class="journal-actions">${button(t('planCta'),'plan','primary hero-entry')}</div></div>
- </section></main>`;
+  <div class="journal-bottom"><p>${zh?'转过街角，遇见另一面的上海。<br>属于你的路线，从这里开始。':'Around the corner, a different Shanghai.<br>Find a walk that feels like you.'}</p><div class="journal-actions">${button(t('planCta'),'plan','primary hero-entry')}</div>${scrollToWalks()}</div>
+  </section>${homeWalks()}</main>`;
 }
 mobileCoverQuery.addEventListener('change',()=>{if(state.screen==='home'&&state.data&&!state.busy&&!state.entry)render();});
 function home(){const cards=state.content?.hero||[];if(mobileCoverQuery.matches)return mobileHome(cards);return `<main id="main" class="landing">
  <section class="hero"><div class="hero-orbit" aria-hidden="true">${cards.map((slot,i)=>`<div class="orbit-card" data-orbit="${i}">${imageSlot(slot,t(slot.label),'',slot.id)}<span class="orbit-caption"><span>${String(i+1).padStart(2,'0')} / ${e(t(slot.label))}</span><span>↗</span></span></div>`).join('')}</div>
  <div class="hero-copy"><p class="eyebrow">${e(t('heroEyebrow'))}</p><h1><span>${e(t('heroOne'))}</span><span class="display-second">${e(t('heroTwo'))}</span></h1><p class="hero-description">${e(t('heroCopy')).replaceAll('\n','<br>')}</p><div class="hero-actions">${button(t('planCta'),'plan','primary hero-entry')}</div></div>
- <div class="hero-foot"><div><span>${e(t('location'))}</span><small>${e(t('coordinates'))}</small></div><a class="scroll-cue" href="#how">${e(t('scroll'))}<span>↓</span></a><button class="motion-toggle" data-action="motion">${icon(state.motionPaused?'play':'pause')}<span>${e(t(state.motionPaused?'play':'pause'))}</span></button></div></section>
- <section id="how" class="editorial-section how-section"><div class="editorial-copy"><span class="eyebrow">01 / ${e(t('howEyebrow'))}</span><h2>${e(t('howTitle')).replaceAll('\n','<br>')}</h2><p>${e(t('howCopy'))}</p><ol class="how-steps">${['One','Two','Three'].map((n,i)=>`<li><span>0${i+1}</span><div><h3>${e(t(`how${n}`))}</h3><p>${e(t(`how${n}Copy`))}</p></div></li>`).join('')}</ol></div><div class="feature-composition">${imageSlot(state.content?.features?.walk,t('photoReserved'),'feature-image','feature-walk')}<div class="field-note"><span class="eyebrow">TRACEMATE / ${e(t('location'))}</span><span class="note-route" aria-hidden="true"><i>01</i><b></b><i>02</i><b></b><i>03</i></span><p>${e(t('footerCity'))}</p><span class="note-stamp">↗</span></div></div></section>
- <section class="editorial-section culture-section"><div class="culture-visual">${imageSlot(state.content?.features?.culture,t('photoReserved'),'feature-image','feature-culture')}<span class="culture-glyph" aria-hidden="true">↔</span></div><div class="editorial-copy"><span class="eyebrow">02 / ${e(t('cultureEyebrow'))}</span><h2>${e(t('cultureTitle')).replaceAll('\n','<br>')}</h2><p>${e(t('cultureCopy'))}</p><p class="culture-teaser">${e(state.content?.cultural_bridge?.landing?.[state.lang]||t('cultureReserved'))}</p><a class="text-link" href="#explore">${e(t('cultureButton'))}${icon('arrow')}</a></div></section>
- <section class="final-cta"><span class="eyebrow">TRACEMATE / SHANGHAI</span><h2>${e(t('finalTitle')).replaceAll('\n','<br>')}</h2>${button(t('planCta'),'plan')}</section>${footer()}</main>`;}
+  <div class="hero-foot"><div><span>${e(t('location'))}</span><small>${e(t('coordinates'))}</small></div>${scrollToWalks()}<button class="motion-toggle" data-action="motion">${icon(state.motionPaused?'play':'pause')}<span>${e(t(state.motionPaused?'play':'pause'))}</span></button></div></section>
+  ${homeWalks()}</main>`;}
 
 function chip(value,label,selected,action,extra=''){return `<button class="chip ${selected?'selected':''}" aria-pressed="${!!selected}" data-action="${action}" data-value="${e(value)}" ${extra}>${e(label)}</button>`;}
 function modeSelector(){return `<div class="mode-selector" role="group" aria-label="${e(t('modeLabel'))}">${['plan_for_me','places_in_mind','make_it_mine'].map((mode,i)=>`<button data-action="mode" data-value="${mode}" class="mode-option ${state.form.mode===mode?'selected':''}" aria-pressed="${state.form.mode===mode}"><span class="mode-number">0${i+1}</span><strong>${e(mode==='make_it_mine'?'Make it mine':t(mode))}</strong><small>${e(mode==='make_it_mine'?(state.lang==='zh'?'把收藏的攻略变成自由漫游':'Turn a saved guide into your own walk'):t(`${mode}_desc`))}</small><span class="mode-check">${state.form.mode===mode?icon('check'):''}</span></button>`).join('')}</div>`;}
@@ -103,7 +105,7 @@ function entryState(){const entry=state.entry;const questions=entry.intent?.clar
  ${entry.feasibility&&!entry.feasibility.feasible?`<p>${e(t('setupFeasibilityHint'))}${entry.feasibility.estimated_candidate_minutes?` · ${e(t('approximate'))} ${minutes(Math.ceil(entry.feasibility.estimated_candidate_minutes),t)}`:''}</p>`:''}${entry.status==='composition_failure'?`<p>${e(t('setupCompositionFailure'))}</p>`:''}${state.lang==='zh'&&entry.errors?.length?`<details class="original-note"><summary>${e(t('originalNote'))}</summary><p>${e(entry.errors.join(' '))}</p></details>`:''}<div>${button(t('adjust'),'back-setup','text')}</div></main>`;}
 
 function zoneIntroductions(){const zone=state.data.zones.find(z=>z.id===state.galleryZone),intro=zone&&state.content?.zones?.[zone.id]?.introduction?.[state.lang];return intro?`<section class="zone-introduction" aria-label="${e(zone[state.lang==='zh'?'name_zh':'name_en'])}"><p>${e(intro)}</p></section>`:'';}
-function gallery(){const filtered=pois().filter(p=>!state.galleryZone||p.zone_id===state.galleryZone);return `<main id="main" class="gallery-page">${exploreSwitcher(state.lang,'places')}<div class="gallery-heading"><span class="eyebrow">${e(t('galleryEyebrow'))}</span><h1>${e(t('galleryTitle'))}</h1><p>${e(t('galleryCopy'))}</p></div><div class="chips gallery-filters">${chip('',t('browseAll'),!state.galleryZone,'gallery-zone')}${(state.data?.zones||[]).map(z=>chip(z.id,z[state.lang==='zh'?'name_zh':'name_en'],state.galleryZone===z.id,'gallery-zone')).join('')}</div>${zoneIntroductions()}<div class="place-grid">${filtered.map(p=>`<button class="gallery-place" data-action="gallery-poi" data-value="${p.id}">${photo(p.id,'gallery-image')}<span class="eyebrow">${e(p.category?.[state.lang==='zh'?'zh':'en']||'Shanghai')}</span><h2>${e(poiName(p,state.lang))}</h2><span class="gallery-meta">${e(p[state.lang==='zh'?'zone_zh':'zone_en'])}${icon('arrow')}</span></button>`).join('')}</div>${footer()}</main>`;}
+function gallery(){const filtered=pois().filter(p=>!state.galleryZone||p.zone_id===state.galleryZone);return `<main id="main" class="gallery-page"><div class="gallery-heading"><span class="eyebrow">${e(t('galleryEyebrow'))}</span><h1>${e(t('galleryTitle'))}</h1><p>${e(t('galleryCopy'))}</p></div><div class="chips gallery-filters">${chip('',t('browseAll'),!state.galleryZone,'gallery-zone')}${(state.data?.zones||[]).map(z=>chip(z.id,z[state.lang==='zh'?'name_zh':'name_en'],state.galleryZone===z.id,'gallery-zone')).join('')}</div>${zoneIntroductions()}<div class="place-grid">${filtered.map(p=>`<button class="gallery-place" data-action="gallery-poi" data-value="${p.id}">${photo(p.id,'gallery-image')}<span class="eyebrow">${e(p.category?.[state.lang==='zh'?'zh':'en']||'Shanghai')}</span><h2>${e(poiName(p,state.lang))}</h2><span class="gallery-meta">${e(p[state.lang==='zh'?'zone_zh':'zone_en'])}${icon('arrow')}</span></button>`).join('')}</div></main>`;}
 
 function weatherContext(weather=state.reality?.weather,busy=state.realityBusy){if(busy)return `<span class="weather-context">${icon('sun')}${e(t('contextLoading'))}</span>`;if(!weather||weather.data_status==='UNAVAILABLE')return `<span class="weather-context muted">${icon('sun')}${e(t('weatherUnavailable'))}</span>`;let text=weather.weather_text||'';if(state.lang==='en'){text=text.includes('雪')?t('snow'):text.includes('雨')?t('rain'):text==='晴'?t('sunny'):text.includes('云')||text==='阴'?t('cloudy'):hasCJK(text)?t('conditions'):text;}
  return `<span class="weather-context" title="${e(weather.report_time||'')}">${icon('sun')}${weather.temperature_c??'—'}°C <span>· ${e(text)}</span></span>`;}
@@ -155,10 +157,11 @@ function replaceApp(markup,workspace){
  let afterWorkspace=false;for(const child of [...template.content.children]){if(child===replacement){afterWorkspace=true;continue;}if(afterWorkspace)root.append(child);else root.insertBefore(child,workspace);}
 }
 function render(){
+ unbindWalkRails?.();unbindWalkRails=null;
  const showingSettlement=state.screen==='route'&&!!state.settlement;
  if((state.screen==='route'&&!showingSettlement||state.screen==='preview'&&mine.previewKind==='classic')&&state.trip)mine.attachClassic();
  if(state.screen==='route'&&!showingSettlement&&mine.needsClassicPreview){mine.openClassicPreview(state.trip);return;}
- if(state.screen==='route'&&!showingSettlement&&state.trip?.status==='PLANNED'&&!state.trip.curated_walk_id&&!mine.classic){
+ if(state.screen==='route'&&!showingSettlement&&state.trip?.status==='PLANNED'&&!mine.classic){
   // A generated walk must finish preview before exposing Smart Start. Wait
   // for its shared task, or return to the preview's retry surface.
   if(mine.classicUnavailable===state.trip.trip_id+':'+state.trip.state_revision){mine.openClassicPreview(state.trip);mine.previewError=true;return;}
@@ -187,9 +190,10 @@ function render(){
  }
  mine.suspend();if(showingSettlement){walkLocation.stop();navigation.cancelGps?.();}else navigation.sync();
  const detailScroll=document.querySelector('.poi-detail')?.scrollTop||0;const expanded=[...document.querySelectorAll('.account-editor[open],.account-signin[open],.arrived-history[open],.route-warnings[open],.advanced-options[open],.original-route[open],.adjustment-history[open]')].map(el=>'.'+el.classList[0]);if(!showingSettlement){arrivals.sync();walkLocation.sync();}recordExploration();const prior=document.activeElement;const inputFocus=prior?.matches('input,textarea,select')?{id:prior.id,input:prior.dataset.input,start:prior.selectionStart,end:prior.selectionEnd}:null;const focusAction=prior?.dataset?.action,focusValue=prior?.dataset?.value;const wasInDetail=!!prior?.closest('.poi-detail');itineraryScroll=document.querySelector('.itinerary-panel')?.scrollTop??itineraryScroll;const savedMapHost=map?.host;const keepWorkspace=map?.host.closest('.workspace')&&state.screen==='route'&&(!state.busy||state.turnBusy)&&!state.entry&&['PLANNED','ACTIVE'].includes(state.trip?.status)&&map.lang===state.lang&&mapTripId===state.trip.trip_id?map.host.closest('.workspace'):null;if(map){mapViewport=map.getViewport();if(showingSettlement||mapTripId!==state.trip?.trip_id||!state.trip||['COMPLETED','ABANDONED'].includes(state.trip?.status)||map.lang!==state.lang){map.destroy();map=null;}else if(!keepWorkspace)savedMapHost.remove();}cancelAnimationFrame(orbitFrame);document.documentElement.lang=state.lang==='zh'?'zh-CN':'en';updateNetworkNotice();document.body.classList.toggle('has-detail',!!state.detail);document.body.classList.toggle('app-surface',state.screen!=='home');document.querySelector('.skip-link').textContent=state.lang==='en'?'Skip to content':'跳到正文';
- const content=state.busy&&!state.turnBusy?generating():state.entry?entryState():state.screen==='home'?home():state.screen==='me'?accountView(state):state.screen==='explore'?gallery():state.screen==='curated'?curatedView({state,t,distance,footer}):state.screen==='route'?workspace():setup();
+ const content=state.busy&&!state.turnBusy?generating():state.entry?entryState():state.screen==='home'?home():state.screen==='me'?accountView(state):state.screen==='explore'?gallery():state.screen==='walk'?walkDetails({...state.walkStory,state,t,distance}):state.screen==='route'?workspace():setup();
  replaceApp(header()+errorBanner()+content+detail()+modal(),keepWorkspace);bind();for(const selector of expanded){const el=document.querySelector(selector);if(el)el.open=true;}if(wasInDetail&&document.querySelector('.poi-detail'))document.querySelector('.poi-detail').scrollTop=detailScroll;if(document.querySelector('.itinerary-panel'))document.querySelector('.itinerary-panel').scrollTop=itineraryScroll;if(state.screen==='home'&&!state.busy&&!state.entry)animateOrbit();
  bindMobileSheet({state,onResize:()=>map?.map?.resize?.()});
+ if(state.screen==='home')unbindWalkRails=bindWalkRails(root);
  const newMapHost=document.querySelector('#route-map');if(newMapHost){if(map){if(newMapHost!==savedMapHost)newMapHost.replaceWith(savedMapHost);map.update(mapOptions());}else if(!mine.classicFlight&&newMapHost.clientWidth>0)map=new MapController(newMapHost,mapOptions());}
  if(map)mapTripId=state.trip?.trip_id;
  const historyHost=document.querySelector('#route-map');if(historyHost){historyHost.querySelectorAll('.map-overlay-stack,.map-guidance-ui,.map-location-tools,.mine-chat-launcher').forEach(el=>el.remove());historyHost.insertAdjacentHTML('beforeend','<div class="map-overlay-stack">'+navigation.mapPanel()+'</div>'+walkLocation.panel());historyHost.querySelectorAll('[data-action]').forEach(el=>el.onclick=()=>dispatch(el.dataset.action,el.dataset.value));}
@@ -233,6 +237,17 @@ async function dispatch(action,value){
  case 'turn-answer':sendTurn({text:value});return;
  case 'place':{const f=state.form,p=getPoi(value);if(!p)return;if(!f.places.includes(value)&&f.places.length&&getPoi(f.places[0]).zone_id!==p.zone_id){state.modal={type:'switch-area',poi:value};render();return;}const scroll=document.querySelector('#place-picker')?.scrollTop||0,win=scrollY;f.error=null;f.places=f.places.includes(value)?f.places.filter(v=>v!==value):[...f.places,value];f.zone=f.places.length?getPoi(f.places[0]).zone_id:'';render();if(document.querySelector('#place-picker'))document.querySelector('#place-picker').scrollTop=scroll;window.scrollTo(0,win);return;}
  case 'curated-start':{const body={curated_walk_id:value};if(active()){state.modal={type:'replace',body:{...body,replace_active:true,expected_trip_id:state.trip.trip_id,expected_revision:state.trip.state_revision}};render();return;}await runGeneration(()=>api.generate(body));return;}
+ case 'now-start':{
+   if(state.nowStarting)return;
+   state.nowStarting=true;
+   try{
+    const task=await mine.request('/shanghai-now/'+encodeURIComponent(value),{});
+    if(state.screen==='walk'&&state.walkStory?.id===value)mine.openImportedPreview(task);
+   }catch(error){
+    if(state.screen==='walk'&&state.walkStory?.id===value){state.error=error.message||'server_error';render();}
+   }finally{state.nowStarting=false;}
+   return;
+ }
  case 'retry-curated':try{state.curated=(await api.curated()).walks;state.error=null;}catch(error){state.error=error.code||'networkError';}render();return;
  case 'gallery-zone':state.galleryZone=value;render();return;
  case 'gallery-poi':selectPoi(value);return;
@@ -269,7 +284,7 @@ function selectPoi(id){if(id==='__entrance__'){map?.focus(id);return;}state.sele
 async function generate(){if(state.busy)return;const f=state.form,text=f.mode==='plan_for_me'?f.text.trim():'';f.error=setupError(f);if(f.error){render();document.querySelector('.setup-field-error')?.focus();return;}
  const intent={route_mode:f.mode,available_minutes:f.mode==='places_in_mind'?null:f.time,travel_pace:f.pace,preferred_zone:f.zone||null,interest_tags:f.mode==='plan_for_me'?f.interests:[],must_go_poi_ids:f.mode==='places_in_mind'?f.places:[]};
  const body={text,intent,explicit_fields:f.explicit};if(active()){state.modal={type:'replace',body:{...body,replace_active:true,expected_trip_id:state.trip.trip_id,expected_revision:state.trip.state_revision}};render();return;}await runGeneration(()=>api.generate(body));}
-async function runGeneration(call){if(mine.active&&mine.walk?.mine_status==='walking'&&!confirm(state.lang==='zh'?'用新路线替换当前漫游？':'Replace your current walk with a new route?'))return;state.busy=true;state.error=null;state.entry=null;state.detail=null;render();try{const result=await call();state.busy=false;if(result.entry?.status==='success'){mine.useClassic();state.settlement=null;state.trip=result.trip;state.turnResult=null;state.chatText='';state.walkChatPrompt='';state.walkChatError=false;state.walkChatOpen=false;state.selected=null;mapViewport=null;state.reality=null;state.realityKey=null;state.mobileView='map';state.sheetStop=52;if(state.trip.curated_walk_id){navigate('route');loadReality();}else mine.openClassicPreview(state.trip);}else{state.entry=result.entry;render();}}catch(error){state.busy=false;state.error=error.code||'server_error';render();}announce(state.error?t(state.error):t('yourWalk'));}
+async function runGeneration(call){if(mine.active&&mine.walk?.mine_status==='walking'&&!confirm(state.lang==='zh'?'用新路线替换当前漫游？':'Replace your current walk with a new route?'))return;state.busy=true;state.error=null;state.entry=null;state.detail=null;render();try{const result=await call();state.busy=false;if(result.entry?.status==='success'){mine.useClassic();state.settlement=null;state.trip=result.trip;state.turnResult=null;state.chatText='';state.walkChatPrompt='';state.walkChatError=false;state.walkChatOpen=false;state.selected=null;mapViewport=null;state.reality=null;state.realityKey=null;state.mobileView='map';state.sheetStop=52;mine.openClassicPreview(state.trip);}else{state.entry=result.entry;render();}}catch(error){state.busy=false;state.error=error.code||'server_error';render();}announce(state.error?t(state.error):t('yourWalk'));}
 async function act(action,extra={}){if(state.busy)return;const revision=state.trip.state_revision;state.modal=null;state.busy=true;state.error=null;render();try{const result=await api.action({action,revision,...extra});state.busy=false;if(result.settlement){await showSettlement(result.settlement);return;}state.trip=result.trip;if(result.turn)state.turnResult=result.turn;if(result.replan&&!['success','no_change'].includes(result.replan.status)&&!result.replan.committed)state.error='replanFailed';state.realityKey=null;render();loadReality();}catch(error){state.busy=false;state.error=error.code||'server_error';if(error.code==='stale_state_conflict'){const data=await api.bootstrap();applyBootstrap(data);await mine.restore();}render();}}
 async function loadReality(force=false){if(state.settlement||!['PLANNED','ACTIVE'].includes(state.trip?.status))return;const key=`${state.trip.trip_id}:${state.trip.state_revision}`;if(!force&&state.realityKey===key)return;state.realityKey=key;const token=++realityRequest;state.realityBusy=true;if(state.screen==='route'&&!state.busy)render();try{const result=await api.reality(state.gps?{current_location:state.gps}:{});if(token!==realityRequest)return;state.reality=result;const point=result.weather?.resolved_location?.location;if(state.locatePending&&point?.coordinate_system==='GCJ02'){if(point.lat>=30&&point.lat<=32&&point.lng>=120&&point.lng<=123)state.userLocation={...point,...state.gpsMeta};else state.error='locationOutside';}}catch{if(token!==realityRequest)return;state.reality=null;state.error='contextError';}state.realityBusy=false;if(state.screen==='route'&&!state.busy)render();if(state.locatePending&&state.userLocation)map?.focus('__user__');state.locatePending=false;}
 async function loadNearby(){
@@ -285,7 +300,45 @@ function locate(){if(state.userLocation&&Date.now()-state.userLocation.timestamp
 function animateOrbit(){if(mobileCoverQuery.matches)return;const hero=document.querySelector('.hero'),cards=[...document.querySelectorAll('[data-orbit]')];const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const start=performance.now();function frame(time){const width=hero.clientWidth,height=hero.clientHeight,small=width<700;const elapsed=(state.motionPaused||reduced?0:(time-start)/110000)*Math.PI*2;cards.forEach((card,i)=>{const angle=i/cards.length*Math.PI*2+elapsed-Math.PI/2;const x=Math.cos(angle)*width*(small?.53:.46),y=Math.sin(angle)*height*(small?.40:.365);const rotate=Math.sin(angle*1.5+i)*7;card.style.transform=`translate(${width/2+x}px,${height/2+y-20}px) translate(-50%,-50%) rotate(${rotate}deg)`;});if(!state.motionPaused&&!reduced&&state.screen==='home')orbitFrame=requestAnimationFrame(frame);}frame(start);}
 
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.detail){dispatch('close-detail');}if(event.key==='Tab'&&state.detail){const panel=document.querySelector('.poi-detail'),items=[...panel.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"],summary')].filter(el=>!el.disabled&&el.getClientRects().length);if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items.at(-1)?.focus();}else if(!event.shiftKey&&document.activeElement===items.at(-1)){event.preventDefault();items[0]?.focus();}}});
-window.addEventListener('hashchange',async()=>{const page=location.hash.slice(1);if(page==='how'){document.querySelector('#how')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}if(page==='plan'&&state.screen==='preview'&&mine.previewKind==='mine')mine.draft=null;state.screen=screens.includes(page)?page:'home';state.detail=null;state.entry=null;state.error=null;if(state.screen==='preview')await mine.restorePreview();if(location.hash.slice(1)!==page)return;render();if(state.screen==='route'&&state.trip&&!mine.needsClassicPreview)loadReality();if(state.screen==='me')refreshAccount();});
+async function showScreen(page,initial=false){
+ const request=++screenRequest;
+ if(page==='main')return;
+ const section=page==='how'?'shanghai-now':['curated','shanghai-now'].includes(page)?page:null;
+ const fromHome=state.screen==='home';
+ if(page==='plan'&&state.screen==='preview'&&mine.previewKind==='mine')mine.draft=null;
+ state.detail=null;state.entry=null;state.error=null;
+ const match=/^walk\/(now|curated)\/([a-z0-9-]+)$/.exec(page);
+ if(match){
+  const [,kind,id]=match;
+  state.screen='walk';
+  state.walkStory={kind,id,walk:kind==='curated'?state.curated?.find(walk=>walk.id===id):null};
+  if(kind==='curated'&&!state.walkStory.walk)state.walkStory.error=true;
+  render();window.scrollTo({top:0,behavior:'instant'});
+  if(kind==='now'){
+   try{
+    const walk=await api.nowDetail(id);
+    if(request!==screenRequest)return;
+    state.walkStory.walk=walk;
+   }catch{if(request!==screenRequest)return;state.walkStory.error=true;}
+   render();
+  }
+  return;
+ }
+ state.screen=screens.includes(page)?page:'home';
+ if(state.screen==='preview')await mine.restorePreview();
+ if(request!==screenRequest)return;
+ if(state.screen==='home'&&!initial&&!fromHome){
+  const data=await api.shanghaiNow().catch(()=>({walks:[]}));
+  if(request!==screenRequest)return;
+  state.nowWalks=data.walks;
+ }
+ if(!section||!fromHome||initial)render();
+ if(section)document.getElementById(section)?.scrollIntoView({behavior:fromHome&&!initial?'smooth':'instant',block:'start'});
+ else window.scrollTo({top:0,behavior:'instant'});
+ if(state.screen==='route'&&state.trip&&!mine.needsClassicPreview)loadReality();
+ if(state.screen==='me')refreshAccount();
+}
+window.addEventListener('hashchange',()=>showScreen(location.hash.slice(1)));
 
 function serviceName(p){if(state.lang==='zh')return p.name;const value=p.name_en||p.name;if(!hasCJK(value))return value;const latin=value.replace(/[\u3400-\u9fff]+/gu,' ').replace(/[（）]/g,' ').trim();return latin&&/[a-z]/i.test(latin)?latin:`${t(p.primary_category)} · ${t('nameEnglishUnavailable')}`;}
 function exploredIds(){try{const a=JSON.parse(localStorage.getItem('tracemate-explored')||'[]');return Array.isArray(a)?a.filter(id=>pois().some(p=>p.id===id)):[];}catch{return [];}}
@@ -332,7 +385,19 @@ async function sendTurn(body){if(state.busy)return;const requestTrip=state.trip.
  if(body.text){state.walkChatPrompt=body.text;state.chatText='';state.turnResult=null;}
  state.walkChatError=false;state.modal=null;state.turnBusy=true;state.busy=true;state.error=null;render();try{const result=await api.turn({revision:state.trip.state_revision,...body});if(state.trip.trip_id!==requestTrip){state.turnBusy=false;state.busy=false;render();return;}state.turnBusy=false;state.trip=result.trip;state.turnResult=result.turn;state.realityKey=null;state.busy=false;mapViewport=null;render();loadReality();}catch(error){state.turnBusy=false;state.busy=false;state.walkChatError=true;if(body.text&&!state.chatText)state.chatText=body.text;state.error=error.code||'server_error';if(error.code==='stale_state_conflict')state.trip=(await api.bootstrap()).trip;render();}}
 
-async function boot(){try{const [data,content,images,curated]=await Promise.all([api.bootstrap(),api.content(),fetch('/api/poi-images').then(r=>r.ok?r.json():null).catch(()=>null),api.curated().catch(()=>({walks:[]}))]);state.curated=curated.walks;state.imageManifest=images;state.content=content;applyBootstrap(data);await mine.restore();const page=location.hash.slice(1)||'home';state.screen=screens.includes(page)?page:'home';if(state.screen==='preview')await mine.restorePreview();state.error=null;render();if(state.screen==='route'&&state.trip&&!mine.needsClassicPreview)loadReality();if(state.screen==='me')refreshAccount();}catch{root.innerHTML=header()+`<main id="main" class="result-page"><h1>${e(t('errorTitle'))}</h1><p>${e(t('networkError'))}</p>${button(t('retry'),'retry-bootstrap')}</main>`;bind();}}
+async function boot(){
+ try{
+  const [data,content,images,curated,now]=await Promise.all([
+   api.bootstrap(),api.content(),fetch('/api/poi-images').then(r=>r.ok?r.json():null).catch(()=>null),
+   api.curated().catch(()=>({walks:[]})),api.shanghaiNow().catch(()=>({walks:[]}))
+  ]);
+  state.curated=curated.walks;state.nowWalks=now.walks;state.imageManifest=images;state.content=content;
+  applyBootstrap(data);await mine.restore();await showScreen(location.hash.slice(1)||'home',true);
+ }catch{
+  root.innerHTML=header()+`<main id="main" class="result-page"><h1>${e(t('errorTitle'))}</h1><p>${e(t('networkError'))}</p>${button(t('retry'),'retry-bootstrap')}</main>`;
+  bind();
+ }
+}
 boot();
 
 function extraModal(){return `<dialog id="action-dialog" aria-labelledby="modal-title"><div class="dialog-top">${iconButton('close',t('close'),'close-modal')}</div><h2 id="modal-title">${e(t('replaceTitle'))}</h2><p>${e(t('replaceCopy'))}</p><div class="dialog-actions">${button(t('cancel'),'close-modal','secondary')}${button(t('replaceWalk'),'replace-walk')}</div></dialog>`;}

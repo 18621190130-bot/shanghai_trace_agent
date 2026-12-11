@@ -2,6 +2,23 @@
 
 在仓库根目录运行。脚本使用现有 `DEEPSEEK_API_KEY` 和 `AMAP_WEB_SERVICE_KEY`，本机高德配置也支持 `AMAP_API_KEY`。
 
+## Phase 3–4 产品入口
+
+正常启动 TraceMate 即可查看首页。首次打开产品数据库时，`data/shanghai_now_launch.json` 的五条复核路线会写入现有 SQLite。路线证据、活动或时令锚点、地点、各版路径和发布时间保留在独立表中。旧记录和收藏使用稳定路线 ID。
+
+首页每次读取时按上海时间检查活动日期、证据有效期和可体验时段。已发布路线的证据须在最近两天内复核，时令观赏上限同时遵循观测日起七个自然日。资料暂时读取失败时保留上一次核验日期，直到证据到期；来源明确变更时暂停推荐。
+
+```powershell
+python scripts/update_shanghai_now.py list
+python scripts/update_shanghai_now.py discover
+python scripts/update_shanghai_now.py review
+python scripts/update_shanghai_now.py review guilin-park-autumn-colour-2026
+python scripts/update_shanghai_now.py publish
+python scripts/update_shanghai_now.py pause guilin-park-autumn-colour-2026
+```
+
+`discover` 按上海时间周去重，生成未来 14 天的新候选草稿。`review` 按日去重，附路线 ID 可单独核对。`publish` 按分数和主题增量发布，也可指定一条路线。`pause`、`cancel` 和 `archive` 停止推荐并保留记录。`--db` 可在子命令前指定独立数据库，方便演练。进入路线详情和预览只读本地数据，调整路线时继续使用原有地图校验。Render 调度与完整无人值守验收属于 Phase 5。
+
 ## Phase 2.5 自主实验
 
 ```powershell

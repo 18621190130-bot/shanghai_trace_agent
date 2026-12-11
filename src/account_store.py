@@ -26,6 +26,7 @@ class AccountError(ValueError):
 class Database:
     def __init__(self, path):
         path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+        self.path=path
         self.lock=threading.RLock();self.depth=0
         self.conn=sqlite3.connect(path,check_same_thread=False,isolation_level=None,timeout=15)
         self.conn.row_factory=sqlite3.Row
@@ -142,6 +143,7 @@ class Accounts:
         return False
     def __init__(self,db,mailer=None,clock=time.time):
         self.db=db;self.mailer=mailer or SMTPMailer();self.clock=clock
+        self.shanghai_now=None
     @staticmethod
     def token_hash(token):return hashlib.sha256(token.encode()).hexdigest()
     @staticmethod
@@ -322,10 +324,11 @@ class Accounts:
         history=[summary(row) for row in c.execute('SELECT id,payload,curated_id FROM trips WHERE owner=? ORDER BY updated DESC LIMIT 200',(owner,))]
         favorite_trips=[summary(row) for row in c.execute("SELECT t.id,t.payload,t.curated_id FROM trips t JOIN favorites f ON f.owner=t.owner AND f.target=t.id AND f.kind='trip' WHERE t.owner=? ORDER BY f.created DESC",(owner,))]
         favorites=[dict(r) for r in c.execute('SELECT kind,target FROM favorites WHERE owner=? ORDER BY created DESC',(owner,))]
+        favorite_now=self.shanghai_now.saved_cards(f['target'] for f in favorites if f['kind']=='shanghai_now') if self.shanghai_now else []
         stats=dict(walks=c.execute('SELECT COUNT(*) FROM trips WHERE owner=?',(owner,)).fetchone()[0],
                    saved_routes=sum(f['kind']!='poi' for f in favorites),saved_places=sum(f['kind']=='poi' for f in favorites))
         return dict(user=user if user['email'] else None,guest_profile=user,history=history,favorites=favorites,
-                    stats=stats,favorite_trips=favorite_trips,
+                    stats=stats,favorite_trips=favorite_trips,favorite_now=favorite_now,
                     mail_available=self.mailer.available,current_trip_id=session.get('trip_id'),
                     current_mine_task=session.get('mine_task'),history_limit=200)
     def favorite(self,session,body,app):
@@ -333,6 +336,7 @@ class Accounts:
         if not isinstance(target,str) or type(saved) is not bool:raise AccountError('invalid_input')
         if kind=='poi':valid=any(p['id']==target for p in app.catalogue)
         elif kind=='curated':valid=target in app.curated.plans
+        elif kind=='shanghai_now':valid=bool(app.shanghai_now and app.shanghai_now.rows(target))
         elif kind=='trip':valid=bool(self.db.conn.execute('SELECT 1 FROM trips WHERE id=? AND owner=?',(target,session['owner'])).fetchone())
         else:valid=False
         if not valid:raise AccountError('not_found')

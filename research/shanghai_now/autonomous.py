@@ -135,6 +135,7 @@ class AutonomousExperiment(Experiment):
         if capture and not replay and datetime.fromisoformat(capture["as_of"]).astimezone(SHANGHAI).date() != utcnow().astimezone(SHANGHAI).date():
             raise ValueError("A live checkpoint must be from today in Shanghai.")
         super().__init__(base, capture=capture, replay=replay, checkpoint=checkpoint, limits=LIMITS)
+        self.product = not replay and not capture
         self.seasonal_claims = [SeasonalClaim.model_validate(raw) for raw in self.captured.get("seasonal_claims", [])]
         self.cases = self.captured.get("cases", {key: {"rounds": [], "goal": label} for key, label in CASES.items()})
         self.attempted_urls = {row["label"] for row in self.ledger.rows if row["kind"] == "fetch" and row["attempted"]}

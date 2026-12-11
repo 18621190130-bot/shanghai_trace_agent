@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
 from research.lab_server import SCHEMAS,Command,Preference
+from research.lab_service import Store
 from research.mine_service import CardExposure,DiscoveryUI,MineLab,public_task
 from research.lab_domain import active_stops
 from research.mine_walk import usable_fix, sync_route_progress, geometry, project
@@ -15,6 +16,7 @@ from research.mine_verification import VERIFICATION_VERSION
 from .http_api import APIContext
 from .mine_classic import sync_classic
 from .mine_settlement import finish_walk,recover_walk_records
+from .shanghai_now_walk import check_theme,open_preview
 from .walking_models import Location
 
 class MinePreference(Preference):
@@ -22,9 +24,18 @@ class MinePreference(Preference):
 
 def mount_mine(app,lab=None):
     router=APIRouter(prefix='/api/mine');lock=threading.Lock();app.state.mine=lab
+    def storage_path():
+        db=getattr(app.state.business,'database',None)
+        return db.path.with_name('make_it_mine.sqlite3') if db else None
+
     def service():
         with lock:
-            if app.state.mine is None:app.state.mine=MineLab();app.state.mine_owned=True
+            if app.state.mine is None:
+                path=storage_path()
+                app.state.mine=MineLab(store=Store(path) if path else None);app.state.mine_owned=True
+            catalogue=getattr(app.state.business,'shanghai_now',None)
+            if catalogue:
+                app.state.mine.published_walk_check=lambda *args,**kwargs:check_theme(catalogue,*args,**kwargs)
             return app.state.mine
     def recover_history(session):
         # An injected test application never opens the user's default lab DB.
@@ -35,9 +46,8 @@ def mount_mine(app,lab=None):
             # Probe only the owner's old records before opening a lab service.
             # A fresh account/test database must not initialize unrelated tasks.
             import sqlite3
-            from research.providers import ROOT
-            path=ROOT/'data/private/make_it_mine.sqlite3'
-            if not path.is_file():return
+            path=storage_path()
+            if path is None or not path.is_file():return
             from contextlib import closing
             with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as c:
                 if not c.execute('SELECT 1 FROM mine_owners WHERE owner=? LIMIT 1',(session['owner'],)).fetchone():return
@@ -74,6 +84,17 @@ def mount_mine(app,lab=None):
             raise HTTPException(409,'inactive_walk')
         try:result=await run_in_threadpool(sync_classic,service(),owner,trip)
         except ValueError as exc:raise HTTPException(409,str(exc))
+        return ctx.send(200,public_task(result),cookie=token)
+
+    @router.post('/shanghai-now/{walk_id}')
+    async def published_walk(walk_id:str,request:Request):
+        if await body(request):raise HTTPException(400,'invalid_input')
+        ctx,token,owner=identity(request)
+        if not ctx.app.shanghai_now:raise HTTPException(404,'not_found')
+        try:
+            result=await run_in_threadpool(open_preview,service(),owner,ctx.app.shanghai_now,walk_id)
+        except KeyError as exc:raise HTTPException(404,'not_found') from exc
+        except ValueError as exc:raise HTTPException(409,str(exc)) from exc
         return ctx.send(200,public_task(result),cookie=token)
 
     @router.get('/tasks/{tid}')
@@ -146,6 +167,10 @@ def mount_mine(app,lab=None):
                 return
             if session.get('trip_id')!=data.get('classic') or session.get('mine_task')!=data.get('mine'):
                 raise ValueError('stale_state_conflict')
+            if s.get('published_walk') and svc.published_walk_check:
+                version=next((v for v in s['versions'] if v['id']==s['active_version']),None)
+                if not version:raise ValueError('route_not_ready')
+                svc.published_walk_check(s,version['stops'],version['validation'])
             current=ctx.app.current_trip(session)
             if current and current['status']=='ACTIVE':
                 ctx.app.trips.abandon_trip(current['trip_id'],expected_revision=current['state_revision'])

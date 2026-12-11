@@ -17,7 +17,12 @@ from .account_store import AccountError
 from .web_sdk import proxy_sdk
 
 PUBLIC=Path(__file__).resolve().parents[1]/'frontend'
-CSP="default-src 'self'; script-src 'self' https://webapi.amap.com https://*.amap.com 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com; connect-src 'self' https://*.amap.com https://*.autonavi.com; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+WALK_PHOTO_SOURCES = ("https://sghimages.shobserver.cn https://imgpai.thepaper.cn "
+                      "https://obj.shine.cn https://westbundmuseum-storage.event-lightning.com https://img1.xinmin.cn "
+                      "https://ep.shxwcb.com https://upload.wikimedia.org")
+CSP=("default-src 'self'; script-src 'self' https://webapi.amap.com https://*.amap.com 'unsafe-eval'; worker-src 'self' blob:; "
+     "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amap.com https://*.autonavi.com " + WALK_PHOTO_SOURCES +
+     "; connect-src 'self' https://*.amap.com https://*.autonavi.com; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
 
 class APIContext:
     def __init__(self, request):
@@ -99,6 +104,8 @@ class APIContext:
                 return self.send(200,self.app.request(session,lambda:self.app.bootstrap(session)),cookie=token)
             if url.path=='/api/curated':
                 return self.send(200,{'walks':self.app.curated.catalogue()})
+            if url.path=='/api/shanghai-now':
+                return self.send(200,{'walks':self.app.shanghai_now.catalogue() if self.app.shanghai_now else []})
             if url.path=='/api/map':
                 query={k:v[0] for k,v in parse_qs(url.query).items()}
                 body,mime=self.maps.get(query);return self.send(200,body,mime)
