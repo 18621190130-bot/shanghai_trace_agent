@@ -354,11 +354,10 @@ function activity(walk,lang,editorial,anchor,timing){
  </section>`;
 }
 
-function detailStats(walk,now,t,distance,lang){
- const m=now?{metres:walk.walking_distance_m,walkingMinutes:walk.walking_minutes,totalMinutes:walk.experience_minutes,live:true}:walkingMetrics(walk.route);
+function detailStats(walk,now,distance,lang){
+ const m=now?{metres:walk.walking_distance_m,totalMinutes:walk.experience_minutes,live:true}:walkingMetrics(walk.route);
  const stats=[
   [m.live?bilingual(lang,'Distance','步行距离'):bilingual(lang,'Estimated distance','预计步行距离'),distance(m.metres)],
-  [m.live?bilingual(lang,'Walking time','步行时间'):bilingual(lang,'Estimated walking time','预计步行时间'),minutes(m.walkingMinutes,t)],
   [bilingual(lang,'Estimated experience','预计总体验时长'),Number.isFinite(m.totalMinutes)?experienceLength(m.totalMinutes,lang,true):'—'],
   [bilingual(lang,'Stops','路线节点'),now?walk.stop_count:walk.stops.length],
  ];
@@ -370,7 +369,7 @@ function walkButton(walk,kind,lang,enabled){
   ${bilingual(lang,'Walk this route','走这条路线')} ${icon('arrow')}</button>`;
 }
 
-export function walkDetails({kind,walk,state,t,distance,photoIndex,error,today}){
+export function walkDetails({kind,walk,state,distance,photoIndex,error,today}){
  const lang=state.lang,now=kind==='now';
  const back=now?bilingual(lang,'Back to Shanghai Now','返回此刻上海'):bilingual(lang,'Back to Curated Walks','返回精选漫游');
  const backLink=`<a class="story-back" href="#${walkSection(kind)}">${icon('back')} ${back}</a>`;
@@ -391,7 +390,7 @@ export function walkDetails({kind,walk,state,t,distance,photoIndex,error,today})
   </header>
   ${detailGallery(photos,photoIndex,lang)}${photoCredits(photos,lang)}
   <div class="story-detail-summary">
-   ${detailStats(walk,now,t,distance,lang)}
+   ${detailStats(walk,now,distance,lang)}
    <div class="story-detail-actions">${favoriteButton(state,now?'shanghai_now':'curated',walk.id,{compact:true})}${start}</div>
   </div>
   <div class="story-reading">

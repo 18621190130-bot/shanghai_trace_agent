@@ -125,7 +125,7 @@ const assert=require('node:assert/strict');
    assert.equal(await page.locator('.story-timeline li').count(),4);
    assert.equal(await page.locator('.story-timeline .story-stop-photo').count(),4);
    assert.equal(await page.locator('.story-timeline [data-anchor] .story-stop-number').innerText(),'3');
-   assert.match(await page.locator('.story-detail-stats').innerText(),/Walking time\s+20 min/);
+   assert.deepEqual(await page.locator('.story-detail-stats dt').allTextContents(),['Distance','Estimated experience','Stops']);
    assert.match(await page.locator('.story-detail-stats').innerText(),/Estimated experience\s+\d+–\d+ min/);
    assert.equal(await page.locator('[data-detail-status]').innerText(),'In season');
    assert.equal(await page.locator('.story-core h2').innerText(),'Autumn Colour at Guilin Park');
