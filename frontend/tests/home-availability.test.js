@@ -46,3 +46,30 @@ test('ending days and the current week roll over at Shanghai midnight',()=>{
  assert.equal(last.daysLeft,0);
  assert.equal(homeWalkStatus(walk,local),null);
 });
+
+test('dated activities show elapsed Shanghai calendar time across years, even on a closed day',()=>{
+ const walk=fixture({theme:'whats_on'});
+ Object.assign(walk.availability,{activity_from:'2026-12-30',activity_through:'2027-01-02',evidence_expires_at:'2027-01-03T00:00:00+08:00'});
+ walk.home_calendar.days={'2027-01-01':[]};
+ const newYear=homeWalkStatus(walk,time('2026-12-31T16:00:00Z'));
+ assert.deepEqual([newYear.progress,newYear.daysLeft,newYear.opening],[50,1,'closed_today']);
+ const last=homeWalkStatus(walk,time('2027-01-02T15:59:59Z'));
+ assert.deepEqual([last.progress,last.daysLeft,last.badge],[99,0,'ending']);
+ assert.equal(homeWalkStatus(walk,time('2027-01-02T16:00:00Z')),null);
+});
+
+test('first opening, timed sessions and incomplete ranges never show unearned progress',()=>{
+ const walk=fixture();
+ Object.assign(walk.availability,{activity_from:'2026-12-11',activity_through:'2026-12-11'});
+ const before=homeWalkStatus(walk,time('2026-12-11T06:59:00Z'));
+ assert.deepEqual([before.startsOn,before.progress],['2026-12-11',null]);
+ assert.equal(homeWalkStatus(walk,time('2026-12-11T10:00:00Z')).progress,75);
+ walk.availability.activity_through='2026-12-12';
+ walk.home_calendar.session_start='2026-12-12T12:00:00+08:00';
+ const session=homeWalkStatus(walk,time('2026-12-11T10:00:00Z'));
+ assert.deepEqual([session.startsOn,session.progress],['2026-12-12',null]);
+ delete walk.home_calendar.session_start;
+ delete walk.availability.activity_through;
+ assert.equal(homeWalkStatus(walk,time('2026-12-11T10:00:00Z')).progress,null);
+ assert.equal(homeWalkStatus(fixture({theme:'seasonal'}),time('2026-12-11T10:00:00Z')).progress,null);
+});

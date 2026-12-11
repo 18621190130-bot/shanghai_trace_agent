@@ -5,10 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from research.lab_maps import Maps
-from research.shanghai_now.events import SHANGHAI
+from research.shanghai_now.events import Citation, SHANGHAI
 from src.account_store import Database
 from src.fastapi_app import create_app
-from src.shanghai_now import ShanghaiNow, availability, check_bundle, home_calendar, subject_model
+from src.shanghai_now import ShanghaiNow, availability, check_bundle, home_calendar, home_seasonal_highlight, subject_model
 from src.shanghai_now_jobs import UpdateJobs
 from src.shanghai_now_walk import check_theme
 
@@ -80,6 +80,26 @@ def test_home_calendar_keeps_event_hours_separate_from_departures(catalogue):
     days = home_calendar(music, FRIDAY.replace(day=23).date())["days"]
     assert days["2026-12-25"] == []
     assert days["2027-01-01"] == [["12:00", "21:00"]]
+
+
+def test_home_seasonal_highlights_follow_the_current_anchor(catalogue):
+    card = next(walk for walk in catalogue.catalogue() if walk["id"] == GUILIN)
+    highlight = card["seasonal_highlight"]
+    assert highlight["appearance"] == "foliage"
+    assert [plant["zh"] for plant in highlight["plants"]] == ["银杏", "黄连木", "鸡爪槭"]
+    assert "seasonal_highlight" not in catalogue.detail(GUILIN)
+
+    anchor = subject_model(catalogue.get(GUILIN)["payload"])
+    for landscape, quote, appearance, plants in (
+        ("樱花盛放，也提到玉兰", "步道旁樱花已经盛放", "bloom", ["樱花"]),
+        ("林荫步道成片绿意", "本周步道树冠浓荫", "greenery", []),
+        ("雪后庭园", "今日园路两侧仍有积雪", "snow", []),
+    ):
+        anchor = anchor.model_copy(update={"landscape": landscape, "citations": {"observation": [Citation(source_id="current", quote=quote)]}})
+        highlight = home_seasonal_highlight(anchor, None)
+        assert highlight["appearance"] == appearance
+        assert [plant["zh"] for plant in highlight["plants"]] == plants
+    assert home_seasonal_highlight(anchor.model_copy(update={"citations": {}}), None) is None
 
 
 def test_rolling_run_key_retries_failure_and_deduplicates_success(catalogue):

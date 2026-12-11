@@ -154,6 +154,34 @@ def home_calendar(subject, today):
             "basis": subject.scheduling_basis if seasonal else "published_hours"}
 
 
+SEASON_APPEARANCES = (
+    ("snow", re.compile(r"雪景|积雪|雪后|初雪|\b(?:snow|snowy|snowfall)\b", re.I)),
+    ("foliage", re.compile(r"秋色|色叶|彩叶|红叶|落叶|枫红|叶片(?:变色|转红|转黄)|autumn colou?r|fall foliage|changing leaves", re.I)),
+    ("bloom", re.compile(r"赏花|花开|开花|花期|花海|盛花|盛开|绽放|花.{0,4}盛放|blossom|in bloom", re.I)),
+    ("greenery", re.compile(r"绿意|绿荫|树荫|浓荫|新绿|葱郁|常绿|greenery|lush|green leaves", re.I)),
+)
+SEASON_PLANT_NAMES = {
+    "银杏": "Ginkgo", "黄连木": "Chinese pistache", "鸡爪槭": "Japanese maple",
+    "落羽杉": "Bald cypress", "水杉": "Dawn redwood", "乌桕": "Chinese tallow",
+    "樱花": "Cherry blossoms", "玉兰": "Magnolia", "梅花": "Plum blossoms",
+    "荷花": "Lotus", "绣球": "Hydrangeas", "桂花": "Sweet osmanthus",
+}
+
+
+def home_seasonal_highlight(anchor, note):
+    """Summarize the published anchor without supplying new observation facts."""
+    landscape = anchor.landscape.strip()
+    evidence = " ".join(ref.quote for ref in anchor.citations.get("observation", ()))
+    if not landscape or not evidence:
+        return None
+    appearance = next((kind for kind, pattern in SEASON_APPEARANCES if pattern.search(landscape)), None)
+    observed = evidence.casefold()
+    matched = sorted((landscape.index(name), name, english) for name, english in SEASON_PLANT_NAMES.items()
+                     if name in landscape and (name in evidence or english.casefold() in observed))
+    return {"appearance": appearance, "landscape": landscape, "note": note,
+            "plants": [{"zh": name, "en": english} for _, name, english in matched[:3]]}
+
+
 class ShanghaiNow:
     def __init__(self, database, *, seed=LAUNCH, clock=utcnow):
         self.db = database
@@ -220,10 +248,14 @@ class ShanghaiNow:
             status, _ = availability(bundle, row["state"], now)
             if status["can_preview"]:
                 route = bundle["route"]
-                result.append({**self.card(bundle, status), "event_id": route.get("event_id"),
-                               "seasonal_anchor_id": route.get("seasonal_anchor_id"), "district": route["district"],
-                               "home_calendar": home_calendar(subject_model(bundle), today),
-                               "museum_exhibit": route["museum_exhibit"], "score": route["score"]})
+                subject = subject_model(bundle)
+                card = {**self.card(bundle, status), "event_id": route.get("event_id"),
+                        "seasonal_anchor_id": route.get("seasonal_anchor_id"), "district": route["district"],
+                        "home_calendar": home_calendar(subject, today),
+                        "museum_exhibit": route["museum_exhibit"], "score": route["score"]}
+                if isinstance(subject, SeasonalAnchor):
+                    card["seasonal_highlight"] = home_seasonal_highlight(subject, bundle.get("season_note"))
+                result.append(card)
         return diverse_routes(result, 6)
 
     def saved_cards(self, ids):

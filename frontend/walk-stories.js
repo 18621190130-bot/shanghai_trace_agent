@@ -51,6 +51,11 @@ function experienceLength(value,lang,useHours=false){
 
 function metrics(walk,kind,t,distance,lang,{detail=false}={}){
  const now=kind==='now',m=now?{metres:walk.walking_distance_m,walkingMinutes:walk.walking_minutes,totalMinutes:walk.experience_minutes}:walkingMetrics(walk.route);
+ if(now&&!detail&&walk.theme==='seasonal'){
+  const duration=Number.isFinite(m.walkingMinutes)?minutes(m.walkingMinutes,t):null;
+  return `<ul class="story-metrics"><li>${e(distance(m.metres))}</li>
+   ${duration?`<li>${e(bilingual(lang,`About ${duration} walking`,`步行约 ${duration}`))}</li>`:''}</ul>`;
+ }
  const count=now?walk.stop_count:walk.stops.length;
  const duration=now?`${experienceLength(m.totalMinutes,lang,!detail)} ${bilingual(lang,'experience','体验')}`:`${minutes(m.walkingMinutes,t)} ${bilingual(lang,'walking','步行')}`;
  return `<ul class="story-metrics"><li>${distance(m.metres)}</li><li>${e(duration)}</li>
@@ -58,11 +63,15 @@ function metrics(walk,kind,t,distance,lang,{detail=false}={}){
   ${detail?`<li>${e(now?minutes(m.walkingMinutes,t)+' '+bilingual(lang,'walking','步行'):experienceLength(m.totalMinutes,lang)+' '+bilingual(lang,'including stops','含停留'))}</li>`:''}</ul>`;
 }
 
-function dates(from,through,lang){
- const showYear=from?.slice(0,4)!==through?.slice(0,4);
- const format=value=>new Intl.DateTimeFormat(lang==='zh'?'zh-CN':'en',{month:'short',day:'numeric',
-  ...(showYear?{year:'numeric'}:{}),timeZone:'Asia/Shanghai'}).format(new Date(value+'T12:00:00+08:00'));
- return from&&through?(from===through?format(from):`${format(from)} – ${format(through)}`):'';
+function dates(from,through,lang,{compactRange=false}={}){
+ if(!from||!through)return '';
+ const showYear=from.slice(0,4)!==through.slice(0,4);
+ const format=new Intl.DateTimeFormat(lang==='zh'?'zh-CN':'en',{month:'short',day:'numeric',
+  ...(showYear?{year:'numeric'}:{}),timeZone:'Asia/Shanghai'});
+ const first=new Date(from+'T12:00:00+08:00');
+ if(from===through)return format.format(first);
+ const last=new Date(through+'T12:00:00+08:00');
+ return compactRange?format.formatRange(first,last):`${format.format(first)} – ${format.format(last)}`;
 }
 
 function statusText(walk,lang){
@@ -77,6 +86,24 @@ const NOW_BADGES={
  ending:['Ending soon','即将结束'],coming:['Coming soon','即将开始'],later:['Later today','今日稍后开放'],
  session:['Timed session','指定场次'],scheduled:['On the calendar','按日开放'],
 };
+const SEASON_MARKS={
+ bloom:{icon:'flower',title:['Blossoms in view','花开可赏']},
+ greenery:{icon:'leaf',title:['A walk in the green','一程绿意']},
+ foliage:{icon:'fallenLeaf',title:['A short window of autumn colour','一段短暂的彩叶观赏期']},
+ snow:{icon:'snowflake',title:['A glimpse of snow','此刻雪景']},
+};
+
+function seasonFeature(highlight,lang){
+ if(!highlight)return '';
+ const mark=SEASON_MARKS[highlight.appearance];
+ const title=mark?textPair(mark.title,lang):bilingual(lang,'Seasonal highlight','时令看点');
+ const plants=highlight.plants?.map(plant=>text(plant,lang)).filter(Boolean).join(bilingual(lang,' · ','、'));
+ const observation=plants||text(highlight.note,lang)||highlight.landscape;
+ return `<div class="story-season-feature" data-appearance="${e(highlight.appearance||'')}">
+  ${icon(mark?.icon||'sparkles')}
+  <div><strong>${e(title)}</strong>${observation?`<p>${e(observation)}</p>`:''}</div>
+ </div>`;
+}
 
 function slideButtons(rows,lang){
  if(rows.length<2)return '';
@@ -84,11 +111,11 @@ function slideButtons(rows,lang){
     `<button type="button" data-story-slide="${i}" aria-pressed="${i===0}" aria-label="${bilingual(lang,'Photo','图片')} ${i+1}"></button>`).join('')}</div>`;
 }
 
-function openingNote(info,lang){
- const next=info.nextOpen&&dates(info.nextOpen,info.nextOpen,lang);
+function openingNote(info,lang,emphasize=false){
+ const next=info.nextOpen&&info.nextOpen!==info.startsOn&&dates(info.nextOpen,info.nextOpen,lang);
  switch(info.opening){
-  case 'open':return info.badge==='happening'?'':bilingual(lang,'Open now','现在开放');
-  case 'later':return info.badge==='later'?'':bilingual(lang,'Opens later today','今日稍后开放');
+  case 'open':return info.badge==='happening'&&!emphasize?'':bilingual(lang,'Open now','现在开放');
+  case 'later':return info.badge==='later'&&!emphasize?'':bilingual(lang,'Opens later today','今日稍后开放');
   case 'closed_now':return next?bilingual(lang,`Closed now · Next open ${next}`,`当前休场 · ${next}再开放`):bilingual(lang,'Closed now','当前休场');
   case 'closed_today':return next?bilingual(lang,`Closed today · Next open ${next}`,`今日休场 · ${next}再开放`):bilingual(lang,'Closed today','今日休场');
   case 'daylight':return bilingual(lang,'Daylight viewing','建议白天观赏');
@@ -99,13 +126,22 @@ function openingNote(info,lang){
 
 function homeDates(walk,info,lang){
  if(!info)return '';
- const {activity_from:from,activity_through:through}=walk.availability;
- const window=dates(from,through,lang),seasonal=walk.theme==='seasonal';
- const left=info.badge==='coming'||seasonal?'':info.daysLeft===0?
-  bilingual(lang,'Ends today','今日结束'):bilingual(lang,`${info.daysLeft} ${info.daysLeft===1?'day':'days'} left`,`还剩 ${info.daysLeft} 天`);
- const opening=openingNote(info,lang);
- return `<div class="story-card-period"><span>${e(seasonal?bilingual(lang,'Viewing window','建议观赏')+' · '+window:window)}</span>${left?`<strong>${e(left)}</strong>`:''}</div>
- ${opening?`<div class="story-card-opening">${e(opening)}</div>`:''}`;
+ const {from,through,startsOn,daysLeft,progress}=info;
+ const seasonal=walk.theme==='seasonal';
+ const range=from&&through&&from<=through?dates(from,through,lang,{compactRange:seasonal}):'';
+ const opening=seasonal&&info.opening==='open'?'':openingNote(info,lang,walk.theme==='whats_on');
+ const openingRow=opening?`<div class="story-card-opening" data-opening="${info.opening}">${e(opening)}</div>`:'';
+ if(seasonal)return `${range?`<div class="story-viewing-window">${bilingual(lang,'Suggested viewing window','建议观赏窗口')} <strong>${e(range)}</strong></div>`:''}${openingRow}`;
+
+ const startDate=dates(startsOn,startsOn,lang),endDate=dates(through,through,lang);
+ const period=startDate?bilingual(lang,`Starts ${startDate}`,`${startDate}开始`):range||
+  (endDate?bilingual(lang,`Through ${endDate}`,`至 ${endDate}`):dates(from,from,lang));
+ const active=Number.isFinite(progress);
+ const left=active?(daysLeft===0?bilingual(lang,'Ends today','今日结束'):
+  bilingual(lang,`${daysLeft} ${daysLeft===1?'day':'days'} left`,`还剩 ${daysLeft} 天`)):'';
+ const bar=active?`<progress class="story-event-progress" max="100" value="${progress}" aria-label="${bilingual(lang,'Event date progress','活动日期进度')}"></progress>`:'';
+ return `${period?`<div class="story-event-dates" data-ending="${info.badge==='ending'&&active}">
+  <div class="story-card-period"><span>${e(period)}</span>${left?`<strong>${e(left)}</strong>`:''}</div>${bar}</div>`:''}${openingRow}`;
 }
 
 function card(walk,kind,state,t,distance,index,today){
@@ -118,7 +154,8 @@ function card(walk,kind,state,t,distance,index,today){
  const zone=now?null:state.data?.zones?.find(item=>item.id===walk.zone_id);
  const zoneName=zone?.[lang==='zh'?'name_zh':'name_en']||'';
  const label=now?bilingual(lang,'Explore this walk','探索这条路线'):bilingual(lang,'Discover the story','阅读路线故事');
- return `<article class="story-card" data-story-id="${e(walk.id)}" data-story-key="${e(kind+':'+walk.id)}" ${now&&!info?'hidden':''}>
+ const stats=metrics(walk,kind,t,distance,lang);
+ return `<article class="story-card" data-story-id="${e(walk.id)}" data-story-key="${e(kind+':'+walk.id)}" ${now?`data-theme="${e(walk.theme)}"`:''} ${now&&!info?'hidden':''}>
  <div class="story-card-frame">
    ${(rows.length?rows:[null]).map((row,i)=>`<div data-story-photo class="story-card-image${i?'':' shown'}" ${i?'aria-hidden="true"':''}>${shot(row,lang)}</div>`).join('')}
    ${now?`<span class="story-status-badge" data-home-badge data-badge="${info?.badge||''}">${e(textPair(NOW_BADGES[info?.badge],lang))}</span>`:''}
@@ -127,8 +164,10 @@ function card(walk,kind,state,t,distance,index,today){
    ${now?`<p class="story-card-category">${e(theme)}</p>`:`<p class="story-collection-index"><span>${bilingual(lang,'No. ','第 ')}${String(index+1).padStart(2,'0')}${lang==='zh'?' 辑':''}</span>${zoneName?`<span>${e(zoneName)}</span>`:''}</p>`}
    <h3>${e(title)}</h3>
    <p class="story-card-intro">${e(introduction)}</p>
-   ${metrics(walk,kind,t,distance,lang)}
-   ${now?`<div class="story-card-schedule" data-home-schedule>${homeDates(walk,info,lang)}</div>`:''}
+   ${now?`<div class="story-card-facts">
+    ${walk.theme==='seasonal'?seasonFeature(walk.seasonal_highlight,lang):''}
+    ${stats}<div class="story-card-schedule" data-home-schedule>${homeDates(walk,info,lang)}</div>
+   </div>`:stats}
    <div class="story-card-actions">
     <a class="story-card-link" href="${walkHash(kind,walk.id)}" draggable="false" aria-label="${e(label+' · '+title)}">${label} <span aria-hidden="true">↗</span></a>
     ${favoriteButton(state,now?'shanghai_now':'curated',walk.id,{compact:true})}
