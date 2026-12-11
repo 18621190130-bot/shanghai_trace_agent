@@ -76,6 +76,11 @@ def test_home_calendar_keeps_event_hours_separate_from_departures(catalogue):
     museum = next(card for card in rows if card["id"] == "west-bund-computer-worlds-2026")
     assert museum["availability"]["next_slot"]["date"] > late.date().isoformat()
     assert museum["home_calendar"]["days"]["2026-12-12"] == [["11:00", "18:00"]]
+    catalogue.clock = lambda: late
+    detail = catalogue.detail(museum["id"])
+    assert detail["availability"]["status"] == "upcoming"
+    assert detail["home_calendar"] == museum["home_calendar"]
+    assert detail["as_of"] == late.isoformat()
     music = subject_model(catalogue.get(MUSIC)["payload"])
     days = home_calendar(music, FRIDAY.replace(day=23).date())["days"]
     assert days["2026-12-25"] == []
@@ -87,7 +92,7 @@ def test_home_seasonal_highlights_follow_the_current_anchor(catalogue):
     highlight = card["seasonal_highlight"]
     assert highlight["appearance"] == "foliage"
     assert [plant["zh"] for plant in highlight["plants"]] == ["银杏", "黄连木", "鸡爪槭"]
-    assert "seasonal_highlight" not in catalogue.detail(GUILIN)
+    assert catalogue.detail(GUILIN)["seasonal_highlight"] == highlight
 
     anchor = subject_model(catalogue.get(GUILIN)["payload"])
     for landscape, quote, appearance, plants in (

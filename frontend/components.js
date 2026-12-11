@@ -8,6 +8,7 @@ export function icon(name) {
     fallenLeaf:'M12 22v-5m0 0-4 1 .5-3.5L4 11l3-1-1-4 4 2 2-6 2 6 4-2-1 4 3 1-4.5 3.5.5 3.5-4-1Z',
     flower:'M12 21v-5m0 3c-3 0-5-1-6-3m6 3c3 0 5-1 6-3M12 6a3 3 0 1 0-5 2 3 3 0 1 0 2 5 3 3 0 1 0 6 0 3 3 0 1 0 2-5 3 3 0 1 0-5-2Zm0 2v2',
     snowflake:'M12 2v20M4 7l16 10M4 17 20 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-.5-.5-4m9 13-.5-4 4-.5M4 14l4 .5-.5 4m9-13-.5 4 4 .5',
+    image:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm-2 14 5-5 4 4 3-3 6 6M16.5 8.5h.01',
     walk:'m10 4 2 0m-5 8 3-5 4 3 4 1m-7-1-1 6-4 5m5-6 4 6',chevron:'m8 5 7 7-7 7',pause:'M9 5v14M15 5v14',play:'m8 5 11 7-11 7V5Z',menu:'M4 7h16M4 12h16M4 17h16',search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 6 6'};
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||paths.arrow}"/></svg>`;
 }

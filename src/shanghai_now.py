@@ -182,6 +182,14 @@ def home_seasonal_highlight(anchor, note):
             "plants": [{"zh": name, "en": english} for _, name, english in matched[:3]]}
 
 
+def walk_presentation(bundle, today):
+    subject = subject_model(bundle)
+    fields = {"home_calendar": home_calendar(subject, today)}
+    if isinstance(subject, SeasonalAnchor):
+        fields["seasonal_highlight"] = home_seasonal_highlight(subject, bundle.get("season_note"))
+    return fields
+
+
 class ShanghaiNow:
     def __init__(self, database, *, seed=LAUNCH, clock=utcnow):
         self.db = database
@@ -248,14 +256,9 @@ class ShanghaiNow:
             status, _ = availability(bundle, row["state"], now)
             if status["can_preview"]:
                 route = bundle["route"]
-                subject = subject_model(bundle)
-                card = {**self.card(bundle, status), "event_id": route.get("event_id"),
-                        "seasonal_anchor_id": route.get("seasonal_anchor_id"), "district": route["district"],
-                        "home_calendar": home_calendar(subject, today),
-                        "museum_exhibit": route["museum_exhibit"], "score": route["score"]}
-                if isinstance(subject, SeasonalAnchor):
-                    card["seasonal_highlight"] = home_seasonal_highlight(subject, bundle.get("season_note"))
-                result.append(card)
+                result.append({**self.card(bundle, status), **walk_presentation(bundle, today),
+                               "event_id": route.get("event_id"), "seasonal_anchor_id": route.get("seasonal_anchor_id"),
+                               "district": route["district"], "museum_exhibit": route["museum_exhibit"], "score": route["score"]})
         return diverse_routes(result, 6)
 
     def saved_cards(self, ids):
@@ -275,8 +278,10 @@ class ShanghaiNow:
     def detail(self, route_id):
         row = self.get(route_id)
         bundle = row["payload"]
-        status, slots = availability(bundle, row["state"], self.clock())
+        now = self.clock()
+        status, slots = availability(bundle, row["state"], now)
         return {**self.card(bundle, status), "subject": bundle["subject"], "description": bundle["description"],
+                **walk_presentation(bundle, now.astimezone(SHANGHAI).date()), "as_of": now.isoformat(),
                 "places": bundle["places"], "nodes": bundle["route"]["nodes"], "slots": slots,
                 "sources": bundle["sources"], "limitations": bundle["route"]["limitations"],
                 **{field: bundle.get(field) for field in ("features", "admission_note", "season_note")}}

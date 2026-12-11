@@ -90,10 +90,8 @@ const assert=require('node:assert/strict');
     await page.waitForFunction(()=>document.querySelector('#shanghai-now .favorite-button')?.getAttribute('aria-pressed')==='true');
     assert.equal(new URL(page.url()).hash,'#shanghai-now');
     await page.mouse.move(3,3);
-    await page.locator('#curated').evaluate(section=>{
-     section.scrollIntoView({block:'start',behavior:'instant'});
-     scrollBy({top:85,behavior:'instant'});
-    });
+    await page.locator('#curated [data-story-rail]').evaluate(rail=>
+     rail.scrollIntoView({block:'start',behavior:'instant'}));
     await page.waitForFunction(()=>document.querySelectorAll('#curated .story-card[data-photo-playing="true"]').length===3);
     await page.waitForFunction(()=>!document.querySelector('#shanghai-now .story-card[data-photo-playing="true"]'));
     await advance('#curated',await indexes('#curated'));
@@ -116,40 +114,101 @@ const assert=require('node:assert/strict');
    if(width!==320)await page.screenshot({path:'.runtime/home-editorial-now-'+width+'.png'});
    await page.locator('#shanghai-now [data-rail-step="1"]').click();
    await page.waitForFunction(()=>document.querySelector('#shanghai-now [data-story-rail]').scrollLeft>20);
-   await page.locator('#shanghai-now a[href="#walk/now/guilin-park-autumn-colour-2026"]').last().click();
+   const seasonalLink=page.locator('#shanghai-now a[href="#walk/now/guilin-park-autumn-colour-2026"]').last();
+   const homePosition=()=>page.evaluate(()=>({y:scrollY,x:document.querySelector('#shanghai-now [data-story-rail]').scrollLeft}));
+   await seasonalLink.evaluate(el=>el.addEventListener('click',()=>{
+    window.walkOrigin={y:scrollY,x:el.closest('[data-story-rail]').scrollLeft};
+   },{once:true}));
+   await seasonalLink.click();
    await page.waitForSelector('.story-event-facts');
+   const before=await page.evaluate(()=>window.walkOrigin);
    assert.equal(await page.locator('.story-timeline li').count(),4);
-   assert.match(await page.locator('.story-details .story-metrics').innerText(),/min experience/);
+   assert.equal(await page.locator('.story-timeline .story-stop-photo').count(),4);
+   assert.equal(await page.locator('.story-timeline [data-anchor] .story-stop-number').innerText(),'3');
+   assert.match(await page.locator('.story-detail-stats').innerText(),/Walking time\s+20 min/);
+   assert.match(await page.locator('.story-detail-stats').innerText(),/Estimated experience\s+\d+–\d+ min/);
+   assert.equal(await page.locator('[data-detail-status]').innerText(),'In season');
+   assert.equal(await page.locator('.story-core h2').innerText(),'Autumn Colour at Guilin Park');
+   assert.equal(await page.locator('.story-overview h2').innerText(),'Route Overview');
+   assert.equal(await page.locator('.story-overview > p').count(),2);
    assert.equal(await page.locator('.site-footer').count(),0);
-   assert.ok(await page.locator('.story-section>p').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
+   assert.ok(await page.locator('.story-overview>p').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
+   await page.locator('.story-gallery-frame [data-gallery-step="1"]').click();
+   assert.equal(await page.locator('.story-gallery-frame [data-gallery-count]').innerText(),'2/3');
+   assert.equal(await page.locator('[data-gallery-thumb="1"]').getAttribute('aria-pressed'),'true');
+   await page.locator('[data-gallery-open]').click();
+   await page.waitForSelector('.story-lightbox[open]');
+   await page.keyboard.press('ArrowRight');
+   assert.equal(await page.locator('.story-lightbox [data-gallery-count]').innerText(),'3/3');
+   await page.keyboard.press('Escape');
+   assert.equal(await page.locator('.story-lightbox[open]').count(),0);
    const translate=page.locator('[data-action="language"]');
    await translate.click();
    assert.match(await page.locator('.story-title h1').innerText(),/桂林公园/);
+   assert.equal(await page.locator('.story-gallery-frame [data-gallery-count]').innerText(),'3/3');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    await translate.click();
-   await page.locator('[data-action="now-start"]').click();
+   await page.getByRole('link',{name:'Back to Shanghai Now',exact:true}).click();
+   await seasonalLink.waitFor();
+   const restored=await homePosition();
+   assert.ok(Math.abs(restored.y-before.y)<=5&&Math.abs(restored.x-before.x)<=5,JSON.stringify({before,restored}));
+   await seasonalLink.click();
+   const startNow=page.locator('[data-action="now-start"]');
+   await startNow.first().waitFor();
+   assert.equal(await startNow.count(),2);
+   await startNow.first().click();
    await page.waitForSelector('.route-preview-page .published-walk-note');
    assert.equal(await page.locator('.site-footer').count(),0);
    await page.locator('[data-mine=start]').click();
    await page.waitForSelector('.smart-start');
    assert.equal(new URL(page.url()).hash,'#route');
-   await page.goto(base+'/#curated');
+   await page.goto(base+(width===1440?'/#home':'/#curated'));
    await page.waitForSelector('#curated .story-card');
    const cover=page.locator('#curated .story-card-frame').first();
    await cover.scrollIntoViewIfNeeded();
    const coverBox=await cover.boundingBox();
+   const beforeCurated=await page.evaluate(()=>scrollY);
    await page.mouse.click(coverBox.x+coverBox.width/2,coverBox.y+coverBox.height/2);
    await page.waitForSelector('.story-title');
+   if(width===1440){
+    await page.goBack();
+    await cover.waitFor();
+    assert.ok(Math.abs(await page.evaluate(()=>scrollY)-beforeCurated)<=5);
+    const restoredCover=await cover.boundingBox();
+    await page.mouse.click(restoredCover.x+restoredCover.width/2,restoredCover.y+restoredCover.height/2);
+    await page.waitForSelector('.story-title');
+   }
    assert.equal(await page.locator('.story-timeline li').count(),4);
    assert.equal(await page.locator('.story-preview-map img').count(),1);
-   await page.locator('[data-action="curated-start"]').click();
+   assert.match(await page.locator('.story-title h1').evaluate(el=>getComputedStyle(el).fontFamily),/Georgia/);
+   assert.equal(await page.getByRole('link',{name:'Back to Curated Walks',exact:true}).count(),1);
+   const startCurated=page.locator('[data-action="curated-start"]');
+   assert.equal(await startCurated.count(),2);
+   await startCurated.last().click();
    await page.waitForSelector('.route-preview-page');
    await page.locator('[data-mine=start]').click();
    await page.waitForSelector('.smart-start');
+   if(width===1440){
+    await page.goto(base+'/#walk/now/west-bund-computer-worlds-2026');
+    await page.waitForSelector('.story-event-facts');
+    assert.equal(await page.locator('[data-detail-status]').innerText(),'Happening now');
+    assert.equal(await page.locator('[data-detail-opening]').innerText(),'Open now');
+    assert.match(await page.locator('[data-detail-departure]').innerText(),/Dec 13/);
+    assert.match(await page.locator('.story-event-facts').innerText(),/West Bund Museum · 2600 Longteng Avenue/);
+    assert.match(await page.locator('.story-detail-stats').innerText(),/Estimated experience\s+\S+ hr/);
+    const thumbnails=page.locator('[data-gallery-thumb]');
+    assert.ok(await thumbnails.count()>5);
+    await thumbnails.last().click();
+    assert.equal(await thumbnails.last().getAttribute('aria-pressed'),'true');
+    await page.goto(base+'/#walk/now/bund-christmas-2026');
+    await page.waitForSelector('.story-sources');
+    assert.equal(await page.locator('.story-sources [title*="Thank you for your feedback"]').count(),0);
+    assert.equal(await page.getByRole('link',{name:/Shanghai Tourism/}).count(),1);
+   }
    assert.deepEqual(errors,[]);
    await ctx.close();
   }
-  console.log('PASS homepage editorial, real opening labels, independent photo players in both rails, reduced motion, drag, favorites and desktop/mobile navigation.');
+  console.log('PASS home rails, detail gallery and return position, shared live status and both Route Preview entry points at desktop and mobile sizes.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1)});
 """
@@ -159,7 +218,7 @@ if __name__ == "__main__":
     (ROOT / ".runtime").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         app = WebApplication(db_path=Path(folder) / "browser.sqlite3")
-        app.shanghai_now.clock = lambda: datetime(2026, 12, 12, 13, tzinfo=SHANGHAI)
+        app.shanghai_now.clock = lambda: datetime(2026, 12, 12, 17, tzinfo=SHANGHAI)
         with ASGIServer(("127.0.0.1", 0), create_app(app)) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()

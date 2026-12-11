@@ -4,7 +4,7 @@ import {MineController} from './mine-controller.js';
 import {siteNavigation} from './navigation-view.js';
 import {emptyWalk} from './account-view.js';
 import {accountView,favoriteButton,AccountController} from './account.js';
-import {bindHomeDates,homeWalkRail,walkDetails} from './walk-stories.js';
+import {bindHomeDates,bindWalkDetails,homeWalkRail,walkDetails,walkSection} from './walk-stories.js';
 import {bindWalkRails} from './home-walk-rail.js';
 import {homeClock,shanghaiToday} from './home-availability.js';
 import {newSetup,markExplicit,setupError} from './setup-state.js';
@@ -69,6 +69,7 @@ function navigate(screen){state.error=null;state.entry=null;state.detail=null;if
 function selectPlanningMode(mode){if(state.form.mode!==mode){state.forms[state.form.mode]=state.form;state.form=state.forms[mode]||newSetup(mode);}}
 const screens=['home','plan','preview','explore','route','me'];
 let unbindWalkRails=null;
+let unbindWalkDetails=null;
 const homeRailMemory=new Map();
 let shanghaiClock=homeClock();
 let screenRequest=0;
@@ -166,6 +167,7 @@ function replaceApp(markup,workspace){
 }
 function render(){
  unbindWalkRails?.();unbindWalkRails=null;
+ unbindWalkDetails?.();unbindWalkDetails=null;
  const showingSettlement=state.screen==='route'&&!!state.settlement;
  if((state.screen==='route'&&!showingSettlement||state.screen==='preview'&&mine.previewKind==='classic')&&state.trip)mine.attachClassic();
  if(state.screen==='route'&&!showingSettlement&&mine.needsClassicPreview){mine.openClassicPreview(state.trip);return;}
@@ -198,7 +200,7 @@ function render(){
  }
  mine.suspend();if(showingSettlement){walkLocation.stop();navigation.cancelGps?.();}else navigation.sync();
  const detailScroll=document.querySelector('.poi-detail')?.scrollTop||0;const expanded=[...document.querySelectorAll('.account-editor[open],.account-signin[open],.arrived-history[open],.route-warnings[open],.advanced-options[open],.original-route[open],.adjustment-history[open]')].map(el=>'.'+el.classList[0]);if(!showingSettlement){arrivals.sync();walkLocation.sync();}recordExploration();const prior=document.activeElement;const inputFocus=prior?.matches('input,textarea,select')?{id:prior.id,input:prior.dataset.input,start:prior.selectionStart,end:prior.selectionEnd}:null;const focusAction=prior?.dataset?.action,focusValue=prior?.dataset?.value;const wasInDetail=!!prior?.closest('.poi-detail');itineraryScroll=document.querySelector('.itinerary-panel')?.scrollTop??itineraryScroll;const savedMapHost=map?.host;const keepWorkspace=map?.host.closest('.workspace')&&state.screen==='route'&&(!state.busy||state.turnBusy)&&!state.entry&&['PLANNED','ACTIVE'].includes(state.trip?.status)&&map.lang===state.lang&&mapTripId===state.trip.trip_id?map.host.closest('.workspace'):null;if(map){mapViewport=map.getViewport();if(showingSettlement||mapTripId!==state.trip?.trip_id||!state.trip||['COMPLETED','ABANDONED'].includes(state.trip?.status)||map.lang!==state.lang){map.destroy();map=null;}else if(!keepWorkspace)savedMapHost.remove();}cancelAnimationFrame(orbitFrame);document.documentElement.lang=state.lang==='zh'?'zh-CN':'en';updateNetworkNotice();document.body.classList.toggle('has-detail',!!state.detail);document.body.classList.toggle('app-surface',state.screen!=='home');document.querySelector('.skip-link').textContent=state.lang==='en'?'Skip to content':'跳到正文';
- const content=state.busy&&!state.turnBusy?generating():state.entry?entryState():state.screen==='home'?home():state.screen==='me'?accountView(state):state.screen==='explore'?gallery():state.screen==='walk'?walkDetails({...state.walkStory,state,t,distance}):state.screen==='route'?workspace():setup();
+ const content=state.busy&&!state.turnBusy?generating():state.entry?entryState():state.screen==='home'?home():state.screen==='me'?accountView(state):state.screen==='explore'?gallery():state.screen==='walk'?walkDetails({...state.walkStory,state,t,distance,today:shanghaiToday((state.walkStory?.clock||shanghaiClock)())}):state.screen==='route'?workspace():setup();
  replaceApp(header()+errorBanner()+content+detail()+modal(),keepWorkspace);bind();for(const selector of expanded){const el=document.querySelector(selector);if(el)el.open=true;}if(wasInDetail&&document.querySelector('.poi-detail'))document.querySelector('.poi-detail').scrollTop=detailScroll;if(document.querySelector('.itinerary-panel'))document.querySelector('.itinerary-panel').scrollTop=itineraryScroll;if(state.screen==='home'&&!state.busy&&!state.entry)animateOrbit();
  bindMobileSheet({state,onResize:()=>map?.map?.resize?.()});
  if(state.screen==='home'){
@@ -206,6 +208,7 @@ function render(){
   const unbindDates=bindHomeDates(root,state.nowWalks||[],shanghaiClock,state.lang);
   unbindWalkRails=()=>{unbindRails();unbindDates();};
  }
+ if(state.screen==='walk'&&state.walkStory?.walk)unbindWalkDetails=bindWalkDetails(root,state.walkStory,state.lang,shanghaiClock);
  const newMapHost=document.querySelector('#route-map');if(newMapHost){if(map){if(newMapHost!==savedMapHost)newMapHost.replaceWith(savedMapHost);map.update(mapOptions());}else if(!mine.classicFlight&&newMapHost.clientWidth>0)map=new MapController(newMapHost,mapOptions());}
  if(map)mapTripId=state.trip?.trip_id;
  const historyHost=document.querySelector('#route-map');if(historyHost){historyHost.querySelectorAll('.map-overlay-stack,.map-guidance-ui,.map-location-tools,.mine-chat-launcher').forEach(el=>el.remove());historyHost.insertAdjacentHTML('beforeend','<div class="map-overlay-stack">'+navigation.mapPanel()+'</div>'+walkLocation.panel());historyHost.querySelectorAll('[data-action]').forEach(el=>el.onclick=()=>dispatch(el.dataset.action,el.dataset.value));}
@@ -315,15 +318,19 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.detai
 async function showScreen(page,initial=false){
  const request=++screenRequest;
  if(page==='main')return;
- const section=page==='how'?'shanghai-now':['curated','shanghai-now'].includes(page)?page:null;
  const fromHome=state.screen==='home';
+ const previousWalk=state.screen==='walk'?state.walkStory:null;
+ const backToHome=previousWalk&&(!page||page==='home')&&history.state?.walkOrigin===previousWalk.kind+':'+previousWalk.id;
+ const section=backToHome?walkSection(previousWalk.kind):page==='how'?'shanghai-now':['curated','shanghai-now'].includes(page)?page:null;
  if(page==='plan'&&state.screen==='preview'&&mine.previewKind==='mine')mine.draft=null;
  state.detail=null;state.entry=null;state.error=null;
  const match=/^walk\/(now|curated)\/([a-z0-9-]+)$/.exec(page);
  if(match){
   const [,kind,id]=match;
+  const origin=fromHome?document.getElementById(walkSection(kind)):null;
   state.screen='walk';
-  state.walkStory={kind,id,walk:kind==='curated'?state.curated?.find(walk=>walk.id===id):null};
+  state.walkStory={kind,id,homeOffset:origin?-origin.getBoundingClientRect().top:null,
+                   walk:kind==='curated'?state.curated?.find(walk=>walk.id===id):null};
   if(kind==='curated'&&!state.walkStory.walk)state.walkStory.error=true;
   render();window.scrollTo({top:0,behavior:'instant'});
   if(kind==='now'){
@@ -331,6 +338,7 @@ async function showScreen(page,initial=false){
     const walk=await api.nowDetail(id);
     if(request!==screenRequest)return;
     state.walkStory.walk=walk;
+    state.walkStory.clock=homeClock(walk.as_of);
    }catch{if(request!==screenRequest)return;state.walkStory.error=true;}
    render();
   }
@@ -345,11 +353,23 @@ async function showScreen(page,initial=false){
   setNowWalks(data);
  }
  if(!section||!fromHome||initial)render();
- if(section)document.getElementById(section)?.scrollIntoView({behavior:fromHome&&!initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});
+ if(section&&previousWalk?.homeOffset!=null&&section===walkSection(previousWalk.kind)){
+  const target=document.getElementById(section);
+  if(target){
+   window.scrollTo({top:window.scrollY+target.getBoundingClientRect().top+previousWalk.homeOffset,behavior:'instant'});
+   target.querySelector('[data-story-key="'+previousWalk.kind+':'+CSS.escape(previousWalk.id)+'"]:not([hidden]) .story-card-link')?.focus({preventScroll:true});
+  }
+ }
+ else if(section)document.getElementById(section)?.scrollIntoView({behavior:fromHome&&!initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});
  else window.scrollTo({top:0,behavior:'instant'});
  if(state.screen==='route'&&state.trip&&!mine.needsClassicPreview)loadReality();
  if(state.screen==='me')refreshAccount();
 }
+root.addEventListener('click',event=>{
+ if(state.screen!=='home'||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ const card=event.target.closest('.story-card-link')?.closest('[data-story-key]');
+ if(card)history.replaceState({...history.state,walkOrigin:card.dataset.storyKey},'');
+});
 window.addEventListener('hashchange',()=>showScreen(location.hash.slice(1)));
 
 function serviceName(p){if(state.lang==='zh')return p.name;const value=p.name_en||p.name;if(!hasCJK(value))return value;const latin=value.replace(/[\u3400-\u9fff]+/gu,' ').replace(/[（）]/g,' ').trim();return latin&&/[a-z]/i.test(latin)?latin:`${t(p.primary_category)} · ${t('nameEnglishUnavailable')}`;}
