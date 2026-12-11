@@ -91,10 +91,6 @@ a.wordmark{text-decoration:none;color:inherit;cursor:pointer}
 @media(max-width:600px){.hero-actions .hero-entry{font-size:17px;padding:15px 22px}.setup-form .section-heading h2,.setup-form .field-label,.setup-form .natural-input summary{font-size:20px}.question-group-title{font-size:22px}.requirement-label{margin-left:8px}}
 .app-surface .weather-context{background:transparent;padding:8px 0;border-radius:0}.app-surface .stop-category{display:none}.app-surface .stop-meta{font-size:15px;color:#51564f}.app-surface .detail-content p{color:var(--ink);line-height:1.85}.app-surface .detail-tabs button[data-value=nearby]{background:#285e55;color:white;border-radius:8px;padding:10px 18px;margin-bottom:8px}.app-surface .detail-tabs button[data-value=nearby].active{box-shadow:0 0 0 2px #b9cec1}
 
-/* Only change from the previous version: raise cover entry buttons slightly. */
-.hero-actions{transform:translateY(-18px)}
-@media(max-width:600px){.hero-actions{transform:translateY(-12px)}}
-
 /* Trip Setup: shared workflow with desktop columns and touch-sized mobile controls. */
 .setup-natural textarea{width:100%;box-sizing:border-box;min-height:150px;resize:vertical;font:inherit;line-height:1.6;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .setup-natural h2,.setup-places h2{font-size:30px;margin:24px 0 12px}.setup-natural p,.setup-places>p{line-height:1.7;color:var(--muted)}

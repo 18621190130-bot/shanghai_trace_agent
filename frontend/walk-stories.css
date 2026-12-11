@@ -80,22 +80,35 @@
  .story-card:hover .story-card-image .image-slot{transform:scale(1.035)}
  .story-rail.dragging .story-card:hover{transform:none}
 }
-.hero{--hero-guide-band:clamp(92px,14vh,128px)}
+.hero{--hero-guide-band:124px;min-height:540px}
 .hero .hero-orbit{bottom:var(--hero-guide-band);overflow:clip;mask-image:linear-gradient(#000 calc(100% - 25px),transparent)}
-.hero .hero-copy{top:45%}
-.hero .hero-actions{margin-top:clamp(18px,3vh,30px)}
+.hero .orbit-card{max-width:max(112px,21svh);translate:0 clamp(17px,3svh,26px)}
+.hero .hero-copy{top:46%}
+.hero .hero-copy>.eyebrow{width:max-content;max-width:100%;margin-inline:auto;padding-inline:6px;background:var(--bg);box-shadow:0 0 9px 5px var(--bg)}
+.hero .hero-actions{margin-top:clamp(34px,4.9svh,46px)}
 .hero .hero-actions .hero-entry{min-width:245px;min-height:64px;padding:16px 29px;font-size:clamp(20px,1.65vw,23px);box-shadow:0 7px 23px #67418350}
-.story-scroll-cue{display:inline-flex;flex-direction:column;align-items:center;gap:7px;min-height:50px;color:#54495a;white-space:nowrap;
- font-size:12px;line-height:1.25;font-weight:750;letter-spacing:.14em;text-align:center}
+.story-scroll-cue{display:inline-flex;flex-direction:column;align-items:center;gap:8px;color:#644374;white-space:nowrap;
+ font-size:clamp(16px,1.4vw,18px);line-height:1.25;font-weight:780;letter-spacing:.105em;text-align:center}
 .hero-foot .story-scroll-cue{position:absolute;left:50%;bottom:0;transform:translateX(-50%)}
-.story-scroll-cue .story-down{display:grid;place-items:center;border-radius:50%;width:40px;height:40px;border:1px solid #72508188;background:var(--surface);
- font-size:23px;line-height:1;color:#68427c;animation:story-down 2.45s ease-in-out infinite}
-@keyframes story-down{50%{transform:translateY(4px)}}
-.story-scroll-cue:hover .story-down{background:var(--accent-soft)}
-.journal-cover .journal-gallery{overflow:clip}
-.journal-cover .journal-bottom{display:grid;justify-items:center;gap:13px;flex:none;padding:5px 24px 4px}
+.story-scroll-cue .story-down{display:grid;place-items:center;border-radius:50%;width:56px;height:56px;border:1px solid #805996;background:var(--accent-soft);
+ font-size:30px;line-height:1;color:#644374;box-shadow:0 3px 12px #6b4a8026;animation:story-down 1.7s ease-in-out infinite}
+@keyframes story-down{50%{transform:translateY(10px)}}
+.story-scroll-cue:hover .story-down{background:#e2d1ea}
+.story-scroll-cue:focus-visible{outline:2px solid #79508e;outline-offset:6px;border-radius:4px}
+.journal-cover .journal-gallery{overflow:clip;margin-block:clamp(14px,2.6svh,24px) 8px}
+.journal-cover .journal-reel{translate:0 14px}
+.journal-cover .journal-bottom{display:grid;justify-items:center;gap:15px;flex:none;padding:5px 24px 9px}
 .journal-cover .journal-actions{width:100%}
 .journal-cover .journal-actions .hero-entry{width:min(100%,290px);min-height:54px;font-size:18px}
+.journal-cover .story-down{width:52px;height:52px;font-size:28px}
+@media(max-width:760px) and (max-height:720px){
+ .journal-cover{padding-bottom:5px}
+ .journal-cover .journal-gallery{min-height:95px;margin-block:8px 5px}
+ .journal-cover .journal-reel{min-height:82px;translate:0 9px}
+ .journal-cover .journal-bottom{gap:9px}
+ .journal-cover .journal-actions .hero-entry{min-height:50px}
+ .journal-cover .story-down{width:48px;height:48px;font-size:26px}
+}
 @media(min-width:761px) and (max-width:1050px){
  .story-rail{grid-auto-columns:calc((100% - var(--story-gap))/2)}
 }
