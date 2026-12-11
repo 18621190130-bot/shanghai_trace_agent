@@ -4,7 +4,9 @@ import {MineController} from './mine-controller.js';
 import {siteNavigation} from './navigation-view.js';
 import {emptyWalk} from './account-view.js';
 import {accountView,favoriteButton,AccountController} from './account.js';
-import {bindWalkRails,homeWalkRail,walkDetails} from './walk-stories.js';
+import {bindHomeDates,homeWalkRail,walkDetails} from './walk-stories.js';
+import {bindWalkRails} from './home-walk-rail.js';
+import {homeClock,shanghaiToday} from './home-availability.js';
 import {newSetup,markExplicit,setupError} from './setup-state.js';
 import {setupView,pickerView} from './setup-view.js';
 import {generationView} from './generation-view.js';
@@ -67,13 +69,19 @@ function navigate(screen){state.error=null;state.entry=null;state.detail=null;if
 function selectPlanningMode(mode){if(state.form.mode!==mode){state.forms[state.form.mode]=state.form;state.form=state.forms[mode]||newSetup(mode);}}
 const screens=['home','plan','preview','explore','route','me'];
 let unbindWalkRails=null;
+const homeRailMemory=new Map();
+let shanghaiClock=homeClock();
 let screenRequest=0;
 
 function header(){return `<header class="site-header ${state.screen==='route'?'workspace-header':''}"><a class="wordmark" href="#home" aria-label="TraceMate · Home"><img src="/assets/brand.jpg" alt="">TraceMate<span class="brand-local">沪迹</span></a>${siteNavigation({state,t})}<div class="header-right"><button class="language-switch" data-action="language" aria-label="${e(t('language'))}"><span class="${state.lang==='en'?'current':''}">EN</span><span class="slash">/</span><span class="${state.lang==='zh'?'current':''}">${state.lang==='en'?'ZH':'中文'}</span></button></div></header>`;}
 function errorBanner(){return state.error?`<div class="error-banner ${state.screen==='plan'?'setup-error-banner':''}" role="alert"><span>${e(t(state.error))}</span><button data-action="clear-error" aria-label="${e(t('close'))}">${icon('close')}</button></div>`:'';}
 function footer(){return `<footer class="site-footer"><span class="wordmark">TraceMate${state.lang==='zh'?'<span>沪迹</span>':''}</span><p>${e(t('footer'))}</p><span>${e(t('footerCity'))} ↗</span></footer>`;}
-function scrollToWalks(){const label=state.lang==='zh'?'向下看路线':'Explore walks';return `<a class="scroll-cue story-scroll-cue" href="#shanghai-now"><span class="story-down" aria-hidden="true">↓</span>${label}</a>`;}
-function homeWalks(){return homeWalkRail(state.nowWalks||[],'now',state,t,distance)+homeWalkRail(state.curated||[],'curated',state,t,distance)+footer();}
+function scrollToWalks(){const label=state.lang==='zh'?'寻找下一段漫游':'FIND YOUR NEXT WALK';return `<a class="story-scroll-cue" href="#shanghai-now"><span>${label}</span><span class="story-down" aria-hidden="true">↓</span></a>`;}
+function homeWalks(){
+ const today=shanghaiToday(shanghaiClock());
+ return homeWalkRail(state.nowWalks||[],'now',state,t,distance,today)+homeWalkRail(state.curated||[],'curated',state,t,distance,today)+footer();
+}
+function setNowWalks(data){state.nowWalks=data.walks;shanghaiClock=homeClock(data.as_of);}
 
 const mobileCoverQuery=matchMedia('(max-width:760px), (max-width:1024px) and (pointer:coarse)');
 function mobileHome(cards){
@@ -83,13 +91,13 @@ function mobileHome(cards){
  <div class="journal-kicker"><span>SHANGHAI FIELD NOTES</span><span>31° N / 121° E</span></div>
  <div class="journal-heading"><p>${zh?'城市自有故事，漫步由你定义。':'A city of stories. A walk of your own.'}</p><h1 id="journal-title">${zh?'走进<span>上海。</span>':'Meet<span>Shanghai.</span>'}</h1><span class="journal-aside">${zh?'慢一点，近一点。':'At your own pace.'}</span></div>
  <div class="journal-gallery" aria-hidden="true"><svg class="journal-thread" viewBox="0 0 440 300" preserveAspectRatio="none"><path d="M-20 230 C100 330 370 310 380 140 S240 0 270 80 S460 180 490 20"/></svg><div class="journal-reel"><div class="journal-group">${photos}</div><div class="journal-group">${photos}</div></div><span class="journal-stamp">${zh?'在地视角<br>自由漫游':'LOCAL STORIES<br>YOUR OWN WALK'}<b>↗</b></span></div>
-  <div class="journal-bottom"><p>${zh?'转过街角，遇见另一面的上海。<br>属于你的路线，从这里开始。':'Around the corner, a different Shanghai.<br>Find a walk that feels like you.'}</p><div class="journal-actions">${button(t('planCta'),'plan','primary hero-entry')}</div>${scrollToWalks()}</div>
+  <div class="journal-bottom"><div class="journal-actions">${button(t('planCta'),'plan','primary hero-entry')}</div>${scrollToWalks()}</div>
   </section>${homeWalks()}</main>`;
 }
 mobileCoverQuery.addEventListener('change',()=>{if(state.screen==='home'&&state.data&&!state.busy&&!state.entry)render();});
 function home(){const cards=state.content?.hero||[];if(mobileCoverQuery.matches)return mobileHome(cards);return `<main id="main" class="landing">
  <section class="hero"><div class="hero-orbit" aria-hidden="true">${cards.map((slot,i)=>`<div class="orbit-card" data-orbit="${i}">${imageSlot(slot,t(slot.label),'',slot.id)}<span class="orbit-caption"><span>${String(i+1).padStart(2,'0')} / ${e(t(slot.label))}</span><span>↗</span></span></div>`).join('')}</div>
- <div class="hero-copy"><p class="eyebrow">${e(t('heroEyebrow'))}</p><h1><span>${e(t('heroOne'))}</span><span class="display-second">${e(t('heroTwo'))}</span></h1><p class="hero-description">${e(t('heroCopy')).replaceAll('\n','<br>')}</p><div class="hero-actions">${button(t('planCta'),'plan','primary hero-entry')}</div></div>
+ <div class="hero-copy"><p class="eyebrow">${e(t('heroEyebrow'))}</p><h1><span>${e(t('heroOne'))}</span><span class="display-second">${e(t('heroTwo'))}</span></h1><div class="hero-actions">${button(t('planCta'),'plan','primary hero-entry')}</div></div>
   <div class="hero-foot"><div><span>${e(t('location'))}</span><small>${e(t('coordinates'))}</small></div>${scrollToWalks()}<button class="motion-toggle" data-action="motion">${icon(state.motionPaused?'play':'pause')}<span>${e(t(state.motionPaused?'play':'pause'))}</span></button></div></section>
   ${homeWalks()}</main>`;}
 
@@ -193,7 +201,11 @@ function render(){
  const content=state.busy&&!state.turnBusy?generating():state.entry?entryState():state.screen==='home'?home():state.screen==='me'?accountView(state):state.screen==='explore'?gallery():state.screen==='walk'?walkDetails({...state.walkStory,state,t,distance}):state.screen==='route'?workspace():setup();
  replaceApp(header()+errorBanner()+content+detail()+modal(),keepWorkspace);bind();for(const selector of expanded){const el=document.querySelector(selector);if(el)el.open=true;}if(wasInDetail&&document.querySelector('.poi-detail'))document.querySelector('.poi-detail').scrollTop=detailScroll;if(document.querySelector('.itinerary-panel'))document.querySelector('.itinerary-panel').scrollTop=itineraryScroll;if(state.screen==='home'&&!state.busy&&!state.entry)animateOrbit();
  bindMobileSheet({state,onResize:()=>map?.map?.resize?.()});
- if(state.screen==='home')unbindWalkRails=bindWalkRails(root);
+ if(state.screen==='home'){
+  const unbindRails=bindWalkRails(root,homeRailMemory);
+  const unbindDates=bindHomeDates(root,state.nowWalks||[],shanghaiClock,state.lang);
+  unbindWalkRails=()=>{unbindRails();unbindDates();};
+ }
  const newMapHost=document.querySelector('#route-map');if(newMapHost){if(map){if(newMapHost!==savedMapHost)newMapHost.replaceWith(savedMapHost);map.update(mapOptions());}else if(!mine.classicFlight&&newMapHost.clientWidth>0)map=new MapController(newMapHost,mapOptions());}
  if(map)mapTripId=state.trip?.trip_id;
  const historyHost=document.querySelector('#route-map');if(historyHost){historyHost.querySelectorAll('.map-overlay-stack,.map-guidance-ui,.map-location-tools,.mine-chat-launcher').forEach(el=>el.remove());historyHost.insertAdjacentHTML('beforeend','<div class="map-overlay-stack">'+navigation.mapPanel()+'</div>'+walkLocation.panel());historyHost.querySelectorAll('[data-action]').forEach(el=>el.onclick=()=>dispatch(el.dataset.action,el.dataset.value));}
@@ -297,7 +309,7 @@ async function loadNearby(){
 }
 function locate(){if(state.userLocation&&Date.now()-state.userLocation.timestamp<=30000){(mine.classic?mine.map:map)?.focus('__user__');return;}walkLocation.retry();}
 
-function animateOrbit(){if(mobileCoverQuery.matches)return;const hero=document.querySelector('.hero'),cards=[...document.querySelectorAll('[data-orbit]')];const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const start=performance.now();function frame(time){const width=hero.clientWidth,height=hero.clientHeight,small=width<700;const elapsed=(state.motionPaused||reduced?0:(time-start)/110000)*Math.PI*2;cards.forEach((card,i)=>{const angle=i/cards.length*Math.PI*2+elapsed-Math.PI/2;const x=Math.cos(angle)*width*(small?.53:.46),y=Math.sin(angle)*height*(small?.40:.365);const rotate=Math.sin(angle*1.5+i)*7;card.style.transform=`translate(${width/2+x}px,${height/2+y-20}px) translate(-50%,-50%) rotate(${rotate}deg)`;});if(!state.motionPaused&&!reduced&&state.screen==='home')orbitFrame=requestAnimationFrame(frame);}frame(start);}
+function animateOrbit(){if(mobileCoverQuery.matches)return;const orbit=document.querySelector('.hero-orbit'),cards=[...document.querySelectorAll('[data-orbit]')];const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const start=performance.now();function frame(time){const width=orbit.clientWidth,height=orbit.clientHeight,small=width<700;const elapsed=(state.motionPaused||reduced?0:(time-start)/110000)*Math.PI*2;cards.forEach((card,i)=>{const angle=i/cards.length*Math.PI*2+elapsed-Math.PI/2;const x=Math.cos(angle)*width*(small?.53:.46),y=Math.sin(angle)*height*(small?.40:.365);const rotate=Math.sin(angle*1.5+i)*7;card.style.transform=`translate(${width/2+x}px,${height/2+y-20}px) translate(-50%,-50%) rotate(${rotate}deg)`;});if(!state.motionPaused&&!reduced&&state.screen==='home')orbitFrame=requestAnimationFrame(frame);}frame(start);}
 
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.detail){dispatch('close-detail');}if(event.key==='Tab'&&state.detail){const panel=document.querySelector('.poi-detail'),items=[...panel.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"],summary')].filter(el=>!el.disabled&&el.getClientRects().length);if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items.at(-1)?.focus();}else if(!event.shiftKey&&document.activeElement===items.at(-1)){event.preventDefault();items[0]?.focus();}}});
 async function showScreen(page,initial=false){
@@ -330,10 +342,10 @@ async function showScreen(page,initial=false){
  if(state.screen==='home'&&!initial&&!fromHome){
   const data=await api.shanghaiNow().catch(()=>({walks:[]}));
   if(request!==screenRequest)return;
-  state.nowWalks=data.walks;
+  setNowWalks(data);
  }
  if(!section||!fromHome||initial)render();
- if(section)document.getElementById(section)?.scrollIntoView({behavior:fromHome&&!initial?'smooth':'instant',block:'start'});
+ if(section)document.getElementById(section)?.scrollIntoView({behavior:fromHome&&!initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});
  else window.scrollTo({top:0,behavior:'instant'});
  if(state.screen==='route'&&state.trip&&!mine.needsClassicPreview)loadReality();
  if(state.screen==='me')refreshAccount();
@@ -391,7 +403,7 @@ async function boot(){
    api.bootstrap(),api.content(),fetch('/api/poi-images').then(r=>r.ok?r.json():null).catch(()=>null),
    api.curated().catch(()=>({walks:[]})),api.shanghaiNow().catch(()=>({walks:[]}))
   ]);
-  state.curated=curated.walks;state.nowWalks=now.walks;state.imageManifest=images;state.content=content;
+  state.curated=curated.walks;setNowWalks(now);state.imageManifest=images;state.content=content;
   applyBootstrap(data);await mine.restore();await showScreen(location.hash.slice(1)||'home',true);
  }catch{
   root.innerHTML=header()+`<main id="main" class="result-page"><h1>${e(t('errorTitle'))}</h1><p>${e(t('networkError'))}</p>${button(t('retry'),'retry-bootstrap')}</main>`;

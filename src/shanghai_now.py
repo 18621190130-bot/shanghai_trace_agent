@@ -8,7 +8,7 @@ import re
 
 from research.lab_domain import digest
 from research.lab_maps import distance
-from research.shanghai_now.events import Event, SHANGHAI, minutes, source_url, utcnow
+from research.shanghai_now.events import Event, SHANGHAI, minutes, source_url, utcnow, window_days
 from research.shanghai_now.routes import diverse_routes, feasible_slots, non_pedestrian_leg, valid_walk
 from research.shanghai_now.seasonal import SeasonalAnchor
 
@@ -139,6 +139,21 @@ def availability(bundle, state, now, *, route_timing=None):
             "can_preview": True, "next_slot": slots[0]}, slots
 
 
+def home_calendar(subject, today):
+    """Publish opening facts separately from route departure slots."""
+    seasonal = isinstance(subject, SeasonalAnchor)
+    starts, ends = (subject.valid_from, subject.valid_through) if seasonal else (subject.dates.starts, subject.dates.ends)
+    session = subject.session_start.astimezone(SHANGHAI) if not seasonal and subject.session_start else None
+    days = {}
+    for day in window_days(today):
+        if not starts <= day <= ends:
+            continue
+        closed = (subject.venue.closed_through and day <= subject.venue.closed_through) or (session and day != session.date())
+        days[day.isoformat()] = [] if closed else [[hours.opens, hours.closes] for hours in subject.schedule.for_day(day)]
+    return {"days": days, "session_start": session.isoformat() if session else None,
+            "basis": subject.scheduling_basis if seasonal else "published_hours"}
+
+
 class ShanghaiNow:
     def __init__(self, database, *, seed=LAUNCH, clock=utcnow):
         self.db = database
@@ -196,8 +211,9 @@ class ShanghaiNow:
             rows = self.db.conn.execute(query + " ORDER BY r.rowid", () if route_id is None else (route_id,)).fetchall()
         return [dict(row) | {"payload": json.loads(row["payload"])} for row in rows]
 
-    def catalogue(self):
-        now = self.clock()
+    def catalogue(self, *, now=None):
+        now = now or self.clock()
+        today = now.astimezone(SHANGHAI).date()
         result = []
         for row in self.rows():
             bundle = row["payload"]
@@ -206,6 +222,7 @@ class ShanghaiNow:
                 route = bundle["route"]
                 result.append({**self.card(bundle, status), "event_id": route.get("event_id"),
                                "seasonal_anchor_id": route.get("seasonal_anchor_id"), "district": route["district"],
+                               "home_calendar": home_calendar(subject_model(bundle), today),
                                "museum_exhibit": route["museum_exhibit"], "score": route["score"]})
         return diverse_routes(result, 6)
 

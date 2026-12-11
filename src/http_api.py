@@ -105,7 +105,10 @@ class APIContext:
             if url.path=='/api/curated':
                 return self.send(200,{'walks':self.app.curated.catalogue()})
             if url.path=='/api/shanghai-now':
-                return self.send(200,{'walks':self.app.shanghai_now.catalogue() if self.app.shanghai_now else []})
+                catalogue=self.app.shanghai_now
+                now=catalogue.clock() if catalogue else None
+                return self.send(200,{'walks':catalogue.catalogue(now=now) if catalogue else [],
+                                      'as_of':now.isoformat() if now else None})
             if url.path=='/api/map':
                 query={k:v[0] for k,v in parse_qs(url.query).items()}
                 body,mime=self.maps.get(query);return self.send(200,body,mime)

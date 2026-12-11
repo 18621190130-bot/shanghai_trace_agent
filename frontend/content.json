@@ -1,4 +1,44 @@
 {
+  "home_walks": {
+    "bund-christmas-2026": {
+      "title": {"en": "Christmas by the Bund", "zh": "外滩灯火"},
+      "introduction": {"en": "Follow Suzhou Creek to the wooden stalls of the Bund Origin Christmas market, then end by the Huangpu.", "zh": "沿苏州河走到外滩源圣诞集市，逛过点灯的木屋摊位，再到黄浦江畔看夜色。"}
+    },
+    "hongkou-melody-market-2026": {
+      "title": {"en": "A Winter Score", "zh": "冬日有乐"},
+      "introduction": {"en": "Pass Hongkou’s old bridges and brick façades on the way to Music Valley’s winter market and street performances.", "zh": "穿过虹口的老桥与街巷，在音乐谷「旋外之音」冬日街市看灯、逛摊，遇见街头演出。"}
+    },
+    "west-bund-computer-worlds-2026": {
+      "title": {"en": "Pixels by the River", "zh": "江岸像素"},
+      "introduction": {"en": "See Computer Worlds at the West Bund Museum, then look for echoes of its shapes in the riverfront’s towers and cranes.", "zh": "在西岸美术馆看「计算万千世界」，再沿徐汇滨江，从海事塔和码头塔吊里找展览图形的回响。"}
+    },
+    "suzhou-creek-soil-exhibition-2026": {
+      "title": {"en": "Beneath the City", "zh": "城市之下"},
+      "introduction": {"en": "Walk the Suzhou Creek waterfront to the Natural History Museum, where an exhibition brings the soil beneath the city into view.", "zh": "从苏州河岸走进上海自然博物馆的「土生土长」特展，看看上海脚下藏着什么。"}
+    },
+    "guilin-park-autumn-colour-2026": {
+      "title": {"en": "Streets Turning Gold", "zh": "秋色穿街"},
+      "introduction": {"en": "Follow Caohejing’s streets into Guilin Park for its ginkgo, pistache and maple colours, then finish at the university gates.", "zh": "从漕河泾街巷走进桂林公园，看银杏、黄连木和鸡爪槭，再沿桂林路走到上师大校门外。"}
+    },
+    "city-keeps-stories": {
+      "introduction": {"en": "From the ship-shaped Wukang Mansion, follow quiet lanes to the former homes of Soong Ching-ling and Zhang Leping.", "zh": "从船形的武康大楼出发，沿安静街巷走向宋庆龄和张乐平的旧居。"}
+    },
+    "pages-and-spires": {
+      "introduction": {"en": "A reading room, twin cathedral spires and a city park reveal three sides of Xujiahui.", "zh": "书院、教堂双塔与城市公园，串起徐家汇的三种日常。"}
+    },
+    "stone-gates": {
+      "introduction": {"en": "Walk through garden residences, a neighbourhood park and Xintiandi’s shikumen lanes.", "zh": "从花园住宅和街区公园，走进新天地的石库门街巷。"}
+    },
+    "lanes-to-river": {
+      "introduction": {"en": "Leave the busy lanes around Yu Garden, cross Gucheng Park and meet the river at the Bund.", "zh": "从豫园一带的热闹街巷出发，穿过古城公园，在外滩遇见黄浦江。"}
+    },
+    "footsteps-of-words": {
+      "introduction": {"en": "Follow Lu Xun’s neighbourhood through a park, literary landmarks and the lanes that connect them.", "zh": "从鲁迅公园沿虹口街巷寻访旧居、书店与文学遗迹。"}
+    },
+    "industry-and-river": {
+      "introduction": {"en": "Follow the West Bund from workshops and oil tanks to art spaces and the old industrial waterfront.", "zh": "沿西岸看旧厂房、油罐与艺术空间，读一段滨江工业史。"}
+    }
+  },
   "hero": [
     {
       "id": "hero-01",

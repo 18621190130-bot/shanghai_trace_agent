@@ -8,7 +8,7 @@ from research.lab_maps import Maps
 from research.shanghai_now.events import SHANGHAI
 from src.account_store import Database
 from src.fastapi_app import create_app
-from src.shanghai_now import ShanghaiNow, availability, check_bundle
+from src.shanghai_now import ShanghaiNow, availability, check_bundle, home_calendar, subject_model
 from src.shanghai_now_jobs import UpdateJobs
 from src.shanghai_now_walk import check_theme
 
@@ -68,6 +68,18 @@ def test_holiday_closure_opening_and_state_revisions(catalogue):
         catalogue.save(bundle, expected_version=row["version"])
     assert MUSIC not in {card["id"] for card in catalogue.catalogue()}
     assert catalogue.detail(MUSIC)["availability"]["status"] == "paused"
+
+
+def test_home_calendar_keeps_event_hours_separate_from_departures(catalogue):
+    late = SATURDAY.replace(hour=17)
+    rows = catalogue.catalogue(now=late)
+    museum = next(card for card in rows if card["id"] == "west-bund-computer-worlds-2026")
+    assert museum["availability"]["next_slot"]["date"] > late.date().isoformat()
+    assert museum["home_calendar"]["days"]["2026-12-12"] == [["11:00", "18:00"]]
+    music = subject_model(catalogue.get(MUSIC)["payload"])
+    days = home_calendar(music, FRIDAY.replace(day=23).date())["days"]
+    assert days["2026-12-25"] == []
+    assert days["2027-01-01"] == [["12:00", "21:00"]]
 
 
 def test_rolling_run_key_retries_failure_and_deduplicates_success(catalogue):

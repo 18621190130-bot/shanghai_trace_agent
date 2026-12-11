@@ -2,6 +2,7 @@ import {favoriteButton} from './account.js';
 import {icon} from './components.js';
 import {escapeHTML as e, minutes, poiName, safeAsset, walkingMetrics} from './lib.js';
 import {resolvePoiImage} from './poi-images.js';
+import {homeWalkStatus,shanghaiToday} from './home-availability.js';
 
 const THEMES={festival:['Festival Walks','节庆漫游'],seasonal:['Seasonal Walks','时令漫游'],whats_on:["What's On",'近期活动']};
 const STATUS={upcoming:['Upcoming','即将可走'],expired:['Expired','已过期'],cancelled:['Cancelled','已取消'],
@@ -39,7 +40,11 @@ function compact(intro){
  return (intro.match(/[^.!?。！？]+(?:[.!?。！？]+|$)/gu)||[intro]).slice(0,2).join(' ').trim();
 }
 
-function experienceLength(value,lang){
+function experienceLength(value,lang,useHours=false){
+ if(useHours&&value>=100){
+  const lower=Math.floor((value-10)/30)/2,upper=Math.ceil((value+10)/30)/2;
+  return `${lower}–${upper} ${bilingual(lang,'hr','小时')}`;
+ }
  const lower=Math.max(15,Math.floor((value-10)/15)*15),upper=Math.ceil((value+10)/15)*15;
  return `${lower}–${upper} ${bilingual(lang,'min','分钟')}`;
 }
@@ -47,7 +52,7 @@ function experienceLength(value,lang){
 function metrics(walk,kind,t,distance,lang,{detail=false}={}){
  const now=kind==='now',m=now?{metres:walk.walking_distance_m,walkingMinutes:walk.walking_minutes,totalMinutes:walk.experience_minutes}:walkingMetrics(walk.route);
  const count=now?walk.stop_count:walk.stops.length;
- const duration=now?`${experienceLength(m.totalMinutes,lang)} ${bilingual(lang,'experience','体验')}`:`${minutes(m.walkingMinutes,t)} ${bilingual(lang,'walking','步行')}`;
+ const duration=now?`${experienceLength(m.totalMinutes,lang,!detail)} ${bilingual(lang,'experience','体验')}`:`${minutes(m.walkingMinutes,t)} ${bilingual(lang,'walking','步行')}`;
  return `<ul class="story-metrics"><li>${distance(m.metres)}</li><li>${e(duration)}</li>
   ${now&&!detail?'':`<li>${count} ${e(t('stops'))}</li>`}
   ${detail?`<li>${e(now?minutes(m.walkingMinutes,t)+' '+bilingual(lang,'walking','步行'):experienceLength(m.totalMinutes,lang)+' '+bilingual(lang,'including stops','含停留'))}</li>`:''}</ul>`;
@@ -67,93 +72,123 @@ function statusText(walk,lang){
 }
 const textPair=(pair,lang)=>pair?.[lang==='zh'?1:0]||'';
 
+const NOW_BADGES={
+ happening:['Happening now','正在开放'],season:['In season','正值观赏期'],weekend:['This weekend','本周末'],
+ ending:['Ending soon','即将结束'],coming:['Coming soon','即将开始'],later:['Later today','今日稍后开放'],
+ session:['Timed session','指定场次'],scheduled:['On the calendar','按日开放'],
+};
+
 function slideButtons(rows,lang){
  if(rows.length<2)return '';
- return `<div class="story-image-switch" aria-label="${bilingual(lang,'Route photos','路线图片')}">${rows.map((_,i)=>
+ return `<div class="story-image-switch" role="group" aria-label="${bilingual(lang,'Route photos','路线图片')}">${rows.map((_,i)=>
     `<button type="button" data-story-slide="${i}" aria-pressed="${i===0}" aria-label="${bilingual(lang,'Photo','图片')} ${i+1}"></button>`).join('')}</div>`;
 }
 
-function card(walk,kind,state,t,distance){
- const lang=state.lang,now=kind==='now',rows=photos(walk,kind,state),title=text(walk.title,lang),theme=textPair(THEMES[walk.theme],lang);
- const href=walkHash(kind,walk.id);
- return `<article class="story-card"><div class="story-card-frame">
+function openingNote(info,lang){
+ const next=info.nextOpen&&dates(info.nextOpen,info.nextOpen,lang);
+ switch(info.opening){
+  case 'open':return info.badge==='happening'?'':bilingual(lang,'Open now','现在开放');
+  case 'later':return info.badge==='later'?'':bilingual(lang,'Opens later today','今日稍后开放');
+  case 'closed_now':return next?bilingual(lang,`Closed now · Next open ${next}`,`当前休场 · ${next}再开放`):bilingual(lang,'Closed now','当前休场');
+  case 'closed_today':return next?bilingual(lang,`Closed today · Next open ${next}`,`今日休场 · ${next}再开放`):bilingual(lang,'Closed today','今日休场');
+  case 'daylight':return bilingual(lang,'Daylight viewing','建议白天观赏');
+  case 'not_started':return next?bilingual(lang,`First opening ${next}`,`首次开放 ${next}`):'';
+  default:return '';
+ }
+}
+
+function homeDates(walk,info,lang){
+ if(!info)return '';
+ const {activity_from:from,activity_through:through}=walk.availability;
+ const window=dates(from,through,lang),seasonal=walk.theme==='seasonal';
+ const left=info.badge==='coming'||seasonal?'':info.daysLeft===0?
+  bilingual(lang,'Ends today','今日结束'):bilingual(lang,`${info.daysLeft} ${info.daysLeft===1?'day':'days'} left`,`还剩 ${info.daysLeft} 天`);
+ const opening=openingNote(info,lang);
+ return `<div class="story-card-period"><span>${e(seasonal?bilingual(lang,'Viewing window','建议观赏')+' · '+window:window)}</span>${left?`<strong>${e(left)}</strong>`:''}</div>
+ ${opening?`<div class="story-card-opening">${e(opening)}</div>`:''}`;
+}
+
+function card(walk,kind,state,t,distance,index,today){
+ const lang=state.lang,now=kind==='now',rows=photos(walk,kind,state),theme=textPair(THEMES[walk.theme],lang);
+ const copy=state.content?.home_walks?.[walk.id];
+ const storedTitle=text(walk.title,lang);
+ const title=now?(text(copy?.title,lang)||storedTitle.split(/\s*[:：]\s*/u)[0]):storedTitle;
+ const introduction=text(copy?.introduction,lang)||compact(text(walk.introduction,lang));
+ const info=now?homeWalkStatus(walk,today):null;
+ const zone=now?null:state.data?.zones?.find(item=>item.id===walk.zone_id);
+ const zoneName=zone?.[lang==='zh'?'name_zh':'name_en']||'';
+ const label=now?bilingual(lang,'Explore this walk','探索这条路线'):bilingual(lang,'Discover the story','阅读路线故事');
+ return `<article class="story-card" data-story-id="${e(walk.id)}" data-story-key="${e(kind+':'+walk.id)}" ${now&&!info?'hidden':''}>
+ <div class="story-card-frame">
    ${(rows.length?rows:[null]).map((row,i)=>`<div data-story-photo class="story-card-image${i?'':' shown'}" ${i?'aria-hidden="true"':''}>${shot(row,lang)}</div>`).join('')}
-   <a href="${href}" class="story-photo-target" aria-label="${e(title)}"></a>${slideButtons(rows,lang)}
+   ${now?`<span class="story-status-badge" data-home-badge data-badge="${info?.badge||''}">${e(textPair(NOW_BADGES[info?.badge],lang))}</span>`:''}
+   ${slideButtons(rows,lang)}
  </div><div class="story-card-copy">
-   ${now?`<div class="story-card-category"><span>${e(theme)}</span>${statusText(walk,lang)?`<span>${e(statusText(walk,lang))}</span>`:''}</div>`:''}
-   <h3><a href="${href}">${e(title)}</a></h3>
-   <p>${e(now?text(walk.introduction,lang):compact(text(walk.introduction,lang)))}</p>
+   ${now?`<p class="story-card-category">${e(theme)}</p>`:`<p class="story-collection-index"><span>${bilingual(lang,'No. ','第 ')}${String(index+1).padStart(2,'0')}${lang==='zh'?' 辑':''}</span>${zoneName?`<span>${e(zoneName)}</span>`:''}</p>`}
+   <h3>${e(title)}</h3>
+   <p class="story-card-intro">${e(introduction)}</p>
    ${metrics(walk,kind,t,distance,lang)}
-   ${now?`<time class="story-card-date">${e(dates(walk.availability.activity_from,walk.availability.activity_through,lang))}</time>`:''}
+   ${now?`<div class="story-card-schedule" data-home-schedule>${homeDates(walk,info,lang)}</div>`:''}
+   <div class="story-card-actions">
+    <a class="story-card-link" href="${walkHash(kind,walk.id)}" draggable="false" aria-label="${e(label+' · '+title)}">${label} <span aria-hidden="true">↗</span></a>
+    ${favoriteButton(state,now?'shanghai_now':'curated',walk.id,{compact:true})}
+   </div>
  </div></article>`;
 }
 
-export function homeWalkRail(walks,kind,state,t,distance){
+export function homeWalkRail(walks,kind,state,t,distance,today){
  const lang=state.lang,now=kind==='now';
- const name=now?bilingual(lang,'Shanghai Now','此刻上海'):bilingual(lang,'Curated Walks','精选漫游');
  const id=now?'shanghai-now':'curated';
- return `<section class="home-walks" id="${id}" aria-labelledby="${id}-title"><header class="home-walks-heading">
-   <div><h2 id="${id}-title">${name}</h2><p>${now?bilingual(lang,'Festivals, seasonal colour and the city’s latest openings.','去市集过节、追一段时令风景，或逛一场新展。'):bilingual(lang,'Walk through Shanghai’s neighbourhoods, one story at a time.','跟随六条精选路线，走进上海的街区故事。')}</p></div>
-   ${walks.length>1?`<div class="story-rail-controls"><button type="button" data-rail-step="-1" aria-label="${bilingual(lang,'Previous route','上一条路线')}">←</button><button type="button" data-rail-step="1" aria-label="${bilingual(lang,'Next route','下一条路线')}">→</button></div>`:''}
- </header>${walks.length?`<div class="story-rail" data-story-rail>${walks.map(walk=>card(walk,kind,state,t,distance)).join('')}</div>`:
-    `<p class="story-empty">${now?bilingual(lang,'No upcoming walks are currently verified.','暂时没有符合条件的近期漫游。'):bilingual(lang,'The collection is temporarily unavailable.','精选漫游暂不可用。')}</p>`}
+ const title=now?bilingual(lang,'Shanghai <em>Now</em>','<em>此刻</em>上海'):bilingual(lang,'Curated Walks','精选漫游');
+ const empty=now?bilingual(lang,'No upcoming walks are currently verified.','暂时没有符合条件的近期漫游。'):bilingual(lang,'The collection is temporarily unavailable.','精选漫游暂不可用。');
+ const week=now?dates(today.weekStart,today.weekEnd,lang):'';
+ const controls=walks.length>1?[-1,1].map(step=>
+  `<button class="story-rail-step" type="button" data-rail-step="${step}" aria-controls="${id}-rail" aria-label="${step<0?bilingual(lang,'Previous route','上一条路线'):bilingual(lang,'Next route','下一条路线')}">${step<0?'←':'→'}</button>`).join(''):'';
+ return `<section class="home-walks home-walks--${kind}" id="${id}" aria-labelledby="${id}-title">
+  <header class="home-walks-heading">
+   <div class="story-section-kicker">
+    ${now?`<span class="story-live-dot" aria-hidden="true"></span><span>${bilingual(lang,'THE CITY RIGHT NOW','此刻的城市')}</span><span data-home-week class="story-week">${e(week)}</span>`:
+    `<span>${bilingual(lang,'THE TRACEMATE COLLECTION','TraceMate 精选集')}</span>`}
+   </div>
+   <h2 id="${id}-title">${title}</h2>
+   <p>${now?bilingual(lang,'The city never stands still.<br>Find your next reason to step outside.','城市从不停歇。<br>给自己一个走出去的新理由。'):
+    bilingual(lang,'Six timeless journeys. Discover Shanghai, one story at a time.','六段值得一走再走的路线。跟着故事，一次走进一片上海。')}</p>
+  </header>
+  ${walks.length?`<div class="story-carousel"><div id="${id}-rail" class="story-rail" data-story-rail>
+    ${walks.map((walk,index)=>card(walk,kind,state,t,distance,index,today)).join('')}</div>${controls}</div>
+    <div class="story-rail-progress" data-rail-progress hidden role="progressbar" aria-label="${bilingual(lang,'Carousel position','路线浏览进度')}" aria-valuemin="0" aria-valuemax="100"><span></span></div>`:''}
+  <p class="story-empty" data-rail-empty ${walks.length?'hidden':''}>${empty}</p>
  </section>`;
 }
 
-export function bindWalkRails(root){
- const cleanup=[];
- for(const rail of root.querySelectorAll('[data-story-rail]')){
-  const cards=[...rail.children],ratios=new Map();
-  let currentHover=null,chosen=null;
-  const slide=(card,index)=>{
-   const slots=[...card.querySelectorAll('[data-story-photo]')];
-   if(slots.length<2)return;
-   slots.forEach((item,i)=>{
-    item.classList.toggle('shown',i===index);item.setAttribute('aria-hidden',String(i!==index));
-   });
-   [...card.querySelectorAll('[data-story-slide]')].forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
-  };
-  const update=()=>{
-   // With equal visibility, favor the leading card in this scroll area.
-   chosen=cards.reduce((best,card)=>(ratios.get(card)||0)>(ratios.get(best)||.5)?card:best,null);
-  };
-  const obs=new IntersectionObserver(entries=>{
-   for(const item of entries)ratios.set(item.target,item.intersectionRatio);
-   update();
-  },{threshold:[0,.25,.5,.68,.85,.98,1]});
-  cards.forEach(card=>obs.observe(card));
-  rail.onpointerover=event=>{if(event.pointerType==='mouse')currentHover=event.target.closest('.story-card');};
-  rail.onpointerout=event=>{if(event.pointerType==='mouse')currentHover=event.relatedTarget?.closest?.('.story-card')||null;};
-  rail.onclick=event=>{
-   const target=event.target.closest('[data-story-slide]');
-   if(target)slide(target.closest('.story-card'),Number(target.dataset.storySlide));
-  };
-  const controls=[...rail.closest('section').querySelectorAll('[data-rail-step]')];
-  const sync=()=>{
-   if(controls.length){
-    controls[0].disabled=rail.scrollLeft<=2;
-    controls[1].disabled=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-2;
-   }
-  };
-  for(const button of controls)button.onclick=()=>{
-   const width=cards[1]?cards[1].offsetLeft-cards[0].offsetLeft:rail.clientWidth;
-   rail.scrollBy({left:Number(button.dataset.railStep)*width,behavior:'smooth'});
-  };
-  rail.addEventListener('scroll',sync,{passive:true});
-  const resize=new ResizeObserver(sync);
-  resize.observe(rail);sync();
-  const timer=setInterval(()=>{
-   if(document.hidden||!chosen||currentHover===chosen||!rail.isConnected)return;
-   const slots=[...chosen.querySelectorAll('[data-story-photo]')];
-   const current=slots.findIndex(item=>item.classList.contains('shown'));
-   for(let step=1;step<slots.length;step++){
-    const next=(current+step)%slots.length;
-    if(slots[next].querySelector('img')){slide(chosen,next);break;}
-   }
-  },5000);
-  cleanup.push(()=>{clearInterval(timer);obs.disconnect();resize.disconnect();rail.removeEventListener('scroll',sync);});
- }
- return ()=>cleanup.forEach(stop=>stop());
+export function bindHomeDates(root,walks,clock,lang){
+ const section=root.querySelector('#shanghai-now');
+ if(!section)return ()=>{};
+ const model=new Map(walks.map(walk=>[walk.id,walk]));
+ const week=section.querySelector('[data-home-week]'),rail=section.querySelector('[data-story-rail]');
+ const cards=[...section.querySelectorAll('[data-story-id]')];
+ const previous=new Map();
+ const refresh=()=>{
+  const today=shanghaiToday(clock());
+  week.textContent=dates(today.weekStart,today.weekEnd,lang);
+  let changed=false;
+  for(const card of cards){
+   const walk=model.get(card.dataset.storyId),info=homeWalkStatus(walk,today);
+   if(card.hidden!==!info){card.hidden=!info;changed=true;}
+   if(!info)continue;
+   const key=JSON.stringify(info);
+   if(previous.get(walk.id)===key)continue;
+   previous.set(walk.id,key);
+   const badge=card.querySelector('[data-home-badge]');
+   badge.dataset.badge=info.badge;badge.textContent=textPair(NOW_BADGES[info.badge],lang);
+   card.querySelector('[data-home-schedule]').innerHTML=homeDates(walk,info,lang);
+  }
+  if(changed)rail?.dispatchEvent(new Event('story-calendar-change'));
+ };
+ refresh();
+ const timer=setInterval(refresh,15000);
+ document.addEventListener('visibilitychange',refresh);
+ return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
 }
 
 function gallery(rows,lang){
