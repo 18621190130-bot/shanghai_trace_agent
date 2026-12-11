@@ -1,0 +1,173 @@
+{
+  "protocol": "phase_2_5",
+  "as_of": "2026-12-11T16:14:20.464892+08:00",
+  "date_window": [
+    "2026-12-11",
+    "2026-12-24"
+  ],
+  "provenance": {
+    "imported_material_groups": 0,
+    "source_channels": {
+      "deepseek_search": 21
+    },
+    "continued_from_same_run_checkpoints": true,
+    "supplied_event_links": 0,
+    "supplied_route_hints": 0
+  },
+  "cases": {
+    "bund": {
+      "goal": "外滩源暖冬嘉年华",
+      "evidence_verified": true,
+      "route_requested": true,
+      "route_verified": true,
+      "verified_subjects": [
+        "外滩源暖冬嘉年华"
+      ],
+      "initial_evidence_gaps": [],
+      "final_evidence_gaps": [],
+      "final_publisher_pages": [
+        "2026年外滩源暖冬嘉年华时间+地点+开放时段- 上海本地宝",
+        "黄浦：外滩源暖冬嘉年华",
+        "2026上海外滩源暖冬嘉年华活动时间- 上海本地宝",
+        "2026年上海外滩源暖冬嘉年华门票多少钱- 上海本地宝"
+      ]
+    },
+    "west_bund": {
+      "goal": "计算万千世界",
+      "evidence_verified": true,
+      "route_requested": false,
+      "route_verified": false,
+      "verified_subjects": [
+        "计算万千世界"
+      ],
+      "initial_evidence_gaps": [
+        "missing_hours_evidence",
+        "missing_admission_evidence"
+      ],
+      "final_evidence_gaps": [],
+      "final_publisher_pages": [
+        "参观指南",
+        "计算万千世界",
+        "Ticket information",
+        "购票信息",
+        "计算万千世界"
+      ]
+    },
+    "seasonal": {
+      "goal": "上海近期时令景观",
+      "evidence_verified": true,
+      "route_requested": true,
+      "route_verified": true,
+      "verified_subjects": [
+        "桂林公园色叶（百年银杏、百年黄连木、鸡爪槭）"
+      ],
+      "initial_evidence_gaps": [
+        "missing_current_landscape_observation",
+        "missing_viewing_area_evidence"
+      ],
+      "final_evidence_gaps": [],
+      "final_publisher_pages": [
+        "徐汇捡秋指南快收藏！这几个公园已经美成油画",
+        "徐汇多处公园美如油画",
+        "阔别一年!上海百年桂林公园焕新归来-上海市文旅推广网"
+      ]
+    }
+  },
+  "routes": [
+    {
+      "theme": "festival",
+      "title_zh": "暖冬市集与苏州河桥影：外滩源北行线",
+      "title_en": "Winter Market & Suzhou Creek Bridges: The Bund Origin Northbound Walk",
+      "walking_distance_m": 1840,
+      "walking_minutes": 24.5,
+      "experience_minutes": 160,
+      "valid_from": "2026-12-11",
+      "valid_through": "2026-12-24",
+      "limitations": [
+        "其他停靠点按公开可达的外部空间安排",
+        "活动现场排队时间未知",
+        "已计入到达核验入口的路径，场地内部步行距离未知",
+        "出发前通过正规渠道核对票量、预约和当日入场安排",
+        "体验长度超出本轮半日目标范围"
+      ],
+      "open_dates": [
+        "2026-12-11",
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-16",
+        "2026-12-17",
+        "2026-12-18",
+        "2026-12-19",
+        "2026-12-20",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "verified_walking_legs": 4,
+      "stops": [
+        "圆明园路步行街（外滩源）",
+        "女青年会大楼",
+        "滇池路历史老建筑",
+        "外白渡桥",
+        "乍浦路桥"
+      ],
+      "score": 80.51
+    },
+    {
+      "theme": "seasonal",
+      "title_zh": "园内色叶对照线：银杏、黄连木与鸡爪槭的三种红黄",
+      "title_en": "Color-Leaf Comparison Loop: Ginkgo, Pistache and Maple in Three Tones",
+      "walking_distance_m": 461,
+      "walking_minutes": 6.1,
+      "experience_minutes": 132,
+      "valid_from": "2026-12-12",
+      "valid_through": "2026-12-15",
+      "limitations": [
+        "其他停靠点按公开可达的外部空间安排",
+        "景观状态来自近期实况，变化后需要再次复核",
+        "已计入到达核验入口的路径，场地内部步行距离未知",
+        "体验长度超出本轮半日目标范围"
+      ],
+      "open_dates": [
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-14",
+        "2026-12-15"
+      ],
+      "verified_walking_legs": 4,
+      "stops": [
+        "桂林公园",
+        "桂林公园-南园",
+        "知春亭",
+        "半山亭",
+        "八仙台"
+      ],
+      "score": 78.59
+    }
+  ],
+  "seasonal_observation": {
+    "observed_on": "2026-12-09",
+    "valid_through": "2026-12-15"
+  },
+  "request_counts": {
+    "search": 14,
+    "fetch": 30,
+    "model": 15,
+    "amap": 34
+  },
+  "hard_limits": {
+    "search": 15,
+    "fetch": 30,
+    "model": 15,
+    "amap": 60
+  },
+  "cost": {
+    "deepseek_estimated_usd_at_published_peak_rates": 0.080116404,
+    "actual_billing_usd": null,
+    "amap_cost_usd": null
+  },
+  "offline_replay": {
+    "api_requests": 0,
+    "verified_routes": 2,
+    "same_paths_and_slots": true
+  }
+}

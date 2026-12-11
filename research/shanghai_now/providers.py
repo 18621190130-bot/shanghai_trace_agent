@@ -84,13 +84,14 @@ def estimate_tokens(model, usage):
 class Ledger:
     """One shared request budget, including retries and failed attempts."""
 
-    def __init__(self, previous=()):
+    def __init__(self, previous=(), *, limits=None):
         self.rows = list(previous)
         self.counts = Counter(row["kind"] for row in previous if row["attempted"])
+        self.limits = LIMITS if limits is None else limits
         self.started_at = utcnow()
 
     def check(self, kind, units=1, reason=None):
-        soft, hard = LIMITS[kind]
+        soft, hard = self.limits[kind]
         if self.counts[kind] + units > hard:
             raise BudgetReached("hard_budget_" + kind)
         if self.counts[kind] + units > soft and not reason:
@@ -108,7 +109,7 @@ class Ledger:
         except BudgetReached as exc:
             self.add(stage, kind, provider, label, exc.code)
             raise
-        extension = reason if self.counts[kind] >= LIMITS[kind][0] else None
+        extension = reason if self.counts[kind] >= self.limits[kind][0] else None
         start = time.monotonic()
         try:
             result, metrics = action()
@@ -128,7 +129,7 @@ class Ledger:
         sections = {}
         for stage in sorted({row["stage"] for row in self.rows}):
             stage_totals = {}
-            for kind in LIMITS:
+            for kind in self.limits:
                 rows = [row for row in self.rows if row["stage"] == stage and row["kind"] == kind]
                 if not rows:
                     continue
@@ -145,7 +146,7 @@ class Ledger:
                     "tokens": dict(sum((Counter(row.get("tokens", {})) for row in attempts), Counter())),
                 }
             sections[stage] = stage_totals
-        return {"limits": LIMITS, "counts": dict(self.counts), "by_stage": sections,
+        return {"limits": self.limits, "counts": dict(self.counts), "by_stage": sections,
                 "pricing": PRICING, "actual_bill_usd": None, "entries": self.rows}
 
 
@@ -389,14 +390,17 @@ class MeteredModel(ToolCallingClient):
         self.stage = "collection"
         self.label = "structured_output"
         self.reason = None
+        self.last_tool_calls = None
 
     def complete(self, messages, tools):
+        self.last_tool_calls = None
         if not os.environ.get("DEEPSEEK_API_KEY", "").strip():
             self.ledger.add(self.stage, "model", "deepseek", self.label, "missing_key")
             raise ProviderError("missing_deepseek_key")
 
         def request():
             reply, usage = super(MeteredModel, self).complete(messages, tools)
+            self.last_tool_calls = redact(reply.get("tool_calls") or [])
             tokens = token_usage(usage)
             model = os.environ.get("DEEPSEEK_MODEL") or "deepseek-flash"
             return (redact(reply), usage), dict(tokens=tokens, model=model, estimated_usd=estimate_tokens(model, tokens))

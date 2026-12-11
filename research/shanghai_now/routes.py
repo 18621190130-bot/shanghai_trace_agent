@@ -18,7 +18,7 @@ from .events import BUND, CLOCK, SHANGHAI, SHORT, Strict, identity, minutes, win
 
 class DraftStop(Strict):
     place_id: SHORT
-    role: Literal["setting", "transition", "event_anchor", "closing"]
+    role: Literal["setting", "transition", "event_anchor", "seasonal_anchor", "closing"]
     experience: Annotated[str, Field(min_length=8, max_length=220)]
     stay_min: Annotated[int, Field(ge=0, le=130)]
 
@@ -57,6 +57,12 @@ MAP_TERMS = {
     "festival": ("街区", "广场"),
     "pop_up": ("历史建筑", "广场"),
     "seasonal": ("滨水步道", "园林"),
+}
+THEME_SHARES = {"festival": .40, "seasonal": .30, "whats_on": .30}
+AUTONOMOUS_MAP_TERMS = {
+    "festival": ("历史建筑", "桥", "滨江步道", "公共广场"),
+    "seasonal": ("公园", "滨水步道", "绿地", "桥"),
+    "whats_on": ("建筑", "滨江步道"),
 }
 DISTRICTS = ("黄浦区", "徐汇区", "静安区", "虹口区", "杨浦区", "普陀区", "长宁区",
              "浦东新区", "闵行区", "宝山区", "嘉定区", "青浦区", "松江区", "奉贤区", "金山区", "崇明区")
@@ -306,7 +312,7 @@ class PlacePool:
                       address=venue.address or row.get("address"), provider_reported_name=row.get("provider_reported_name"))
         return chosen, node
 
-    def nearby(self, event, anchor_id, terms):
+    def nearby(self, event, anchor_id, terms=(), *, autonomous=False):
         position = self.nodes[anchor_id]["spatial"]["entry"]
         recommendation = RecommendationEngine(self.repo)
         tags = THEME_TAGS[event.category]
@@ -324,7 +330,7 @@ class PlacePool:
                 ranked.append((-value, km, poi.id, row))
         pool = {row["place_id"]: row for _, _, _, row in sorted(ranked)[:12]}
         manual_terms = [*terms]
-        if event.name == BUND:
+        if event.name == BUND and not autonomous:
             manual_terms.extend(BUND_TERMS)
         discovered = []
         for term in dict.fromkeys(manual_terms[:12]):
@@ -333,7 +339,8 @@ class PlacePool:
             close = [row for row in matches if distance(position, row["location"]) <= 3000]
             if len(close) == 1:
                 discovered.append(close[0])
-        for term in MAP_TERMS[event.category]:
+        keywords = AUTONOMOUS_MAP_TERMS[route_theme(event.category)] if autonomous else MAP_TERMS[event.category]
+        for term in keywords:
             try:
                 discovered.extend(self.maps.search_around(position, keywords=term, radius=2100, page_size=12)[:7])
             except ValueError:
@@ -359,11 +366,13 @@ def clock_label(value):
 
 
 def feasible_slots(event, base, now, *, offset, dwell, total, preferred):
-    """Stay entirely inside the event opening interval, including last entry."""
+    """Use the activity dates or the seasonal observation validity window."""
     slots = []
     local = now.astimezone(SHANGHAI)
+    seasonal = getattr(event, "anchor_role", None) == "seasonal_anchor"
+    first, last = (event.valid_from, event.valid_through) if seasonal else (event.dates.starts, event.dates.ends)
     for day in window_days(base):
-        if not event.dates.starts <= day <= event.dates.ends or day < local.date():
+        if not first <= day <= last or day < local.date():
             continue
         if event.venue.closed_through and day <= event.venue.closed_through:
             continue
@@ -371,8 +380,10 @@ def feasible_slots(event, base, now, *, offset, dwell, total, preferred):
         for rule in event.schedule.for_day(day):
             earliest = max(floor, 7 * 60, minutes(rule.opens) - offset)
             last_entry = minutes(rule.last_entry or rule.closes)
-            latest = min(last_entry - offset, minutes(rule.closes) - offset - dwell, 23 * 60 - total)
-            if event.session_start:
+            # Avoid turning a daylight recommendation into a night-time walk.
+            end_of_walk = 17 * 60 if seasonal else 23 * 60
+            latest = min(last_entry - offset, minutes(rule.closes) - offset - dwell, end_of_walk - total)
+            if not seasonal and event.session_start:
                 session = event.session_start.astimezone(SHANGHAI)
                 if day != session.date():
                     continue
@@ -409,7 +420,8 @@ def fit_half_day(stops, walk_minutes):
     excess = max(0, ceil(walk_minutes + sum(stop.stay_min for stop in stops)) - 180)
     if not excess:
         return stops, 0
-    capacity = [max(0, min(stop.stay_min // 4, stop.stay_min - 8)) if stop.role != "event_anchor" else 0
+    capacity = [max(0, min(stop.stay_min // 4, stop.stay_min - 8))
+                if stop.role not in ("event_anchor", "seasonal_anchor") else 0
                 for stop in stops]
     if sum(capacity) < excess:
         return stops, 0
@@ -427,8 +439,11 @@ def fit_half_day(stops, walk_minutes):
 
 def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
     ids = [stop.place_id for stop in draft.stops]
-    anchors = [stop for stop in draft.stops if stop.role == "event_anchor"]
-    if len(anchors) != 1 or anchors[0].place_id != anchor_id or anchors[0].stay_min < 20:
+    role = getattr(event, "anchor_role", "event_anchor")
+    seasonal = role == "seasonal_anchor"
+    anchors = [stop for stop in draft.stops if stop.role in ("event_anchor", "seasonal_anchor")]
+    if (len(anchors) != 1 or anchors[0].role != role or anchors[0].place_id != anchor_id or
+            anchors[0].stay_min < 20):
         return None, {"reason": "event_anchor_role_or_stay_invalid", "required_anchor": anchor_id}
     if len(ids) != len(set(ids)):
         return None, {"reason": "repeat_stop_not_allowed", "duplicated": sorted({pid for pid in ids if ids.count(pid) > 1})}
@@ -481,7 +496,7 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
     for stop, node in zip(stops, nodes):
         elapsed += sum(leg["minutes"] for leg in result["legs"]
                        if leg["to_node"] == node["node_id"] and leg["kind"] == "connector")
-        if stop.role == "event_anchor":
+        if stop.role == role:
             break
         elapsed += stop.stay_min + sum(leg["minutes"] for leg in result["legs"]
                                       if leg["to_node"] == node["node_id"] and leg["kind"] == "segment")
@@ -494,18 +509,34 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
     rating = score(draft, result, total)
     if rating["components"]["A"]["value"] < 60 or rating["components"]["W"]["value"] < 60:
         return None, {"reason": "theme_or_walk_quality_too_low", "score": rating, "distance_m": result["distance_m"]}
-    limitations = ["活动现场排队时间未知", "其他停靠点按公开可达的外部空间安排"]
+    limitations = ["其他停靠点按公开可达的外部空间安排"]
+    if seasonal:
+        limitations.append("景观状态来自近期实况，变化后需要再次复核")
+    else:
+        limitations.append("活动现场排队时间未知")
     if result["internal_area_distance"] == "unknown":
         limitations.append("已计入到达核验入口的路径，场地内部步行距离未知")
-    if event.admission.reservation != "not_required" or event.admission.mode != "free":
+    if event.admission and (event.admission.reservation != "not_required" or event.admission.mode != "free"):
         limitations.append("出发前通过正规渠道核对票量、预约和当日入场安排")
     if not 2000 <= result["distance_m"] <= 5000 or not 120 <= total <= 180:
         limitations.append("体验长度超出本轮半日目标范围")
+
+    def public_stop(stop):
+        text = stop.experience
+        place = pool.places[stop.place_id]
+        if seasonal and stop.role == role and not place.get("entrance_name"):
+            text = re.sub(r"^(?:从|由)[^。；，,]{1,24}(?:入口|侧门|正门|东门|西门|南门|北门)"
+                          r"(?:进园|入园|入场|进入)?[，,]", "从地图核验的入口入园后，", text)
+        return {**stop.model_dump(), "experience": text,
+                "event_id": event.id if stop.role == "event_anchor" else None,
+                "seasonal_anchor_id": event.id if stop.role == "seasonal_anchor" else None}
+
     return {
-        "event_id": event.id, "district": event.district, "category": event.category,
+        "event_id": None if seasonal else event.id, "seasonal_anchor_id": event.id if seasonal else None,
+        "theme": route_theme(event.category), "district": event.district, "category": event.category,
+        "museum_exhibit": event.category == "exhibition" and bool(re.search("博物馆|美术馆|科技馆", event.venue.name)),
         "title_zh": draft.title_zh, "title_en": draft.title_en, "description": draft.description,
-        "nodes": [{**stop.model_dump(), "event_id": event.id if stop.role == "event_anchor" else None}
-                  for stop in stops], "legs": legs, "walking_distance_m": result["distance_m"],
+        "nodes": [public_stop(stop) for stop in stops], "legs": legs, "walking_distance_m": result["distance_m"],
         "walking_minutes": round(walking, 1), "stay_minutes": stay,
         "exterior_stay_minutes_shortened": shortened,
         "experience_minutes": total, "queue_minutes": None,
@@ -513,6 +544,39 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now):
         "source_ids": sorted({ref.source_id for refs in event.citations.values() for ref in refs}),
         "score": rating, "limitations": limitations,
     }, None
+
+
+def route_theme(category):
+    if category == "seasonal":
+        return "seasonal"
+    if category in ("festival", "market"):
+        return "festival"
+    return "whats_on"
+
+
+def diverse_routes(routes, limit):
+    """Rank qualified routes. Share targets break close scores, not gates."""
+    if not 1 <= limit <= 6:
+        raise ValueError("route limit must be 1–6")
+    pool = sorted(routes, key=lambda row: -row["score"]["total"])
+    picked = []
+    while pool and len(picked) < limit:
+        if limit >= 3 and sum(bool(row["museum_exhibit"]) for row in picked) >= 2:
+            pool = [row for row in pool if not row["museum_exhibit"]]
+        if not pool:
+            break
+        seasonal = [row for row in pool if row["theme"] == "seasonal"]
+        if limit >= 3 and len(picked) == limit - 1 and seasonal and not any(row["theme"] == "seasonal" for row in picked):
+            choice = seasonal[0]
+        else:
+            near = [row for row in pool if row["score"]["total"] >= pool[0]["score"]["total"] - 6]
+            choice = max(near, key=lambda row: (
+                THEME_SHARES[row["theme"]] * (len(picked) + 1) - sum(old["theme"] == row["theme"] for old in picked),
+                -sum(old["district"] == row["district"] for old in picked), row["score"]["total"]))
+        picked.append(choice)
+        key = choice.get("event_id") or choice.get("seasonal_anchor_id")
+        pool = [row for row in pool if (row.get("event_id") or row.get("seasonal_anchor_id")) != key]
+    return picked
 
 
 def select_routes(routes, events, limit=5):

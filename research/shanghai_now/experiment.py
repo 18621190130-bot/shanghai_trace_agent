@@ -8,7 +8,8 @@ import time
 from research.lab_ai import AI
 from research.lab_domain import digest
 
-from .events import BUND, CLOSURE, Claim, Claims, SHANGHAI, Source, event_key, identity, normalize, reconcile, source_rank, source_url, utcnow, window_days
+from .events import (BUND, CLOSURE, Claim, Claims, SHANGHAI, Source, date_mentions, event_key, identity,
+                     normalize, reconcile, source_rank, source_url, utcnow, window_days)
 from .providers import BudgetReached, ExperimentMaps, Ledger, MeteredModel, ProviderError, WebSources, publication
 from .routes import Draft, Drafts, PlacePool, select_routes, validate_draft
 
@@ -81,13 +82,13 @@ def manual_excerpt(lead, now):
 
 
 class Experiment:
-    def __init__(self, base, *, materials=None, capture=None, replay=False, checkpoint=None):
+    def __init__(self, base, *, materials=None, capture=None, replay=False, checkpoint=None, limits=None):
         self.base = base
         self.materials = materials or {}
         self.replay = replay
         self.captured = capture or {}
         self.now = datetime.fromisoformat(self.captured["as_of"]) if replay else utcnow()
-        self.ledger = Ledger(self.captured.get("ledger", []) if not replay else ())
+        self.ledger = Ledger(self.captured.get("ledger", []) if not replay else (), limits=limits)
         self.web = WebSources(self.ledger)
         self.model = MeteredModel(self.ledger)
         self.ai = AI(self.model)
@@ -284,8 +285,13 @@ class Experiment:
         seen = set()
         refs_by_id = {}
         standalone = self.probes.get("fetch", {}).get("usable", False)
+        seasonal = getattr(event, "anchor_role", None) == "seasonal_anchor"
+        name_to_check = event.venue.name if seasonal else event.name
+        relevant_since = event.observed_on if seasonal else event.dates.starts.replace(day=1)
         reason = "合格候选导出前复核日期、开放和票务"
-        for field in ("venue", "dates", "hours", "admission", "features", "venue_closure"):
+        fields = ("venue", "observation", "observed_date", "hours", "access", "admission", "end") if seasonal else (
+            "venue", "dates", "hours", "admission", "features", "venue_closure")
+        for field in fields:
             for ref in event.citations.get(field, []):
                 refs_by_id.setdefault(ref.source_id, []).append(ref.quote)
         pages = []
@@ -305,13 +311,14 @@ class Experiment:
                 continue
             pages.append({"source_id": sid, "reading": page.reading, "retrieved_at": page.retrieved_at.isoformat()})
             seen.add(page.url)
-            if matches_closure(event.name, page.text, page.title) and not known_venue_closure(event, page):
+            if matches_closure(name_to_check, page.text, page.title) and not known_venue_closure(event, page):
                 changes.append({"reason": "closure_or_schedule_change", "source_id": sid})
         search_status = "not_available"
         if self.probes.get("search", {}).get("usable"):
             day = self.now.astimezone(SHANGHAI).date()
             try:
-                hits = self.web.search(f"{day.year} {event.name[:65]} 上海 取消 改期 暂停 临时关闭 最新",
+                suffix = "临时闭园 暂停开放 观赏期结束 最新" if seasonal else "取消 改期 暂停 临时关闭 最新"
+                hits = self.web.search(f"{day.year} {name_to_check[:65]} 上海 {suffix}",
                                        stage="recheck", reason=reason, count=5)
                 search_status = "searched"
             except ProviderError as exc:
@@ -319,17 +326,17 @@ class Experiment:
                 search_status = exc.code
             for hit in hits:
                 url = hit["url"]
-                if url in seen or source_rank(url) < 2 or not matches_closure(event.name, hit["title"], hit["title"]):
+                if url in seen or source_rank(url) < 2 or not matches_closure(name_to_check, hit["title"], hit["title"]):
                     continue
                 published = publication(url, hit.get("published"))
-                if published and published < event.dates.starts.replace(day=1):
+                if published and published < relevant_since:
                     continue
                 try:
                     notice = self.web.fetch(hit, stage="recheck", standalone=standalone, reason=reason)
                 except BudgetReached:
                     notice = None
                 # A credible, matching notice we can't read leaves the event pending.
-                if not notice or (matches_closure(event.name, notice.text, notice.title) and
+                if not notice or (matches_closure(name_to_check, notice.text, notice.title) and
                                   not known_venue_closure(event, notice)):
                     if notice:
                         self.sources[notice.id] = notice
@@ -399,7 +406,7 @@ class Experiment:
         self.stage_times["routing"] = round(self.stage_times.get("routing", 0) + time.monotonic() - started, 3)
         return self.report(events, rejections, select_routes(complete, events), pool.places, "complete")
 
-    def propose(self, event, pool, candidates, manual):
+    def propose(self, event, pool, candidates, manual, *, rounds_limit=None):
         anchor = event.place_id
         failures = []
         payload = {
@@ -411,9 +418,13 @@ class Experiment:
         }
         qualified = []
         trials = self.drafts.setdefault(event.id, [])
+        anchor_role = getattr(event, "anchor_role", "event_anchor")
+        instruction = DRAFT.replace("event_anchor", anchor_role)
+        if anchor_role == "seasonal_anchor":
+            instruction += "\n以已核实的观赏范围与当前景观状态为主题。用日间时段，避免捏造花期、峰值、门票、活动或园区内部步行距离。"
         # A live continuation first reuses the retained proposals and map
         # results. Allow a single new revision when those proposals fall short.
-        new_rounds = 1 if trials else 2
+        new_rounds = rounds_limit if rounds_limit is not None else (1 if trials else 2)
         rounds = [*trials, *([] if self.replay else [None] * new_rounds)]
         for entry in rounds:
             if entry is not None:
@@ -422,7 +433,7 @@ class Experiment:
                 if any("体验长度超出本轮半日目标范围" not in row["limitations"] for row in qualified):
                     break
                 payload["previous_attempt"] = failures
-                result = self.structured("drafting", "propose_walks", Drafts, payload, DRAFT,
+                result = self.structured("drafting", "propose_walks", Drafts, payload, instruction,
                                          reason="重点活动或完整候选需要修订步行方案")
                 if not isinstance(result, Drafts):
                     failures.append(result)
@@ -488,7 +499,8 @@ def url_host(url):
 
 
 def review_signature(event):
-    return digest(event.model_dump(mode="json", include={"venue", "dates", "schedule", "admission", "citations"}))
+    return digest(event.model_dump(mode="json", include={
+        "venue", "dates", "schedule", "admission", "citations", "observed_on", "valid_through", "state"}))
 
 
 def matches_closure(name, body, title):
@@ -504,6 +516,18 @@ def matches_closure(name, body, title):
 
 
 def known_venue_closure(event, page):
+    if getattr(event, "anchor_role", None) == "seasonal_anchor":
+        # Respect a single-date closure already accounted for by the calendar.
+        # Any additional closure or end-of-season notice still needs review.
+        closed_dates = [day for day, hours in event.schedule.overrides.items() if not hours]
+        notices = [line for line in [page.title, *page.text.splitlines()]
+                   if matches_closure(event.venue.name, line, "")]
+        return bool(notices) and all(
+            not re.search(r"观赏期已?结束|延期|改期|取消|停办|起暂停|另行通知|(?:至|到)\s*\d", line) and
+            any(date_mentions(line, day) and ref.source_id == page.id and
+                normalize(line) in normalize(ref.quote) and normalize(ref.quote) in normalize(page.text)
+                for day in closed_dates for ref in event.citations.get("hours", []))
+            for line in notices)
     return any(ref.source_id == page.id and normalize(ref.quote) in normalize(page.text)
                for ref in event.citations.get("venue_closure", []))
 

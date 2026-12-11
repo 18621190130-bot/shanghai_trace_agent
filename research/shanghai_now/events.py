@@ -15,7 +15,8 @@ SHANGHAI = timezone(timedelta(hours=8), "Asia/Shanghai")
 CATEGORY = Literal["festival", "market", "exhibition", "pop_up", "seasonal"]
 FACT = Literal["name", "venue", "dates", "hours", "admission", "features", "status", "venue_closure"]
 SHORT = Annotated[str, Field(min_length=1, max_length=160)]
-CLOSURE = re.compile(r"取消举办|活动取消|停办|临时闭馆|临时闭园|暂停开放|因故延期|活动延期|改期|cancelled|canceled|postponed", re.I)
+CLOSURE = re.compile(r"取消举办|活动取消|停办|临时闭馆|临时闭园|暂停开放|因故延期|活动延期|改期|"
+                     r"观赏期已?结束|cancelled|canceled|postponed", re.I)
 
 # Trust applies to the publisher and the cited claim. For example, a generic
 # venue-hours article still cannot establish the dates of an exhibit.
@@ -28,6 +29,12 @@ PUBLISHERS = {
     2: ("thepaper.cn", "jfdaily.com", "xinmin.cn", "shine.cn", "eastday.com",
         "smartshanghai.com", "bendibao.com", "sina.com.cn", "sina.cn", "people.com.cn",
         "wenhui.whb.cn", "news.cn", "shxwcb.com", "idai.ly", "ifeng.com", "247tickets.com"),
+}
+VENUE_OFFICIAL_HOSTS = {
+    "西岸美术馆": "wbmshanghai.com",
+    "浦东美术馆": "museumofartpd.org.cn",
+    "上海自然博物馆": "snhm.org.cn",
+    "上海博物馆": "shanghaimuseum.cn",
 }
 BLOCKED = ("xiaohongshu.com", "douyin.com", "xhslink.com", "iesdouyin.com")
 BUND = "外滩源暖冬嘉年华"
@@ -82,7 +89,7 @@ def identity(text):
 
 def event_key(name):
     key = identity(name)
-    if (("外滩源" in key and ("圣诞" in key or "暖冬嘉年华" in key)) or
+    if (("外滩源" in key and any(word in key for word in ("圣诞", "暖冬嘉年华", "暖冬市集"))) or
             "christkindlmarktonthebund" in key or "germanchristmasmarketonthebund" in key):
         return identity(BUND)
     if "土生土长" in key and ("土壤" in key or key == "土生土长"):
@@ -308,7 +315,7 @@ def weekday_mentions(text):
     return result
 
 
-def supports_hours(claim, refs):
+def supports_hours(claim, refs, *, allow_regular_daily=False):
     quotes = [ref.quote for _, ref in refs]
     rules = claim.schedule
 
@@ -319,24 +326,34 @@ def supports_hours(claim, refs):
     all_quotes = " ".join(quotes)
     closed_days = set()
     windows = []
-    for quote in quotes:
+    for source, ref in refs:
+        quote = ref.quote
         for part in re.split(r"[;；。\n（）(),，]", quote):
             if re.search(r"休市|休息|闭馆|休馆|闭园|不开|closed", part, re.I):
                 closed_days.update(weekday_mentions(part))
             elif len(clock_mentions(part)) >= 2:
-                windows.append(part)
+                windows.append((part, source_rank(source.url)))
     if not rules.weekly and not rules.overrides:
+        return False
+    ordinary = [(part, rank) for part, rank in windows if allow_regular_daily and rank >= 3 and
+                re.search(r"(?:开放|开园)时间\s*[:：]", part) and not weekday_mentions(part)]
+    # Several sources can quote the same regular hours. Two incompatible
+    # first-party clocks are a conflict, not an invitation to pick one.
+    if len({frozenset(clock_mentions(part)) for part, _ in ordinary}) > 1:
         return False
     for rule in rules.weekly:
         days = {WEEK.index(day) for day in rule.weekdays}
         if days & closed_days:
             return False
-        def documented_days(part):
+        def documented_days(part, rank):
             named = weekday_mentions(part)
             # An official general opening window followed by a specific
-            # weekly closure documents the remaining regular days.
-            return (named or (set(range(7)) if closed_days and len(windows) == 1 else set())) - closed_days
-        if not any(has_times(rule, part) and days == documented_days(part) for part in windows):
+            # weekly closure documents the remaining regular days. A public
+            # park's unqualified hours in first-party guidance are regular
+            # hours, subject to any explicit closure or exception.
+            generic = (part, rank) in ordinary or closed_days and len(windows) == 1
+            return (named or (set(range(7)) if generic else set())) - closed_days
+        if not any(has_times(rule, part) and days == documented_days(part, rank) for part, rank in windows):
             return False
         if rule.last_entry and minutes(rule.last_entry) not in clock_mentions(all_quotes):
             advance = re.search(r"提前\s*(1小时|一小时|半小时|\d+分钟)\s*(?:停止|截止)", all_quotes)
@@ -348,7 +365,7 @@ def supports_hours(claim, refs):
                 return False
     for day, hours in rules.overrides.items():
         specific = [quote for quote in quotes if date_mentions(quote, day)]
-        if not specific or (not hours and not re.search(r"闭|休|暂停|closed|cancel", " ".join(specific), re.I)):
+        if not specific or (not hours and not re.search(r"闭|休|暂停|不开放|不营业|closed|cancel", " ".join(specific), re.I)):
             return False
         if any(not any(has_times(rule, text) for text in specific) or
                rule.last_entry and minutes(rule.last_entry) not in clock_mentions(" ".join(specific))
@@ -397,8 +414,11 @@ def relevant_source(claim, source, field):
     key = event_key(claim.name)
     if key and (key in identity(page) or identity(claim.name) in identity(page) or event_key(page) == key):
         return True
-    return (field in ("hours", "venue", "admission", "venue_closure") and claim.category == "exhibition" and claim.venue
-            and source_rank(source.url) == 4 and identity(claim.venue.name) in identity(page))
+    if (field not in ("hours", "venue", "admission", "venue_closure") or
+            claim.category != "exhibition" or not claim.venue or source_rank(source.url) != 4):
+        return False
+    owner = VENUE_OFFICIAL_HOSTS.get(claim.venue.name)
+    return identity(claim.venue.name) in identity(page) or bool(owner and under(urlsplit(source.url).hostname or "", owner))
 
 
 def supports_junction(junction, refs):
