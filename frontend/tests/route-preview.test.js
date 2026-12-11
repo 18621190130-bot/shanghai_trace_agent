@@ -22,6 +22,8 @@ test('all planning modes share source chips, localized timeline, collapsed AI an
  for(const [i,mode] of modes.entries())for(const lang of ['en','zh']){
   const s=task(mode),html=mineView({task:s,state:{screen:'preview',lang,data:{pois:[]}}});
   assert.match(html,/route-preview-page/);assert.match(html,/id="mine-map"/);
+  assert.doesNotMatch(html,/preview-your-route|preview-theme|Your route|你的路线/);
+  assert.doesNotMatch(html,/These interests shape discoveries/);
   assert.equal((html.match(/data-preview-stop=/g)||[]).length,3);
   assert.match(html,/preview-timeline-stop is-first/);assert.match(html,/preview-timeline-stop\s+is-last/);
   assert.match(html,/stroke-dasharray="3 2"/);assert.match(html,/M5 15l4-9/);
@@ -30,9 +32,10 @@ test('all planning modes share source chips, localized timeline, collapsed AI an
   assert.equal((html.match(/data-mine="start"/g)||[]).length,1);
   assert.match(html,mode==='make_it_mine'?/data-mine="new"/:/data-mine="back-planning"/);
   if(lang==='en'){
-   assert.match(html,new RegExp(`aria-current="true">${names[i]}`));assert.match(html,/Route Preview/);assert.match(html,/Wukang Road · Street wander/);
+   assert.match(html,new RegExp(`aria-current="true">${names[i]}`));assert.match(html,/Route Preview/);assert.match(html,/preview-node-title">Wukang Road</);
+   assert.match(html,/Let TraceMate surprise you with hidden gems and interesting places along your walk, tailored to your interests\./);
    assert.match(html,/Start · Point/);assert.match(html,/Finish · Area/);
-  }else{assert.match(html,/路线预览/);assert.match(html,/武康路 · 街巷漫游/);assert.match(html,/起点 · 地点/);}
+  }else{assert.match(html,/路线预览/);assert.match(html,/preview-node-title">武康路</);assert.match(html,/让 TraceMate 根据你的兴趣，沿途为你发现宝藏去处和有趣的地点/);assert.match(html,/起点 · 地点/);}
  }
 });
 

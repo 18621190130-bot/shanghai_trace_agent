@@ -167,12 +167,10 @@ label:focus-within .mine-file-button{outline:2px solid currentColor}
 .route-preview-page .button{font-size:16px}
 .route-preview-page .mine-message{font-size:16px}
 .preview-summary{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:17px 20px 11px;margin-bottom:16px}
-.preview-summary-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 15px}
-.preview-your-route{font-size:20px;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+.preview-summary>.preview-source{margin-bottom:12px}
 .preview-source{display:flex;align-items:center;gap:4px;flex-wrap:wrap;color:var(--muted);font-size:15px;line-height:1.35}
 .preview-source span{padding:5px 10px;border-radius:20px;white-space:nowrap}
 .preview-source .current{background:#e9dfee;color:#64447a;font-weight:650}
-.preview-theme{font-size:clamp(24px,2.4vw,30px);font-weight:625;letter-spacing:-.035em;line-height:1.25;margin:11px 0 12px;overflow-wrap:anywhere}
 .preview-timeline-wrap{display:flex;gap:6px;align-items:center;min-width:0}
 .preview-timeline{display:flex;flex:1;min-width:0;list-style:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#c6b7ce transparent;padding:6px 0 8px;margin:0;scroll-snap-type:x proximity;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
 .preview-timeline-stop{position:relative;flex:0 0 auto;min-width:clamp(144px,14vw,196px);scroll-snap-align:start;text-align:center}
@@ -225,9 +223,8 @@ label:focus-within .mine-file-button{outline:2px solid currentColor}
  .route-preview-page{padding:20px 14px calc(88px + env(safe-area-inset-bottom));}
  .route-preview-page .preview-heading h1{font-size:34px;margin-bottom:14px}
  .preview-summary{padding:12px 11px 7px;margin-bottom:10px;border-radius:12px}
- .preview-summary-top{display:grid;gap:4px}
+ .preview-summary>.preview-source{margin-bottom:8px}
  .preview-source{font-size:14px;gap:1px}.preview-source span{padding:4px 6px}
- .preview-theme{margin:8px 0 7px;font-size:23px}
  .preview-timeline{padding-block:5px 6px}
  .preview-timeline-stop{min-width:144px}
  .preview-node-title{font-size:16px}

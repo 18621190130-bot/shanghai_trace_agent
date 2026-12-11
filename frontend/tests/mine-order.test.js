@@ -26,7 +26,8 @@ test('guide preview presents its sequence and confirmation once',()=>{
  const task={mine_status:'review',versions:[],proposals:{test:{id:'test',stops,validation:{passed:true,distance_m:1400,walking_minutes:20}}},original:stops,roles:[],nodes:{a:n},preferences:{include:[]}};
  const html=mineView({task,state:{screen:'plan',lang:'en'}});
  assert.match(html,/<h1>Route Preview<\/h1>/);
- assert.match(html,/<h2 class="preview-theme">Wukang Road · Street wander/);
+ assert.doesNotMatch(html,/preview-your-route|preview-theme/);
+ assert.match(html,/preview-node-title">Wukang Road</);
  assert.match(html,/data-preview-stop="a"/);
  assert.equal((html.match(/data-mine="confirm"/g)||[]).length,1);
  assert.match(html,/<div class="mine-start preview-actions">[^]*?<button[^>]+data-mine="confirm"/);

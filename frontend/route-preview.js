@@ -9,29 +9,6 @@ export function previewProposal(s){
 }
 export function previewVersion(s){return previewProposal(s)||s?.versions?.find(v=>v.id===s.active_version)||null;}
 
-// A short editorial title, grounded in this version's actual nodes. No extra
-// model call or invented English place names is needed for every adjustment.
-const themeNames={architecture:['建筑漫步','Architecture walk'],art:['艺术漫步','Art walk'],history:['城市记忆','City stories'],
- photography:['街头摄影','Street photography'],local_life:['街巷漫游','Neighborhood wander'],parks:['绿意漫步','Green spaces'],gardens:['园林漫步','Garden walk'],waterfront:['滨水漫步','Waterfront walk'],
- literature:['书香漫步','Literary walk'],food:['食味漫游','Food walk'],coffee:['咖啡漫步','Coffee walk'],shopping_lifestyle:['街巷小店','Local shops'],
- industrial_heritage:['工业记忆','Industrial heritage'],modern_china_history:['城市记忆','City stories'],modern_city:['都市漫步','Cityscapes']};
-export function routeTheme(s,stops,lang,catalogue,name){
- const L=(zh,en)=>lang==='zh'?zh:en;
- const nodes=stops.map(x=>s.nodes[x.node_id]).filter(Boolean);
- const street=nodes.find(n=>n.kind==='segment');
- if(street)return `${name(street)} · ${L('街巷漫游','Street wander')}`;
- const rows=nodes.map(n=>catalogue.find(p=>p.id===n.classic_id||p.name_zh===n.name)).filter(Boolean);
- const counts=new Map();
- for(const row of rows)for(const tag of new Set(row.interest_tags||[]))if(themeNames[tag])counts.set(tag,(counts.get(tag)||0)+1);
- const theme=[...counts].sort((a,b)=>b[1]-a[1]||Number((s.planning_interests||[]).includes(b[0]))-Number((s.planning_interests||[]).includes(a[0])))[0]?.[0];
- const zones=new Set(rows.map(p=>p.zone_id));
- const label=zones.size===1&&rows.length===nodes.length?rows[0]?.[lang==='zh'?'zone_zh':'zone_en']:null;
- const landmark=nodes.find(n=>!/(地铁站|地铁.*口|metro station|\bexit\s\d)/i.test(name(n)))||nodes[0];
- const anchor=label||name(landmark);
- const subtitle=theme?L(...themeNames[theme]):L('城市漫步','City walk');
- return anchor?`${anchor} · ${subtitle}`:L('我的城市漫步','A walk of your own');
-}
-
 function nodeIcon(kind){
  const path=kind==='segment'?'<path d="M5 15l4-9 6 8 4-5"/><circle cx="5" cy="15" r="1.4"/><circle cx="19" cy="9" r="1.4"/>':
   kind==='area'?'<rect x="5" y="5" width="14" height="14" rx="2" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="2"/>':
@@ -49,7 +26,7 @@ export function routeTimeline({s,stops,L,name,selected}){
 
 export function explorationInterests({s,interests,L}){
  const suggested=s.planning_mode==='plan_for_me'&&(s.planning_interests||[]).length;
- return `<section class="preview-interests"><h2>${L('沿途想发现什么？（选填）','What would you like to discover? (optional)')}</h2><p class="small">${L('这里只影响沿途发现，不改变主路线。留空时也会筛选值得探索的多种地点。','These interests shape discoveries, not your route. Leave them empty for a quality-filtered mix of places.')}</p><label class="preview-toggle preview-toggle-main"><input type="checkbox" id="mine-active" ${s.active_discovery?'checked':''}>${L('开启沿途发现','Suggest places along the way')}</label>${suggested?`<p class="small preview-interest-note">${L('已参考路线规划兴趣作为初始建议，可独立修改。','Your planning interests inform initial suggestions; change them independently.')}</p>`:''}<div class="mine-chips">${Object.entries(interests).map(([k,v])=>`<label><input type="checkbox" name="mine-interest" value="${e(k)}" ${(s.preferences.include||[]).includes(k)?'checked':''}>${L(...v)}</label>`).join('')}</div><label class="preview-toggle"><input type="checkbox" id="mine-willing" ${s.preferences.willing_detour||s.preferences.explicit_long_detour?'checked':''}>${L('愿意额外步行 25–30 分钟探索','Willing to walk 25–30 extra minutes to explore')}</label><p class="small">${L('关闭主动探索后，仍可使用 AI 漫游助手主动查找地点。','You can still ask the AI walk assistant to find places with suggestions turned off.')}</p></section>`;
+ return `<section class="preview-interests"><h2>${L('沿途想发现什么？（选填）','What would you like to discover? (optional)')}</h2><p class="small">${L('让 TraceMate 根据你的兴趣，沿途为你发现宝藏去处和有趣的地点，带来不期而遇的惊喜。','Let TraceMate surprise you with hidden gems and interesting places along your walk, tailored to your interests.')}</p><label class="preview-toggle preview-toggle-main"><input type="checkbox" id="mine-active" ${s.active_discovery?'checked':''}>${L('开启沿途发现','Suggest places along the way')}</label>${suggested?`<p class="small preview-interest-note">${L('已参考路线规划兴趣作为初始建议，可独立修改。','Your planning interests inform initial suggestions; change them independently.')}</p>`:''}<div class="mine-chips">${Object.entries(interests).map(([k,v])=>`<label><input type="checkbox" name="mine-interest" value="${e(k)}" ${(s.preferences.include||[]).includes(k)?'checked':''}>${L(...v)}</label>`).join('')}</div><label class="preview-toggle"><input type="checkbox" id="mine-willing" ${s.preferences.willing_detour||s.preferences.explicit_long_detour?'checked':''}>${L('愿意额外步行 25–30 分钟探索','Willing to walk 25–30 extra minutes to explore')}</label><p class="small">${L('关闭主动探索后，仍可使用 AI 漫游助手主动查找地点。','You can still ask the AI walk assistant to find places with suggestions turned off.')}</p></section>`;
 }
 
 function adjustment({c,s,L,name,btn,t}){
@@ -59,14 +36,14 @@ function adjustment({c,s,L,name,btn,t}){
 }
 
 export function routePreview({c,s,L,name,btn,t,stops,pending,checks,stats,notice,resolve,previewDetails,interests,debug}){
- const mode=previewMode(s),catalogue=c.state?.data?.pois||[];
+ const mode=previewMode(s);
  const ai=!!pending&&(pending.origin==='walk_assistant_request'||!!s.active_version);
  const modebar=`<div class="preview-source" aria-label="${L('路线来源','Route source')}">${Object.entries(modes).map(([key,label])=>`<span class="${mode===key?'current':''}" ${mode===key?'aria-current="true"':''}>${L(...label)}</span>`).join('')}${s.curated_walk_id?`<span class="current">${L('精选路线','Curated walk')}</span>`:''}</div>`;
  const confirm=pending?.validation.passed?btn(ai?'确认调整':'确认路线',ai?'Confirm change':'Confirm route','confirm',pending.id,true):'';
  const begin=s.mine_status==='ready'&&s.active_version&&!pending&&!s.extraction_review?btn('确认路线并继续','Confirm route & continue','start','',true):'';
  const back=mode==='make_it_mine'?btn('导入新攻略','Import a new guide','new'):btn('返回规划','Back to planning','back-planning');
  const estimate=checks?.legs?.some(x=>x.status==='estimate');
- return `<main id="main" class="mine-page mine-has-route route-preview-page"><header class="mine-heading preview-heading"><h1>${L('路线预览','Route Preview')}</h1></header><section class="preview-summary" aria-label="${L('你的路线','Your route')}"><div class="preview-summary-top"><span class="preview-your-route">${L('你的路线','Your route')}</span>${modebar}</div><h2 class="preview-theme">${e(routeTheme(s,stops,c.state.lang,catalogue,name))}</h2>${routeTimeline({s,stops,L,name,selected:c.selected})}</section>
+ return `<main id="main" class="mine-page mine-has-route route-preview-page"><header class="mine-heading preview-heading"><h1>${L('路线预览','Route Preview')}</h1></header><section class="preview-summary" aria-label="${L('路线概览','Route overview')}">${modebar}${routeTimeline({s,stops,L,name,selected:c.selected})}</section>
  <p class="mine-message" role="status">${e(c.message||'')}</p>
  <section class="workspace mine-workspace preview-workspace"><div class="mine-map-shell"><div id="mine-map"></div></div><aside class="itinerary-panel mine-panel" aria-label="${L('路线设置','Route settings')}"><div class="sheet-handle" tabindex="0" role="slider" aria-label="${L('面板高度','Panel height')}"></div><div class="mine-panel-body">${stats}${Number.isFinite(checks?.total_minutes)?`<p class="small">${L('含停留预计','Including stops')} · ${e(minutes(checks.total_minutes,t))}</p>`:''}${estimate?`<p class="small mine-warning">${L('部分步行路径为估算，尚未取得实际路线。','Some walking legs are estimates; actual routes are not verified.')}</p>`:''}${ai?`<p class="preview-change-note" role="status">${L('正在预览 AI 调整，确认前原路线保持不变。','Previewing AI changes. Your saved route is unchanged until confirmed.')}</p>`:''}${notice}${stops.filter(x=>s.nodes[x.node_id].status!=='verified').map(x=>resolve(s.nodes[x.node_id])).join('')}
  ${s.extraction_review?btn('查看识别文字','Show extracted text','ocr-view')+btn('已核对识别文字','Confirm extracted text','ocr'):''}

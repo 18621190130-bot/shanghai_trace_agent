@@ -151,7 +151,31 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
     navigator.geolocation.watchPosition=(ok,err)=>setTimeout(()=>emit(ok,err),30);
     navigator.geolocation.clearWatch=id=>clearTimeout(id);
    });
-   await page.goto(base+'/#plan');await page.locator('[data-action=mode][data-value='+mode+']').click();
+   if(mode==='plan_for_me'){
+    await page.goto(base+'/#home');
+    for(const width of [1440,440,320]){
+     await page.setViewportSize({width,height:900});
+     const actions=page.locator(width>760?'.hero-actions':'.journal-actions');
+     await actions.waitFor();
+     const plan=actions.locator('[data-action=plan]');
+     assert.equal(await actions.locator('button,a').count(),1);
+     assert.match(await plan.innerText(),/Plan my walk/);
+     const bounds=await plan.boundingBox(),group=await actions.boundingBox();
+     assert.ok(Math.abs(bounds.x+bounds.width/2-group.x-group.width/2)<2,'Primary action centered in its container');
+     assert.ok(Math.abs(bounds.x+bounds.width/2-width/2)<2,'Primary action centered on the page');
+     assert.equal(await page.getByText('Find your starting point',{exact:true}).count(),0);
+     await page.screenshot({path:path.join(process.env.PREVIEW_SCREENSHOTS,'home-'+width+'.png')});
+    }
+    await page.locator('[data-action=language]').click();
+    assert.match(await page.locator('.journal-actions [data-action=plan]').innerText(),/规划我的漫步/);
+    assert.equal(await page.getByText('寻找出发的地方',{exact:true}).count(),0);
+    await page.locator('[data-action=language]').click();
+    await page.setViewportSize({width:1440,height:980});
+    await page.locator('.hero-actions [data-action=plan]').click();
+    await page.waitForURL('**/#plan');
+    console.log('PASS centered single home action · 1440/440/320 · EN/ZH');
+   }else await page.goto(base+'/#plan');
+   await page.locator('[data-action=mode][data-value='+mode+']').click();
    if(mode==='make_it_mine'){
     await page.locator('#mine-share').fill('isolated guide fixture');await page.locator('[data-mine=import]').click();
    }else{
@@ -171,6 +195,8 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
    await page.locator('.route-preview-page #mine-map').waitFor();assert.equal(new URL(page.url()).hash,'#preview');
    assert.equal(await page.locator('#mine-adjust').isVisible(),false);
    assert.equal(await page.locator('.preview-source [aria-current=true]').count(),1);
+   assert.equal(await page.locator('.preview-summary .preview-your-route,.preview-summary .preview-theme').count(),0);
+   assert.equal(await page.locator('.preview-interests > p.small').first().innerText(),'Let TraceMate surprise you with hidden gems and interesting places along your walk, tailored to your interests.');
    const stops=()=>page.locator('[data-preview-stop]').evaluateAll(els=>els.map(el=>el.dataset.previewStop));
    const initialStops=await stops();
    assert.ok(initialStops.length>=2);
@@ -187,7 +213,6 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
     await page.setViewportSize({width,height:980});await align();await fit();
     const font=selector=>page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     assert.ok(await font('.preview-node-title')>=16);
-    assert.ok(await font('.preview-theme')>=23);
     assert.ok(await font('.preview-source')>=14);
     assert.ok(await font('.preview-interests .mine-chips label')>=15);
     assert.ok(await font('.preview-toggle-main')>=18);
