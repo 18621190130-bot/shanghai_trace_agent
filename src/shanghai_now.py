@@ -14,6 +14,8 @@ from research.shanghai_now.seasonal import SeasonalAnchor
 
 
 LAUNCH = Path(__file__).resolve().parents[1] / "data" / "shanghai_now_launch.json"
+# Existing published snapshots predate photo capture. Match only by verified AMap ID.
+LAUNCH_PHOTOS = json.loads(LAUNCH.with_name("shanghai_now_place_photos.json").read_text(encoding="utf-8"))
 DAY = timedelta(days=1)
 STATES = {"draft", "published", "paused", "cancelled", "archived"}
 
@@ -280,9 +282,11 @@ class ShanghaiNow:
         bundle = row["payload"]
         now = self.clock()
         status, slots = availability(bundle, row["state"], now)
+        places = {key: {**place, "photo": place.get("photo") or LAUNCH_PHOTOS.get(place.get("amap_poi_id"))}
+                  for key, place in bundle["places"].items()}
         return {**self.card(bundle, status), "subject": bundle["subject"], "description": bundle["description"],
                 **walk_presentation(bundle, now.astimezone(SHANGHAI).date()), "as_of": now.isoformat(),
-                "places": bundle["places"], "nodes": bundle["route"]["nodes"], "slots": slots,
+                "places": places, "nodes": bundle["route"]["nodes"], "slots": slots,
                 "sources": bundle["sources"], "limitations": bundle["route"]["limitations"],
                 **{field: bundle.get(field) for field in ("features", "admission_note", "season_note")}}
 

@@ -69,6 +69,14 @@ export function bindDetailGallery(root,story,lang,signal){
  const photos=(thumbs.length?thumbs:[open]).map(button=>({src:button.dataset.src,alt:button.dataset.alt}));
  let selected=Math.min(story.photoIndex||0,photos.length-1);
 
+ // Keep the strip stationary. Narrow the frame for upright photos instead of cropping their subjects.
+ const frame=open.closest('.story-gallery-frame');
+ const fitFrame=()=>{
+  const img=main.querySelector('img');
+  if(img?.naturalHeight)frame.style.setProperty('--photo-ratio',Math.max(.55,img.naturalWidth/img.naturalHeight*1.08));
+ };
+ main.addEventListener('load',fitFrame,{capture:true,signal});
+ fitFrame();
  const revealThumb=()=>{
   if(!strip)return;
   const {left,right}=thumbs[selected].getBoundingClientRect(),viewport=strip.getBoundingClientRect();

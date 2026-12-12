@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from research.lab_maps import Maps
 from research.shanghai_now.events import Citation, SHANGHAI
+from research.shanghai_now.routes import PlacePool
 from src.account_store import Database
 from src.fastapi_app import create_app
 from src.shanghai_now import ShanghaiNow, availability, check_bundle, home_calendar, home_seasonal_highlight, subject_model
@@ -39,6 +40,20 @@ def test_initial_pool_and_read_time_expiry_keep_published_history(catalogue):
     assert catalogue.catalogue() == []
     assert catalogue.detail(GUILIN)["availability"]["status"] == "expired"
     assert catalogue.get(GUILIN)["payload"] == original["payload"]
+
+
+def test_node_photos_follow_verified_provider_identity(catalogue):
+    bundle = catalogue.detail("bund-christmas-2026")
+    museum = bundle["places"]["amap:B00155F9RW"]
+    assert museum["photo"].startswith("https://store.is.autonavi.com/")
+    pool = PlacePool(None)
+    row = {"poi_id": museum["amap_poi_id"], "photo": museum["photo"]}
+    candidate = {"place_id": museum["place_id"], "row": row}
+    node = {"kind": "point", "provider_id": row["poi_id"], "spatial": {"entry": museum["entry"]}}
+    pool.register(candidate, node)
+    assert pool.places[museum["place_id"]]["photo"] == row["photo"]
+    pool.register(candidate, {**node, "provider_id": "different"})
+    assert "photo" not in pool.places[museum["place_id"]]
 
 
 def test_anchors_and_actual_paths_are_required(catalogue):

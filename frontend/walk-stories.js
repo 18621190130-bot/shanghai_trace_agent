@@ -1,7 +1,7 @@
 import {favoriteButton} from './account.js';
 import {icon} from './components.js';
 import {escapeHTML as e, hasCJK, minutes, poiName, safeAsset, walkingMetrics} from './lib.js';
-import {resolvePoiImage} from './poi-images.js';
+import {resolvePoiImage,safePoiImageUrl} from './poi-images.js';
 import {homeWalkStatus,shanghaiToday} from './home-availability.js';
 import {bindDetailGallery,detailGallery,detailPhoto} from './walk-gallery.js';
 
@@ -248,7 +248,9 @@ function detailImages(walk,kind,state){
   const label=now?(lang==='zh'?place?.name:(place?.name_en||place?.name)):poiName(place,lang);
   const matchedCover=cover&&[cover.alt?.en,cover.alt?.zh].some(alt=>alt&&(alt===place?.name_en||alt===place?.name_zh));
   const listedPhoto=listed.find(row=>row.place_id===stop.place_id);
-  const photo=listedPhoto||cataloguePhoto(now?place?.core_poi_id:stop.poi_id,state)||(matchedCover?cover:null);
+  const amap=now&&place?.amap_poi_id&&safePoiImageUrl(place.photo,'AMAP');
+  const photo=listedPhoto||cataloguePhoto(now?place?.core_poi_id:stop.poi_id,state)||(matchedCover?cover:null)
+    ||(amap?{src:amap,alt:label,credit:'AMap'}:null);
   return {stop,place,label,photo:photo&&{...photo,alt:text(photo.alt,lang)||label}};
  });
  const seen=new Set(),photos=[];
@@ -256,18 +258,6 @@ function detailImages(walk,kind,state){
   if(row?.src&&!seen.has(row.src)){seen.add(row.src);photos.push({...row,alt:text(row.alt,lang)});}
  }
  return {stops,photos};
-}
-
-function photoCredits(photos,lang){
- const credited=photos.filter(photo=>photo.credit||photo.license||photo.usage_note||publicLink(photo.source_url));
- if(!credited.length)return '';
- return `<details class="story-credits"><summary>${bilingual(lang,'Photo credits','图片来源与版权')}</summary><ul>${credited.map(row=>{
-  const source=publicLink(row.source_url),credit=text(row.credit,lang)||bilingual(lang,'Photo source','图片来源');
-  const label=`${e(row.alt)}${row.alt?' · ':''}${e(credit)}${row.year?' · '+e(row.year):''}`;
-  const usage=text(row.license||row.usage_note,lang);
-  return `<li>${source?`<a href="${e(source)}" target="_blank" rel="noopener">${label} <span aria-hidden="true">↗</span></a>`:label}
-   ${usage?`<span class="story-credit-license">${e(usage)}</span>`:''}</li>`;
- }).join('')}</ul></details>`;
 }
 
 const SOURCE_PUBLISHERS={
@@ -371,8 +361,8 @@ function walkButton(walk,kind,lang,enabled){
 
 export function walkDetails({kind,walk,state,distance,photoIndex,error,today}){
  const lang=state.lang,now=kind==='now';
- const back=now?bilingual(lang,'Back to Shanghai Now','返回此刻上海'):bilingual(lang,'Back to Curated Walks','返回精选漫游');
- const backLink=`<a class="story-back" href="#${walkSection(kind)}">${icon('back')} ${back}</a>`;
+ const back=bilingual(lang,'Back to walks','返回路线推荐');
+ const backLink=`<a class="story-back" href="#${walkSection(kind)}">← ${back}</a>`;
  if(!walk)return `<main id="main" class="story-details">${backLink}
   <p role="status">${error?bilingual(lang,'This walk could not be loaded.','暂时无法读取这条路线。'):bilingual(lang,'Loading walk…','正在读取路线…')}</p></main>`;
  const name=text(walk.title,lang),editorial=state.content?.walk_details?.[walk.id];
@@ -388,7 +378,7 @@ export function walkDetails({kind,walk,state,distance,photoIndex,error,today}){
     ${now?`<span class="story-detail-status" data-detail-status data-badge="${timing.badge}" aria-live="polite">${e(timing.status)}</span>`:''}</div>
    <h1>${e(name)}</h1>
   </header>
-  ${detailGallery(photos,photoIndex,lang)}${photoCredits(photos,lang)}
+  ${detailGallery(photos,photoIndex,lang)}
   <div class="story-detail-summary">
    ${detailStats(walk,now,distance,lang)}
    <div class="story-detail-actions">${favoriteButton(state,now?'shanghai_now':'curated',walk.id,{compact:true})}${start}</div>
@@ -403,12 +393,11 @@ export function walkDetails({kind,walk,state,distance,photoIndex,error,today}){
     <ol class="story-timeline">${stops.map(({stop,label,photo},index)=>{
      const anchor=stop.role==='seasonal_anchor'?bilingual(lang,'Seasonal highlight','时令看点'):stop.role==='event_anchor'?bilingual(lang,'Main event','核心活动'):'';
      const intro=editorial?.stops?.[stop.place_id||stop.poi_id]?.[lang]||text(stop.description,lang)||(now?stop.experience:'');
-     return `<li ${anchor?'data-anchor':''}><span class="story-stop-number">${index+1}</span>${detailPhoto(photo,'story-stop-photo',false,true)}
+     return `<li ${anchor?'data-anchor':''}><span class="story-stop-number">${index+1}</span>${photo?.src?detailPhoto(photo,'story-stop-photo',false,true):''}
       <div class="story-stop-copy">${anchor?`<span class="story-stop-anchor">${anchor}</span>`:''}
        <h3>${!now?`<button class="story-stop-link" data-action="gallery-poi" data-value="${e(stop.poi_id)}">${e(label)} <span aria-hidden="true">↗</span></button>`:e(label)}</h3>
        <p>${e(intro)}</p></div></li>`;
     }).join('')}</ol>
-    ${!now&&safeAsset(walk.map_image)?`<a class="story-preview-map" href="${e(walk.map_image)}" target="_blank" rel="noopener"><img src="${e(walk.map_image)}" alt="${e(name+' · '+bilingual(lang,'Route map','步行地图'))}" loading="lazy"></a>`:''}
    </section>
    <div class="story-close">${start}${now?`<p data-detail-unavailable ${timing.canStart?'hidden':''}>${bilingual(lang,'There is no currently verified departure for this walk.', '这条路线当前没有通过核验的出发时段。')}</p>`:''}</div>
   </div>

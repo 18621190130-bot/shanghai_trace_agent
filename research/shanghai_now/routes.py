@@ -179,6 +179,9 @@ class PlacePool:
                      amap_poi_id=node.get("provider_id"), verified_at=node.get("verified_at"),
                      location=space.get("map_location", candidate.get("location")),
                      area_boundary="unknown" if node["kind"] == "area" else None)
+        row = candidate.get("row") or {}
+        if row.get("photo") and row.get("poi_id") == place["amap_poi_id"] and place["amap_poi_id"]:
+            place["photo"] = row["photo"]
         self.places[place_id] = place
         return node
 

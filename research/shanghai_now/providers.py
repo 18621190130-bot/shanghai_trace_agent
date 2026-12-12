@@ -429,9 +429,7 @@ class MeteredAmap(AmapClient):
 
 class ExperimentMaps(Maps):
     """Use the existing map adapter, or read normalized records during replay."""
-    # The shared provider retrieves photos too. The experiment only needs
-    # identity, context and arrival evidence.
-    fields = "business,navi"
+    # Inherit Maps.fields to retain POI photos from the same verification requests.
 
     def __init__(self, ledger, records=None, *, previous=()):
         self.ledger = ledger
