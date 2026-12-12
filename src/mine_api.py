@@ -9,14 +9,14 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
 from research.lab_server import SCHEMAS,Command,Preference
 from research.lab_service import Store
-from research.mine_service import CardExposure,DiscoveryUI,MineLab,public_task
+from research.mine_service import CardExposure,DiscoveryUI,MineLab,public_task as serialize_task
 from research.lab_domain import active_stops
 from research.mine_walk import usable_fix, sync_route_progress, geometry, project
 from research.mine_verification import VERIFICATION_VERSION
 from .http_api import APIContext
 from .mine_classic import sync_classic
 from .mine_settlement import finish_walk,recover_walk_records
-from .shanghai_now_walk import check_theme,open_preview
+from .shanghai_now_walk import check_theme,open_preview,restore_itinerary_photos
 from .walking_models import Location
 
 class MinePreference(Preference):
@@ -24,6 +24,12 @@ class MinePreference(Preference):
 
 def mount_mine(app,lab=None):
     router=APIRouter(prefix='/api/mine');lock=threading.Lock();app.state.mine=lab
+    def public_task(state, debug=False):
+        result = serialize_task(state, debug=debug)
+        if result.get("published_walk"):
+            restore_itinerary_photos(getattr(app.state.business, "shanghai_now", None), result)
+        return result
+
     def storage_path():
         db=getattr(app.state.business,'database',None)
         return db.path.with_name('make_it_mine.sqlite3') if db else None

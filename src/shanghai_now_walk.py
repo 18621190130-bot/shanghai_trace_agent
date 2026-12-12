@@ -1,16 +1,48 @@
 """Handoff from a published recommendation to the existing owned walk task."""
 
 from datetime import timedelta
+import json
 import time
 
 from research.lab_domain import add_mention, attribute, digest, evidence, uid, update_node
 from research.shanghai_now.events import SHANGHAI, minutes
 
-from .shanghai_now import availability, home_calendar, same_location, subject_model, timing
+from .shanghai_now import LAUNCH_PHOTOS, availability, home_calendar, same_location, subject_model, timing
 
 
 def _preview_schedule(bundle, now, slots):
     return {"home_calendar": home_calendar(subject_model(bundle), now.astimezone(SHANGHAI).date()), "slots": slots}
+
+
+def itinerary_photos(bundle):
+    # Only explicitly linked images can represent a stop, including the main event.
+    photos = {pid: place.get("photo") or LAUNCH_PHOTOS.get(place.get("amap_poi_id"))
+              for pid, place in bundle["places"].items()}
+    for image in reversed(bundle.get("images", [])):
+        if image.get("place_id") in photos and image.get("src"):
+            photos[image["place_id"]] = image["src"]
+    return photos
+
+
+def restore_itinerary_photos(catalogue, task):
+    """Enrich legacy API responses from their original version, without changing saved walks."""
+    ref = task.get("published_walk")
+    if not ref or ref.get("photos_attached") or not catalogue:
+        return
+    with catalogue.db.lock:
+        row = catalogue.db.conn.execute(
+            "SELECT payload FROM shanghai_now_versions WHERE route_id=? AND version=?",
+            (ref["id"], ref["version"])).fetchone()
+    if not row:
+        return
+    photos = itinerary_photos(json.loads(row["payload"]))
+    for node in task["nodes"].values():
+        if not node.get("recommendation_role") or node["attributes"].get("photo"):
+            continue
+        key = ("core:" + node["core_poi_id"] if node.get("core_poi_id")
+               else "amap:" + (node.get("provider_id") or ""))
+        if photos.get(key):
+            node["attributes"]["photo"] = {"value": photos[key], "source": "published_walk"}
 
 
 def open_preview(lab, owner, catalogue, walk_id):
@@ -24,9 +56,10 @@ def open_preview(lab, owner, catalogue, walk_id):
     with lab.lock:
         state = lab.owned_new(owner)
         nodes, stops = {}, []
+        photos = itinerary_photos(bundle)
         for stop in route["nodes"]:
             place = bundle["places"][stop["place_id"]]
-            node = add_verified_place(state, place)
+            node = add_verified_place(state, {**place, "photo": photos[stop["place_id"]]})
             node["recommendation_role"] = stop["role"]
             nodes[place["place_id"]] = node
             stops.append({"node_id": node["node_id"], "direction": "forward", "extra_stay_minutes": stop["stay_min"]})
@@ -44,7 +77,7 @@ def open_preview(lab, owner, catalogue, walk_id):
                                        anchor_revisions=[point["revision"] for point in junctions],
                                        target_street_verified=True, via_verified=True)
         state.update(original=stops, original_sealed=True, mine_status="ready", date=now.astimezone(SHANGHAI).date().isoformat(),
-                     published_walk={"id": walk_id, "version": row["version"], "node_id": anchor["node_id"],
+                     published_walk={"photos_attached": True, "id": walk_id, "version": row["version"], "node_id": anchor["node_id"],
                                      "subject_id": bundle["subject"]["id"],
                                      "entry": anchor["spatial"]["entry"], "title": {"zh": route["title_zh"], "en": route["title_en"]},
                                      "theme": route["theme"], "availability": status, "theme_detached": False,

@@ -171,3 +171,24 @@ def test_shared_task_preview_and_timed_anchor_with_no_map_refetch(tmp_path, monk
         saved = client.get("/api/bootstrap").json()["account"]["favorite_now"]
         assert saved[0]["availability"]["status"] == "archived"
         assert client.get("/api/shanghai-now/" + GUILIN).status_code == 200
+
+
+def test_bund_itinerary_photos_and_legacy_task_restore(tmp_path):
+    from src.shanghai_now_walk import restore_itinerary_photos
+    app = create_app(db_path=tmp_path / "walk.sqlite3")
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        catalogue = app.state.business.shanghai_now
+        catalogue.clock = lambda: SATURDAY
+        response = client.post("/api/mine/shanghai-now/bund-christmas-2026", json={})
+        assert response.status_code == 200
+        task = response.json()
+        stops = [task["nodes"][stop["node_id"]] for stop in task["versions"][0]["stops"]]
+        expected = [node["attributes"].pop("photo")["value"] for node in stops]
+        assert len(set(expected)) == 6
+        assert expected[2] == catalogue.detail("bund-christmas-2026")["images"][0]["src"]
+        task["published_walk"].pop("photos_attached")
+        changed = catalogue.get("bund-christmas-2026")["payload"]
+        changed["images"] = []
+        catalogue.save(changed, state="archived")
+        restore_itinerary_photos(catalogue, task)
+        assert [node["attributes"]["photo"]["value"] for node in stops] == expected

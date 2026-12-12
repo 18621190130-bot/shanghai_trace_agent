@@ -118,6 +118,7 @@ a.wordmark{text-decoration:none;color:inherit;cursor:pointer}
 .walk-workspace .itinerary-list{padding-inline:calc(var(--walk-inset) - 12px)}
 .walk-workspace .stop-body{min-width:0;overflow-wrap:anywhere}
 .walk-workspace .stop-thumbnail .image-slot{display:block}
+.walk-workspace .stop-thumbnail:not(:has(img)){display:none}
 @media(min-width:1300px){.walk-workspace{--walk-inset:40px}}
 @media(max-width:760px),(max-width:1024px) and (pointer:coarse){.walk-workspace{--walk-inset:18px}}
 .settlement-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;align-items:center}

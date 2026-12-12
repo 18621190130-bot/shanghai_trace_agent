@@ -1,3 +1,4 @@
+import {detailImages} from './walk-stories.js';
 import {voiceControl} from './walk-voice.js';
 import {amapDirections,smartStart,walkWorkspace,walkSheet,walkItinerary,walkHeading,chatLauncher,chatWindow} from './walk-layout.js';
 import {escapeHTML as e,distance as formatDistance,minutes} from './lib.js';
@@ -94,7 +95,13 @@ export function mineView(c){
  const t=c.t||((key)=>({itinerary:L('路线','Itinerary'),stops:L('个地点','stops'),min:L('分钟','min'),resizePanels:L('调整侧栏和地图宽度','Resize itinerary and map')}[key]||key));
  const loading=mode=>generationView(c.t||translator(c.state.lang),mode);
  if(c.state.screen==='plan'&&c.importingGuide)return loading('make_it_mine');
- function node(id,discovery=false){const n=s.nodes[id],local=c.state?.data?.pois?.find(p=>p.name_zh===n.name),photo=n.attributes.photo?.value;
+ // An older preview may have been opened before node photos were included in tasks.
+ const story=c.state.walkStory,ref=s?.published_walk;
+ const priorPhotos=ref&&!ref.photos_attached&&story?.kind==='now'&&story.id===ref.id&&story.walk
+  ?new Map(detailImages(story.walk,'now',c.state).stops.map(row=>[row.stop.place_id,row.photo?.src])):null;
+ const nodePhoto=n=>n.attributes.photo?.value||priorPhotos?.get(n.core_poi_id?'core:'+n.core_poi_id:'amap:'+n.provider_id);
+ const localPoi=n=>c.state.data?.pois?.find(p=>n.core_poi_id?p.id===n.core_poi_id:!ref&&p.name_zh===n.name);
+ function node(id,discovery=false){const n=s.nodes[id],local=localPoi(n),photo=nodePhoto(n);
  const localPhoto=local&&c.placePhoto?c.placePhoto(local.id,'mine-photo'):'';
  return `<article class="mine-node">${photo?`<img class="mine-photo" loading="lazy" src="${e(photo)}" alt="" referrerpolicy="no-referrer">`:localPhoto||(discovery?`<span class="mine-photo discovery-photo-missing">${L('暂无图片','No photo')}</span>`:'')}<div><small>${({segment:L('街段','Street'),area:L('区域入口','Area entrance'),point:L('地点','Place')})[n.kind]}</small><button class="mine-name" data-mine="focus" data-id="${e(id)}">${e(name(n))}</button><p>${e(en?(n.attributes.address_en?.value||(/[\u3400-\u9fff]/u.test(n.attributes.address?.value||'')?'':n.attributes.address?.value)||''):(n.attributes.address?.value||''))}</p></div></article>`;}
  function resolve(n){
@@ -212,7 +219,7 @@ export function mineView(c){
   const b=s.branch;
   const branch=b&&b.kind!=='start_access'?`<section class="walk-section mine-branch"><h2>${b.phase==='returning'?L('返回主线','Returning to your walk'):L('探索支线','Detour')}</h2><p>${Math.round(b.segments[0].distance_m)} m · ${minutes(b.segments[0].minutes,t)}</p><div class="walk-section-actions">${b.reentry?btn('返回主线','Return to walk','return'):''}${btn('继续主线','Resume walk','cancel_branch')}</div></section>`:'';
   const rows=stops.map(({node_id:id,extra_stay_minutes:stayMinutes},i)=>{
-   const n=s.nodes[id],photo=n.attributes.photo?.value,local=c.state?.data?.pois?.find(p=>p.name_zh===n.name),completed=s.progress?.includes(id),visited=s.arrival_records?.some(x=>x.node_id===id);
+   const n=s.nodes[id],photo=nodePhoto(n),local=localPoi(n),completed=s.progress?.includes(id),visited=s.arrival_records?.some(x=>x.node_id===id);
    const image=photo?`<span class="image-slot"><img src="${e(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`:local&&c.placePhoto?c.placePhoto(local.id):'';
    return {id,name:name(n),image,visited,past:completed,required:n.must_go,selected:c.selected===id,stayMinutes,
     category:({segment:L('街段','Street'),area:L('区域','Area'),point:L('地点','Place')})[n.kind],

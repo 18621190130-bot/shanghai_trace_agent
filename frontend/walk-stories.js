@@ -239,7 +239,7 @@ function cataloguePhoto(id,state){
          license:record?.license,usage_note:record?.usage_note};
 }
 
-function detailImages(walk,kind,state){
+export function detailImages(walk,kind,state){
  const lang=state.lang,now=kind==='now',listed=now?nowPhotos(walk):[];
  const collection={en:'TraceMate place photo collection',zh:'TraceMate 地点图库'};
  const cover=!now&&safeAsset(walk.cover?.src)?{...walk.cover,credit:walk.cover.credit||collection}:null;
