@@ -362,7 +362,7 @@ function walkButton(walk,kind,lang,enabled){
 export function walkDetails({kind,walk,state,distance,photoIndex,error,today}){
  const lang=state.lang,now=kind==='now';
  const back=bilingual(lang,'Back to walks','返回路线推荐');
- const backLink=`<a class="story-back" href="#${walkSection(kind)}">← ${back}</a>`;
+ const backLink=`<a class="button secondary story-back" href="#${walkSection(kind)}">${icon('back')}<span>${back}</span></a>`;
  if(!walk)return `<main id="main" class="story-details">${backLink}
   <p role="status">${error?bilingual(lang,'This walk could not be loaded.','暂时无法读取这条路线。'):bilingual(lang,'Loading walk…','正在读取路线…')}</p></main>`;
  const name=text(walk.title,lang),editorial=state.content?.walk_details?.[walk.id];

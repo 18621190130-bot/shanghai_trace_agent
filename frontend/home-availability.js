@@ -3,7 +3,10 @@ const shanghai=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',year:'n
  day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const midnight=date=>Date.parse(date+'T00:00:00Z');
 const dayAt=value=>new Date(value).toISOString().slice(0,10);
-const minutes=value=>{const [hour,minute]=value.split(':').map(Number);return hour*60+minute;};
+export function timeOfDayMinutes(value){
+ const [hour,minute]=value.split(':').map(Number);
+ return hour*60+minute;
+}
 
 function verifiedDate(value){
  const epoch=midnight(value);
@@ -40,7 +43,7 @@ export function homeWalkStatus(walk,today){
  const timed=Number.isFinite(session);
  const stillWaiting=(from&&today.date<from)||(timed&&today.timestamp<session);
  const daysLeft=through?(midnight(through)-today.epoch)/DAY_MS:null;
- const hours=days?.[today.date]?.map(([start,end])=>[minutes(start),minutes(end)]);
+ const hours=days?.[today.date]?.map(([start,end])=>[timeOfDayMinutes(start),timeOfDayMinutes(end)]);
  const nextOpen=Object.entries(days||{}).find(([date,windows])=>date>today.date&&windows.length)?.[0];
  const period={from,through,daysLeft,nextOpen,progress:null};
  if(stillWaiting)return {...period,badge:'coming',opening:'not_started',startsOn:timed?shanghaiToday(new Date(session)).date:from};

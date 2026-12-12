@@ -166,6 +166,7 @@ label:focus-within .mine-file-button{outline:2px solid currentColor}
 .route-preview-page .small{font-size:15px}
 .route-preview-page .button{font-size:16px}
 .route-preview-page .mine-message{font-size:16px}
+.preview-time-note{margin:0 0 12px;line-height:1.5}
 .preview-summary{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:17px 20px 11px;margin-bottom:16px}
 .preview-summary>.preview-source{margin-bottom:12px}
 .preview-source{display:flex;align-items:center;gap:4px;flex-wrap:wrap;color:var(--muted);font-size:15px;line-height:1.35}

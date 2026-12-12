@@ -6,14 +6,18 @@ import time
 from research.lab_domain import add_mention, attribute, digest, evidence, uid, update_node
 from research.shanghai_now.events import SHANGHAI, minutes
 
-from .shanghai_now import availability, same_location, timing
+from .shanghai_now import availability, home_calendar, same_location, subject_model, timing
+
+
+def _preview_schedule(bundle, now, slots):
+    return {"home_calendar": home_calendar(subject_model(bundle), now.astimezone(SHANGHAI).date()), "slots": slots}
 
 
 def open_preview(lab, owner, catalogue, walk_id):
     row = catalogue.get(walk_id)
     bundle = row["payload"]
     now = catalogue.clock()
-    status, _ = availability(bundle, row["state"], now)
+    status, slots = availability(bundle, row["state"], now)
     if not status["can_preview"]:
         raise ValueError("shanghai_now_unavailable")
     route = bundle["route"]
@@ -43,7 +47,8 @@ def open_preview(lab, owner, catalogue, walk_id):
                      published_walk={"id": walk_id, "version": row["version"], "node_id": anchor["node_id"],
                                      "subject_id": bundle["subject"]["id"],
                                      "entry": anchor["spatial"]["entry"], "title": {"zh": route["title_zh"], "en": route["title_en"]},
-                                     "theme": route["theme"], "availability": status, "theme_detached": False})
+                                     "theme": route["theme"], "availability": status, "theme_detached": False,
+                                     **_preview_schedule(bundle, now, slots)})
         # Seed the normal lab version before validating it so the original
         # traces are also available to map preview and route edits.
         version = {"id": uid("version"), "stops": stops, "previous": None, "constraints": {},
@@ -117,3 +122,5 @@ def check_theme(catalogue, state, stops, validation, *, immediate=False):
         if not any(slot["date"] == local.date().isoformat() and minutes(slot["start_earliest"]) <= minute <=
                    minutes(slot["start_latest"]) for slot in slots):
             raise ValueError("shanghai_now_arrival_outside_window")
+    else:
+        reference.update(_preview_schedule(bundle, when, slots))

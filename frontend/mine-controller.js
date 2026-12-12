@@ -7,7 +7,7 @@ import {bindMobileSheet} from './mobile-sheet.js';
 import {HeadingTracker} from './location-heading.js';
 import {WalkSimulator,samplePath,meters} from './walk-simulator.js';
 import {discoveryResearchReport} from './discovery-research.js';
-import {previewVersion,previewMode,bindPreviewTimeline} from './route-preview.js';
+import {previewVersion,previewMode,bindPreviewTimeline,previewDepartureNotice} from './route-preview.js';
 const independentActions=new Set(['focus','fit','chat-toggle','chat-tab','sheet-map','sheet-plan','sheet-list','expand-discovery','discovery-prev','discovery-next','discovery-history','history-place','history-explore','branch','reject','later','simulation','end','dismiss-completion','end-from-completion']);
 function markerCategory(n){
  const code=String(n.attributes.typecode?.value||'');
@@ -184,7 +184,16 @@ export class MineController{
   if(this.walk&&!this.walk.simulation_of)this.state.mineCurrent=this.state.minePresent?this.walk:null;if(this.draft?.id===this.walk?.id)this.draft=this.walk;
   if(this.state.minePresent)localStorage.setItem('tracemate-mine-task',this.walk.id);
  }
- async poll(){if(!this.task||this.sending||!this.visible)return;if(this.discoveryCard?.expanded===false)this.discoveryCard.record();this.syncDiscoveryPause();this.decorateMap();const id=this.task.id;try{const fresh=await this.request('/tasks/'+id);if(this.task?.id!==id)return;
+ updatePreviewTiming(){
+  const note=this.previewTimeNote;
+  if(!note?.isConnected)return;
+  const message=previewDepartureNotice(this.task?.published_walk,this.shanghaiClock?.()??new Date(),(zh,en)=>this.label(zh,en));
+  if(note.textContent!==message)note.textContent=message;
+ }
+ async poll(){
+ if(!this.task||this.sending||!this.visible)return;
+ this.updatePreviewTiming();
+ if(this.discoveryCard?.expanded===false)this.discoveryCard.record();this.syncDiscoveryPause();this.decorateMap();const id=this.task.id;try{const fresh=await this.request('/tasks/'+id);if(this.task?.id!==id)return;
  if(this.state.screen==='route'&&fresh.mine_status==='ended'&&fresh.settlement&&this.onSettled){
   if(this.state.settlement?.id===fresh.settlement.id)return;
   this.task=fresh;await this.onSettled(fresh.settlement,fresh);return;
@@ -252,7 +261,7 @@ export class MineController{
   this.message=!['position','chat'].includes(action)&&['running','queued'].includes(task.job?.status)?this.label('正在处理…','Working…'):'';
   }finally{this.sending=false;}if(!['position','preferences'].includes(action))this.refresh();return result;}
  stopGps(){if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();}
- suspend(){this.visible=false;this.syncDiscoveryPause();this.autoWatch=null;this.discoveryCard.bind(null,this.discoveryCard.id);this.sim.pause();if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();this.map?.host.remove();this.timelineCleanup?.();this.timelineCleanup=null;}
+ suspend(){this.visible=false;this.syncDiscoveryPause();this.autoWatch=null;this.discoveryCard.bind(null,this.discoveryCard.id);this.sim.pause();if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();this.map?.host.remove();this.timelineCleanup?.();this.timelineCleanup=null;this.previewTimeNote=null;}
   mount(root,header,modes){this.visible=true;this.screen=this.state.screen;let saved=this.map?.host;const scroll=root.querySelector('.itinerary-panel')?.scrollTop||0;const sameSurface=this.lastSurface===this.screen;this.lastSurface=this.screen;const focused=document.activeElement;const focus=focused?.id,selection=focused?.selectionStart;const drafts={};root.querySelectorAll('.workspace textarea,.workspace input:not([type=file]),.workspace select,.mine-page textarea,.mine-page input:not([type=file]),.mine-page select').forEach(el=>{if(el.id)drafts[el.id]={value:el.value,checked:el.checked};});
   const surfaceId=this.task?.id;
   const sameTask=this.chatTaskId===surfaceId;
@@ -276,6 +285,8 @@ export class MineController{
  const view=mineView(this);
  root.innerHTML=header+(plan&&!this.importingGuide?`<div class="setup-page"><div class="setup-heading"><span class="eyebrow">${this.t('setupEyebrow')}</span><h1>${this.t('setupTitle')}</h1></div>${modes}${view}</div>`:view);
  root.querySelectorAll('.mine-page details,.walk-workspace details').forEach(x=>{if(open.includes(x.querySelector('summary')?.textContent))x.open=true;});
+ this.previewTimeNote=root.querySelector('[data-preview-time-note]');
+ this.updatePreviewTiming();
  const adjustPanel=root.querySelector('#route-preview-adjust');if(adjustPanel)adjustPanel.open=oldAdjust?oldAdjust.open:!!this.task?.assistant_proposal||!!this.task?.assistant_choices?.length;
  if(sameTask&&sameSurface)for(const [id,d]of Object.entries(drafts)){const el=document.getElementById(id);if(el&&!['mine-active','mine-willing'].includes(id)){el.value=d.value;if(el.type==='checkbox')el.checked=d.checked;}}
  const host=root.querySelector('#mine-map');if(host){if(saved){host.replaceWith(saved);this.updateMap();}else {this.map=new MapController(host,this.options());this.fitPreview(this.options());}}

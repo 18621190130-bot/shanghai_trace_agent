@@ -94,7 +94,7 @@
 .story-card:has(.story-card-link:focus-visible){outline:2px solid #79508e;outline-offset:2px}
 .story-card-actions .favorite-button{position:relative;z-index:3;flex:none;width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center}
 .home-walks--curated .story-card-actions .favorite-button{border-color:transparent;background:none}
-.story-card-link:hover,.story-back:hover,.story-event-facts a:hover,.story-stop-link:hover{text-decoration:underline;text-underline-offset:.18em}
+.story-card-link:hover,.story-event-facts a:hover,.story-stop-link:hover{text-decoration:underline;text-underline-offset:.18em}
 .story-empty{border-block:1px solid var(--line);padding:24px 4px;font-size:16px;color:var(--muted)}
 @media(hover:hover){
  .story-card:hover{transform:translateY(-4px)}
@@ -154,7 +154,10 @@
  .story-card:hover,.story-card:hover .story-card-image .image-slot{transform:none}
 }
 .story-details{max-width:1012px;margin:auto;padding:clamp(18px,2.5vw,36px) clamp(18px,4vw,56px) 76px;font-size:17px}
-.story-back{display:inline-flex;align-items:center;min-height:44px;color:#674479;font-size:16px;font-weight:650;margin-bottom:12px}
+.story-back.button,.story-start.button{min-height:49px;padding-inline:19px;font-size:16px;font-weight:700}
+.story-back.button.secondary{gap:10px;margin-bottom:16px;background:#fff;color:#674479;border-color:#ded4e2;box-shadow:0 1px 3px #442c4410}
+.story-back.button.secondary:hover{background:#f7f0fa;border-color:#bfa9c8}
+.story-back svg{flex:none;width:19px;height:19px}
 .story-title{margin-bottom:24px}
 .story-detail-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}
 .story-title h1{max-width:33ch;font-size:clamp(36px,4.45vw,58px);line-height:1.07;text-wrap:balance;overflow-wrap:anywhere}
@@ -213,7 +216,7 @@ body:has(.story-lightbox[open]){overflow:hidden}
 .story-detail-stats dd{margin:4px 0 0;color:var(--ink);font-size:clamp(18px,2vw,22px);line-height:1.22;font-weight:700}
 .story-detail-actions{display:flex;align-items:center;justify-content:flex-end;gap:11px}
 .story-detail-actions .favorite-button{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;flex:none}
-.story-start.button{min-height:49px;padding-inline:19px;background:#76518b;color:white;font-size:16px;font-weight:700}
+.story-start.button{background:#76518b;color:white}
 .story-start.button:hover{background:#634175}
 .story-start.button[hidden],.story-event-facts>div[hidden],.story-close [hidden]{display:none}
 

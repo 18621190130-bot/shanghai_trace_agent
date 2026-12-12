@@ -148,6 +148,9 @@ def test_shared_task_preview_and_timed_anchor_with_no_map_refetch(tmp_path, monk
         started = client.post("/api/mine/shanghai-now/" + GUILIN, json={})
         assert started.status_code == 200
         task = started.json()
+        story = task["published_walk"]
+        assert story["slots"][0] == story["availability"]["next_slot"]
+        assert story["home_calendar"]["days"][SATURDAY.date().isoformat()]
         route = task["versions"][0]
         assert [leg["kind"] for leg in route["validation"]["legs"]] == ["connector", "segment", "connector", "connector"]
         assert route["validation"]["distance_m"] == 1506

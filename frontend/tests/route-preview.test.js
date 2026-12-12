@@ -6,6 +6,7 @@ import {fitRouteViewport,routeFitPoints} from '../map-fit.js';
 import {project} from '../lib.js';
 import {generationView} from '../generation-view.js';
 import {translator} from '../i18n.js';
+import {previewDepartureNotice} from '../route-preview.js';
 
 const names=['Plan for me','Places in mind','Make it mine'];
 const modes=['plan_for_me','places_in_mind','make_it_mine'];
@@ -47,6 +48,53 @@ test('pending changes update the actual preview sequence and stats, but do not e
  assert.match(html,/300 m/);assert.match(html,/data-mine="confirm" data-id="p"/);
  assert.match(html,/data-mine="discard-preview"/);assert.doesNotMatch(html,/data-mine="start"/);
  assert.match(html,/saved route is unchanged until confirmed/);
+});
+
+test('Shanghai Now warns about opening and closing conflicts using verified Shanghai departure windows',()=>{
+ const date='2026-12-12',tomorrow='2026-12-13';
+ const slot={date,start_earliest:'11:40',start_latest:'17:45',event_opens:'12:00',event_closes:'18:00'};
+ const next={...slot,date:tomorrow,suggested_start:'13:30'};
+ const story={theme:'festival',availability:{activity_from:date,activity_through:tomorrow,next_slot:slot},
+  slots:[slot,next],home_calendar:{days:{[date]:[['12:00','18:00']],[tomorrow]:[['12:00','18:00']]}}};
+ const notice=(at,walk=story)=>previewDepartureNotice(walk,new Date(at),(_,en)=>en);
+ assert.equal(notice(date+'T03:00:00Z'),'The event opens at 12:00. Try leaving at 11:40.');
+ assert.equal(notice(date+'T03:50:00Z'),'');
+ assert.equal(notice(date+'T09:40:00Z'),'The event closes at 18:00. Try to leave by 17:45.');
+ assert.equal(notice(date+'T09:20:00Z',{...story,slots:[{...slot,start_latest:'17:28',event_last_entry:'17:45'},next]}),
+  'Last entry is at 17:45. Try to leave by 17:28.');
+ assert.match(notice(date+'T09:52:00Z',{...story,slots:[next]}),/leaving now won’t give you enough time.*13:30 on Dec 13/i);
+ assert.match(notice(date+'T10:10:00Z'),/miss today’s event window.*13:30 on Dec 13/);
+ assert.match(notice(date+'T06:00:00Z',{...story,slots:[next],home_calendar:{days:{[date]:[]}}}),/closed today.*Dec 13/);
+ assert.match(notice('2026-12-11T09:00:00Z'),/hasn’t started yet.*Dec 12/);
+ assert.match(notice(date+'T06:00:00Z',{...story,availability:{...story.availability,evidence_expires_at:date+'T05:00:00Z'}}),
+  /Check the latest opening hours/);
+ const session={...story,slots:[{...slot,start_earliest:'11:40',start_latest:'11:40'}],
+  home_calendar:{...story.home_calendar,session_start:date+'T12:00:00+08:00'}};
+ assert.match(notice(date+'T03:39:50Z',session),/Try leaving at 11:40/);
+ assert.equal(notice(date+'T03:40:15Z',session),'');
+});
+
+test('Shanghai Now advisories leave route confirmation available and skip detached or pending routes',()=>{
+ const s=task('make_it_mine');
+ s.published_walk={node_id:'b',theme:'seasonal',availability:{next_slot:{date:'2026-12-12',start_earliest:'13:31',start_latest:'15:36'}}};
+ const c={task:s,state:{screen:'preview',lang:'zh',data:{pois:[]}}};
+ assert.match(mineView(c),/data-preview-time-note role="status"><\/p>/);
+ assert.match(mineView(c),/data-mine="start"/);
+ assert.doesNotMatch(mineView(c),/published-walk-note/);
+ // Existing drafts carry only one slot. Its earliest departure may have been rounded up by the server.
+ const now=new Date('2026-12-12T13:30:15+08:00');
+ assert.equal(previewDepartureNotice(s.published_walk,now,(zh)=>zh),'');
+ assert.match(previewDepartureNotice(s.published_walk,new Date('2026-12-12T16:00:00+08:00'),(zh)=>zh),/先前核验的出发时段已过/);
+ s.assistant_proposal='p';
+ s.proposals.p={id:'p',stops:[s.original[0]],validation:{passed:true,legs:[]}};
+ assert.doesNotMatch(mineView(c),/data-preview-time-note/);
+ assert.match(mineView(c),/移除锚点后/);
+ s.published_walk.theme_detached=true;
+ s.assistant_proposal=null;
+ s.proposals={};
+ assert.doesNotMatch(mineView(c),/data-preview-time-note/);
+ assert.equal(previewDepartureNotice(s.published_walk,new Date('2026-12-12T18:00:00+08:00'),(zh)=>zh),'');
+ assert.match(mineView(c),/data-mine="start"/);
 });
 
 test('route fit uses complete geometry instead of only node pins and clamps distant routes',()=>{

@@ -49,6 +49,7 @@ navigation.startReady=()=>walkLocation.ready()&&(!mine.classic||mine.classicSync
 const walkVoice=new WalkVoice();
 const mine=new MineController({state,render,t,navigate,placePhoto:photo});
 Object.assign(mine,{
+ shanghaiClock:()=>shanghaiClock(),
  classicMap:()=>({userLocation:state.userLocation,heading:navigation.heading(),guidance:navigation.guidance,onLocate:locate}),
  classicStart:()=>navigation.panel(),
  walkWeather:()=>weatherContext(mine.weatherData?.id===mine.task?.id?mine.weatherData.data:state.reality?.weather,mine.weatherLoading===mine.task?.id),

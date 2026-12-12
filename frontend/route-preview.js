@@ -1,4 +1,5 @@
 import {escapeHTML as e,minutes} from './lib.js';
+import {shanghaiToday,timeOfDayMinutes} from './home-availability.js';
 
 const modes={plan_for_me:['为我规划','Plan for me'],places_in_mind:['心有所往','Places in mind'],make_it_mine:['我的攻略','Make it mine']};
 
@@ -8,6 +9,79 @@ export function previewProposal(s){
  return proposals[s?.assistant_proposal]||Object.values(proposals).at(-1)||null;
 }
 export function previewVersion(s){return previewProposal(s)||s?.versions?.find(v=>v.id===s.active_version)||null;}
+
+const DEPARTURE_REMINDER_MINUTES=30;
+
+export function previewDepartureNotice(story,now,L){
+ const availability=story?.availability;
+ if(!availability||story.theme_detached)return '';
+
+ const today=shanghaiToday(now),seasonal=story.theme==='seasonal';
+ if(availability.status==='cancelled')return L('这场活动已取消。','The event has been cancelled.');
+ if(availability.reason==='activity_ended'||today.date>availability.activity_through){
+  return seasonal?L('建议观赏窗口已结束。','The suggested viewing window has ended.'):L('这场活动已结束。','The event has ended.');
+ }
+ if(availability.reason==='evidence_expired'||today.timestamp>=Date.parse(availability.evidence_expires_at)){
+  return L('开放安排需要复核，出发前请确认现场信息。','Check the latest opening hours before heading out.');
+ }
+
+ // Open-ended windows round up from the clock. A fixed session uses its scheduled minute.
+ const timed=Boolean(story.home_calendar?.session_start);
+ const minute=today.minute+Number(!timed&&today.timestamp%60000!==0);
+ const slots=story.slots||(availability.next_slot?[availability.next_slot]:[]);
+ const later=slots.filter(slot=>slot.date>today.date||slot.date===today.date&&timeOfDayMinutes(slot.start_latest)>=minute);
+ const current=later.find(slot=>slot.date===today.date&&timeOfDayMinutes(slot.start_earliest)<=minute);
+ if(current){
+  const leaveBy=current.start_latest,cutoff=current.event_last_entry||current.event_closes;
+  if(!cutoff||timeOfDayMinutes(cutoff)-today.minute>DEPARTURE_REMINDER_MINUTES)return '';
+  if(seasonal)return L('建议最晚 '+leaveBy+' 出发，给观赏留出时间。','Try to leave by '+leaveBy+' to make the viewing window.');
+  if(current.event_last_entry&&cutoff!==current.event_closes){
+   return L('活动 '+cutoff+' 停止入场，建议最晚 '+leaveBy+' 出发。','Last entry is at '+cutoff+'. Try to leave by '+leaveBy+'.');
+  }
+  return L('活动 '+cutoff+' 闭场，建议最晚 '+leaveBy+' 出发。','The event closes at '+cutoff+'. Try to leave by '+leaveBy+'.');
+ }
+
+ const next=later.sort((a,b)=>a.date.localeCompare(b.date)||a.start_earliest.localeCompare(b.start_earliest))[0];
+ let suggestion='';
+ if(next?.date===today.date){
+  suggestion=L('建议 '+next.start_earliest+' 出发。','Try leaving at '+next.start_earliest+'.');
+ }else if(next){
+  const date=new Intl.DateTimeFormat(L('zh-CN','en'),{month:'short',day:'numeric',timeZone:'Asia/Shanghai'})
+   .format(new Date(next.date+'T00:00:00+08:00'));
+  const start=next.suggested_start||next.start_earliest;
+  suggestion=L('可考虑 '+date+' '+start+' 出发。','Try leaving at '+start+' on '+date+'.');
+ }
+ const advise=message=>suggestion?message+' '+suggestion:message;
+
+ if(today.date<availability.activity_from){
+  return advise(seasonal?L('建议观赏窗口还没开始。','The suggested viewing window hasn’t started yet.'):
+   L('活动还未开始。','The event hasn’t started yet.'));
+ }
+ if(next?.date===today.date){
+  if(!seasonal&&next.event_opens&&today.minute<timeOfDayMinutes(next.event_opens)){
+   return advise(L('活动将在 '+next.event_opens+' 开放。','The event opens at '+next.event_opens+'.'));
+  }
+  return advise(L('现在出发早于可体验的时段。','Leaving now would be too early for this experience.'));
+ }
+ const hours=story.home_calendar?.days?.[today.date];
+ if(hours?.length===0)return advise(L('看点今天不开放。','The main stop is closed today.'));
+ if(hours?.length){
+  const closing=hours.find(([opens,closes])=>{
+   const remaining=timeOfDayMinutes(closes)-today.minute;
+   return timeOfDayMinutes(opens)<=today.minute&&remaining>0&&remaining<=DEPARTURE_REMINDER_MINUTES;
+  })?.[1];
+  if(!seasonal&&closing){
+   return advise(L('活动 '+closing+' 闭场，现在出发来不及体验。','The event closes at '+closing+'. Leaving now won’t give you enough time.'));
+  }
+  return advise(seasonal?L('今天已没有合适的出发时段。','There’s no suitable departure for today’s viewing window.'):
+   L('现在出发，预计赶不上今天的活动体验时段。','Leaving now would likely miss today’s event window.'));
+ }
+ if(next||story.slots?.length||availability.reason==='no_verified_dates'){
+  return advise(L('当前没有合适的出发时段。','There’s no suitable departure right now.'));
+ }
+ if(availability.next_slot)return L('先前核验的出发时段已过，出发前请确认开放安排。','The previously verified departure has passed. Check opening hours before heading out.');
+ return '';
+}
 
 function nodeIcon(kind){
  const path=kind==='segment'?'<path d="M5 15l4-9 6 8 4-5"/><circle cx="5" cy="15" r="1.4"/><circle cx="19" cy="9" r="1.4"/>':
@@ -44,12 +118,12 @@ export function routePreview({c,s,L,name,btn,t,stops,pending,checks,stats,notice
  const begin=s.mine_status==='ready'&&s.active_version&&!pending&&!s.extraction_review?btn('确认路线并继续','Confirm route & continue','start','',true):'';
  const back=story||s.curated_walk_id?btn('返回路线详情','Back to walk details','back-walk-details'):mode==='make_it_mine'?btn('导入新攻略','Import a new guide','new'):btn('返回规划','Back to planning','back-planning');
  const estimate=checks?.legs?.some(x=>x.status==='estimate');
- const slot=story?.availability?.next_slot;
- const storyNote=anchorRemoved||story?.theme_detached?L('移除锚点后，路线将失去原来的主题体验。','Removing the anchor takes this walk away from its original theme.'):
-  slot?`${L('核验出发时段','Verified departure')} · ${slot.date} · ${slot.start_earliest}–${slot.start_latest}`:'';
+ const storyNote=anchorRemoved||story?.theme_detached?L('移除锚点后，路线将失去原来的主题体验。','Removing the anchor takes this walk away from its original theme.'):'';
+ const showTiming=story&&!story.theme_detached&&!pending;
  return `<main id="main" class="mine-page mine-has-route route-preview-page"><header class="mine-heading preview-heading"><h1>${L('路线预览','Route Preview')}</h1></header><section class="preview-summary" aria-label="${L('路线概览','Route overview')}">${modebar}${routeTimeline({s,stops,L,name,selected:c.selected})}</section>
  <p class="mine-message" role="status">${e(c.message||'')}</p>
  ${storyNote?`<p class="published-walk-note" role="status">${e(storyNote)}</p>`:''}
+ ${showTiming?'<p class="mine-message mine-warning preview-time-note" data-preview-time-note role="status"></p>':''}
  <section class="workspace mine-workspace preview-workspace"><div class="mine-map-shell"><div id="mine-map"></div></div><aside class="itinerary-panel mine-panel" aria-label="${L('路线设置','Route settings')}"><div class="sheet-handle" tabindex="0" role="slider" aria-label="${L('面板高度','Panel height')}"></div><div class="mine-panel-body">${stats}${Number.isFinite(checks?.total_minutes)?`<p class="small">${L('含停留预计','Including stops')} · ${e(minutes(checks.total_minutes,t))}</p>`:''}${estimate?`<p class="small mine-warning">${L('部分步行路径为估算，尚未取得实际路线。','Some walking legs are estimates; actual routes are not verified.')}</p>`:''}${ai?`<p class="preview-change-note" role="status">${L('正在预览 AI 调整，确认前原路线保持不变。','Previewing AI changes. Your saved route is unchanged until confirmed.')}</p>`:''}${notice}${stops.filter(x=>s.nodes[x.node_id].status!=='verified').map(x=>resolve(s.nodes[x.node_id])).join('')}
  ${s.extraction_review?btn('查看识别文字','Show extracted text','ocr-view')+btn('已核对识别文字','Confirm extracted text','ocr'):''}
  ${adjustment({c,s,L,name,btn,t})}${explorationInterests({s,L,interests})}${previewDetails}<div class="mine-start preview-actions"><button type="button" class="preview-interest-jump text-link" data-mine="preview-interests">${L('沿途探索兴趣设置','Discovery preferences')} · ${s.preferences.include?.length||0} ${L('项已选','selected')}</button>${confirm}${ai?btn('放弃本次调整','Discard change','discard-preview'):''}${begin}${back}</div>${debug}</div></aside></section></main>`;
