@@ -153,7 +153,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
    });
    if(mode==='plan_for_me'){
     await page.goto(base+'/#home');
-    for(const width of [1440,440,320]){
+    for(const width of [1440,440,430,390,375,320]){
      await page.setViewportSize({width,height:900});
      const actions=page.locator(width>760?'.hero-actions':'.journal-actions');
      await actions.waitFor();
@@ -209,7 +209,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
     const heading=await page.locator('.preview-heading').boundingBox(),workspace=await page.locator('.preview-workspace').boundingBox();
     assert.ok(Math.abs(heading.x-workspace.x)<2,'Heading and workspace must share the left edge');
    };
-   for(const width of [1440,440,320]){
+   for(const width of [1440,440,430,390,375,320]){
     await page.setViewportSize({width,height:980});await align();await fit();
     const font=selector=>page.locator(selector).first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     assert.ok(await font('.preview-node-title')>=16);
@@ -219,12 +219,20 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8'
     assert.ok(await font('.preview-toggle-main')>await font('.preview-interests .mine-chips label'));
     const rail=page.locator('[data-preview-timeline]');
     if(await rail.evaluate(el=>el.scrollWidth>el.clientWidth+1)){
+     await rail.evaluate(el=>{el.scrollLeft=0;el.dispatchEvent(new Event('scroll'));});
+     assert.ok(await page.locator('[data-preview-scroll="-1"]').isHidden());
      await page.locator('[data-preview-scroll="1"]').click();await page.waitForFunction(()=>document.querySelector('[data-preview-timeline]').scrollLeft>0);
     }
     await page.screenshot({path:path.join(process.env.PREVIEW_SCREENSHOTS,mode+'-'+width+'.png'),fullPage:true});
    }
-   await page.locator('[data-mine=preview-interests]').click();await page.waitForFunction(()=>document.querySelector('.preview-workspace').dataset.sheet==='88');
-   await page.locator('.sheet-handle').press('ArrowDown');
+   assert.equal(await page.locator('.sheet-handle').count(),0);
+   await page.locator('.preview-expand').click();assert.ok(await page.locator('.mine-map-shell.is-full').isVisible());
+   await page.locator('.preview-expand').click();
+   await page.locator('.preview-interests').scrollIntoViewIfNeeded();
+   assert.ok(await page.locator('#mine-adjust').isVisible());
+   await page.reload();await page.locator('#mine-adjust').waitFor();
+   assert.ok(await page.locator('.preview-actions').evaluate(el=>getComputedStyle(el).position==='fixed'));
+   await page.locator('#route-preview-adjust summary').click();
    await page.setViewportSize({width:1440,height:980});
    await page.locator('[data-preview-stop]').nth(1).click();
    assert.equal(await page.locator('[data-preview-stop]').nth(1).getAttribute('aria-pressed'),'true');

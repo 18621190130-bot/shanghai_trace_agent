@@ -11,7 +11,7 @@ from research.mine_service import MineLab
 from research.lab_service import Store
 from research.lab_import import Importer
 from research.lab_domain import evidence,add_mention,update_node,active_stops
-from research.mine_walk import project,geometry,update_progress,business_time
+from research.mine_walk import project,geometry,update_progress,business_time,next_stop_distance
 from tests.test_mine_verification import World
 
 def seed(lab,owner='test'):
@@ -70,6 +70,26 @@ class WalkTests(unittest.TestCase):
         self.assertEqual(s['arrival_records'][0]['node_id'],first)
         self.assertEqual(s['arrival_records'][0]['source'],'gps')
 
+    def test_next_stop_uses_only_fresh_verified_path(self):
+        s=self.s
+        s['mine_status']='walking'
+        s['position']={'location':{'lat':31.2,'lng':121.4,'coordinate_system':'GCJ02'},'accuracy':8}
+        update_progress(s)
+        start=next_stop_distance(s)
+        self.assertGreater(start,900)
+        s['position']['location']['lng']+=.002
+        s['route_fix']['at']-=130
+        update_progress(s)
+        self.assertAlmostEqual(next_stop_distance(s),start*.8,delta=2)
+        s['position']['at']='2020-01-01T10:00:00+08:00'
+        self.assertIsNone(next_stop_distance(s))
+        del s['position']['at']
+        s['position']['location']['lat']+=.002
+        self.assertIsNone(next_stop_distance(s))
+        s['position']['location']['lat']-=.002
+        s['versions'][-1]['validation']['legs'][0]['status']='estimate'
+        self.assertIsNone(next_stop_distance(s))
+
     def test_bad_gps_no_progress(self):
         self.s['mine_status']='walking';self.s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':100};update_progress(self.s);self.assertEqual(self.s['spine_progress_m'],0)
 
@@ -92,6 +112,7 @@ class WalkTests(unittest.TestCase):
             s['position']={'location':route_point(line,metres),'accuracy':8}
             update_progress(s)
         sample(0,1);sample(10,7)
+        self.assertAlmostEqual(next_stop_distance(s),end_at-10,delta=1)
         for metres in range(50,round(end_at),45):sample(metres,25)
         self.assertNotIn(nid,s['progress'])
         sample(end_at+12,40)
@@ -100,7 +121,14 @@ class WalkTests(unittest.TestCase):
         s=self.s;s['position']={'location':{'lat':31.2,'lng':121.405,'coordinate_system':'GCJ02'},'accuracy':8};before=active_stops(s)
         e=evidence(s,'支线店铺');n=add_mention(s,'支线店铺','point',e,'支线店铺');n['spatial']={'entry':{'lat':31.205,'lng':121.405,'coordinate_system':'GCJ02'},'entry_basis':'synthetic_fixture'};update_node(s,n,'verified')
         self.lab.dispatch(s,'branch',{'node_id':n['node_id']});self.assertEqual(active_stops(s),before);self.assertIsNotNone(s['branch']['reentry'])
-        self.lab.dispatch(s,'return',{});self.assertEqual(s['branch']['phase'],'returning');self.lab.dispatch(s,'cancel_branch',{});self.assertEqual(active_stops(s),before)
+        s['mine_status']='walking'
+        self.assertGreater(next_stop_distance(s),500)
+        s['position']['location']=n['spatial']['entry']
+        self.lab.dispatch(s,'return',{})
+        self.assertEqual(s['branch']['phase'],'returning')
+        self.assertGreater(next_stop_distance(s),500)
+        self.lab.dispatch(s,'cancel_branch',{})
+        self.assertEqual(active_stops(s),before)
 
     def test_classic_discovery_rechecks_path_after_passing_and_feedback_is_idempotent(self):
         base=self.s

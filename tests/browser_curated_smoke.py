@@ -170,12 +170,36 @@ const assert=require('node:assert/strict');
    await startNow.first().click();
    const timing=page.locator('[data-preview-time-note]');
    await timing.waitFor();
+   if(width===390){
+    await page.waitForTimeout(350);
+    await page.screenshot({path:'.runtime/mobile-preview-route.png'});
+    const timeline=page.locator('[data-preview-timeline]');
+    await timeline.evaluate(el=>el.scrollLeft=el.scrollWidth);
+    await page.locator('[data-preview-scroll="-1"]').waitFor();
+    assert.ok(await page.locator('[data-preview-scroll="1"]').isHidden());
+    await page.locator('#mine-adjust').scrollIntoViewIfNeeded();
+    await page.screenshot({path:'.runtime/mobile-personalize.png'});
+   }
    assert.match(await timing.innerText(),/today’s viewing window.*13:30 on Dec 13/);
    assert.equal(await page.locator('.route-preview-page .published-walk-note').count(),0);
    assert.equal(await page.locator('.site-footer').count(),0);
    await page.locator('[data-mine=start]').click();
    await page.waitForSelector('.smart-start');
    assert.equal(new URL(page.url()).hash,'#route');
+   if(width<761){
+    await page.waitForTimeout(350);
+    if(width===390)await page.screenshot({path:'.runtime/mobile-smart.png'});
+    await page.locator('[data-mine=panel-list]').click();
+    await page.locator('.itinerary-list').waitFor();
+    if(width===390)await page.screenshot({path:'.runtime/mobile-stops.png'});
+    await page.locator('[data-mine=panel-close]').click();
+    await page.goto(base+'/#me');await page.locator('.account-task').waitFor();
+    assert.ok(await page.locator('.account-task .account-current-copy').evaluate(el=>el.clientWidth>innerWidth*.48));
+    if(width===390)await page.screenshot({path:'.runtime/mobile-my.png'});
+    await page.locator('[data-action=account-open-current]').click();
+    await page.waitForSelector('.smart-start');
+    assert.equal(await page.locator('.mate-welcome').count(),0);
+   }
    assert.equal(await page.locator('.itinerary-stop').count(),4);
    assert.equal(await page.locator('.itinerary-stop .stop-thumbnail img').count(),3);
    assert.equal(await page.locator('.itinerary-stop').nth(1).locator('.stop-thumbnail').count(),0);

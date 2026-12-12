@@ -51,7 +51,7 @@ class Reply:
 
 SCRIPT=r'''
 const {chromium}=require('./research/node_modules/playwright');const assert=require('node:assert/strict');
-(async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+(async()=>{const browser=await chromium.launch({channel:process.env.PREVIEW_BROWSER||'msedge',headless:true});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
 await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.locator('[data-action="mode"][data-value="make_it_mine"]').click();await page.locator('.mine-page').waitFor();
 await page.locator('[data-action="mode"][data-value="places_in_mind"]').click();await page.locator('#setup-form').waitFor();await page.locator('[data-action="mode"][data-value="plan_for_me"]').click();assert.equal(await page.locator('#setup-form').count(),1);
 for(const lang of ['en','zh']){
@@ -124,10 +124,17 @@ await divider.focus();await divider.press('Home');assert.equal(await divider.get
 await divider.press('ArrowRight');assert.equal(await divider.getAttribute('aria-valuenow'),'27');
 await page.setViewportSize({width:390,height:844});
 assert.equal(await divider.isVisible(),false);
-assert.equal(await page.locator('.sheet-handle').isVisible(),true);
+assert.ok(await page.locator('.walk-tools').isVisible());
 await page.screenshot({path:'.runtime/research/your-walk-imported-mobile.png'});
+await page.locator('a[href="#me"]').click();
+await page.locator('.account-task').waitFor();
+assert.equal(await page.locator('.account-task .account-current-cover').count(),0);
+assert.ok(await page.locator('.account-task .account-current-copy').evaluate(el=>el.clientWidth>innerWidth*.72));
+await page.screenshot({path:'.runtime/mobile-my-no-photo.png'});
+await page.locator('[data-action=account-open-current]').click();
+await page.locator('.smart-start').waitFor();
 const mobileLauncher=await mapShell.locator('.mine-chat-launcher').boundingBox(),mobileControls=await mapShell.locator('.map-controls').boundingBox();
-assert.ok(mobileLauncher.x+mobileLauncher.width<mobileControls.x);
+assert.ok(mobileLauncher.y+mobileLauncher.height<=mobileControls.y);
 assert.equal(await mapShell.locator('.walk-arrival-overlay,.map-arrival-history,.arrived-history').count(),0);
 
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -203,7 +210,14 @@ let passed=false;
 await page.route(simUrl,r=>r.fulfill({json:{...forced,revision:unchanged.revision+(passed?20:10),
  recommendations:[passed?{...item,off_route:{reason:'passed_departure_after_consistent_fixes',extra_minutes:5}}:item,other],
  discovery_log:{[item.node_id]:{node_id:item.node_id,status:'shown'},[secondId]:{node_id:secondId,status:'shown'}}}}));
+await page.setViewportSize({width:390,height:770});
 await card.waitFor();assert.equal(await card.locator('[data-discovery-member]').count(),2);
+await page.locator('.discovery-peek').waitFor();
+await page.screenshot({path:'.runtime/mobile-discovery.png'});
+await page.locator('.discovery-peek').click();
+await page.locator('.panel-discover .discovery-heading').waitFor();
+await page.locator('[data-mine=panel-close]').click();
+await page.setViewportSize({width:1440,height:1000});
 await card.locator('[data-mine=discovery-next]').click();
 await page.waitForFunction(()=>document.querySelector('[data-discovery-index]')?.textContent==='2 / 2');
 assert.ok(await page.locator('[data-marker="'+secondId+'"].selected').count());
@@ -224,7 +238,10 @@ await page.unroute(simUrl);await page.unroute('**/api/mine/tasks/'+simId+'/expos
 const original=await page.evaluate(async id=>(await fetch('/api/mine/tasks/'+id)).json(),tid);assert.equal(original.clock.mode,'real');assert.equal(original.position.mode,'gps');
 await page.reload();await page.locator('#mine-map').waitFor();assert.equal(await page.locator('.arrival-card,[data-action=nav-demo],[data-action=settings]').count(),0);await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.reload();await page.locator('[data-action=mode][data-value=make_it_mine]').click();await page.locator('#mine-share').waitFor();assert.equal(await page.locator('#mine-share').inputValue(),'');
 await page.goto(process.env.MINE_TEST_URL+'/#route');await page.locator('#mine-map').waitFor();assert.equal(await page.locator('#mine-share').count(),0);
-if(await page.locator('[data-mine=real]').count())await page.locator('[data-mine=real]').click();
+if(await page.locator('[data-mine=real]').count()){
+ if(!await page.locator('[data-mine=real]').isVisible())await page.locator('.mine-debug summary').click();
+ await page.locator('[data-mine=real]').click();
+}
 await page.locator('[data-mine=end]').click();await page.locator('.settlement-page a[href="#me"]').waitFor();
 assert.equal(await page.locator('.settlement-metrics section').count(),3);
 for(const width of [1440,440,320]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
@@ -261,7 +278,7 @@ for(const [mode,intent] of [
  await page.locator('#mine-play').click();
  await page.waitForFunction(()=>Number(document.querySelector('#mine-simulator progress').value)>5);
  assert.ok(await page.locator('.mine-findings').count());
- assert.match(await page.locator('.route-metrics').innerText(),/已完成节点|Stops completed/);
+ assert.match(await page.locator('.route-metrics').innerText(),/距下一站|To next stop/);
  await page.locator('[data-mine=end]').click();await page.locator('.settlement-page').waitFor();
  await page.reload();await page.locator('.settlement-page').waitFor();
  const simEnd=await page.evaluate(async()=>(await(await fetch('/api/bootstrap')).json()));

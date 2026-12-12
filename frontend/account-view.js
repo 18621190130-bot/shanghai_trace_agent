@@ -1,6 +1,6 @@
 import {escapeHTML as e,poiName} from './lib.js';
 import {icon,imageSlot} from './components.js';
-import {resolvePoiImage} from './poi-images.js';
+import {resolvePoiImage,safePoiImageUrl} from './poi-images.js';
 
 
 
@@ -12,6 +12,22 @@ export function favoriteButton(state,kind,target,{compact=false}={}){
 
 export function accountView(state){
  const a=state.account||{},zh=state.lang==='zh',txt=(en,cn)=>zh?cn:en,auth=state.auth||{};
+ function currentTaskCard(){
+  const version=mine.versions?.find(v=>v.id===mine.active_version);
+  const nodes=(version?.stops||[]).map(stop=>mine.nodes[stop.node_id]).filter(Boolean);
+  const label=n=>zh?n.name:n.attributes?.official_name_en?.value||n.name;
+  const title=mine.published_walk?.title?.[state.lang]||[...new Set([nodes[0],nodes.at(-1)])].filter(Boolean).map(label).join(' → ');
+  const cover=nodes.map(n=>safePoiImageUrl(n.attributes?.photo?.value,'AMAP')||
+   (n.core_poi_id&&resolvePoiImage(n.core_poi_id,{manifest:state.imageManifest,curated:state.content?.pois,lang:state.lang}).src)).find(Boolean);
+  const done=version?.stops.filter(stop=>mine.progress?.includes(stop.node_id)).length||0;
+  const ready=mine.mine_status==='ready',metres=version?.validation?.distance_m;
+  return `<article class="account-current-card account-task">
+   ${cover?`<div class="account-current-cover image-slot"><img src="${e(cover)}" alt="" referrerpolicy="no-referrer"></div>`:''}
+   <div class="account-current-copy"><span class="account-status">${ready?txt('Ready to walk','待出发'):txt('In progress','进行中')}</span>
+   <h3>${e(title)}</h3><p>${done} / ${nodes.length} ${txt('stops','站')}${Number.isFinite(metres)?' · '+(metres/1000).toFixed(1)+' km':''}</p>
+   <progress max="${nodes.length||1}" value="${done}"></progress>
+   <a href="#route" class="button primary" data-action="account-open-current">${ready?txt('Open walk','查看漫游'):txt('Continue walk','继续漫游')}${icon('arrow')}</a></div></article>`;
+ }
  const user=a.user,profile=user||a.guest_profile||{},draft={...profile,...state.profileDraft};
  const name=id=>poiName(state.data.pois.find(p=>p.id===id),state.lang)||id;
  const walks=state.curated||[],history=a.history||[],favorites=a.favorites||[];
@@ -24,7 +40,10 @@ export function accountView(state){
  const imported=state.mineHistory||[];
  const mine=state.mineCurrent,showMine=mine&&['ready','walking'].includes(mine.mine_status)&&!current;
  const previous=history.filter(row=>row.id!==current?.id),activeTab=state.accountTab||'routes';
- const title=row=>walks.find(w=>w.id===row.curated_id)?.title[state.lang]||(row.route_names?.map(x=>x[state.lang])||row.stops.map(name)).slice(0,3).join(' → ');
+ const title=row=>{
+  const names=row.route_names?.map(x=>x[state.lang])||row.stops.map(name);
+  return walks.find(w=>w.id===row.curated_id)?.title[state.lang]||[...new Set([names[0],names.at(-1)])].filter(Boolean).join(' → ');
+ };
  const status=value=>({PLANNED:txt('Ready to walk','待出发'),ACTIVE:txt('In progress','进行中'),COMPLETED:txt('Completed','已完成'),ABANDONED:txt('Ended','已结束'),CANCELLED:txt('Cancelled','已取消')})[value]||value;
  const picture=(id,cls='account-thumb',cover=null)=>{
   const poi=state.data.pois.find(p=>p.id===id);
@@ -85,7 +104,7 @@ export function accountView(state){
  </section>
  <section class="account-current account-section" aria-labelledby="account-current-title">
   ${heading('route',`<span id="account-current-title">${txt('Current walk','当前路线')}</span>`,txt('Saved automatically','自动保存'))}
-  ${showMine?`<article class="account-current-card"><div class="account-current-copy"><span class="account-status">${mine.mine_status==='ready'?txt('Ready to walk','待出发'):txt('In progress','进行中')}</span><h3>${(mine.versions.find(v=>v.id===mine.active_version)?.stops||[]).map(x=>e(mine.nodes[x.node_id].name)).join(' → ')}</h3><a href="#route" class="button primary" data-action="account-open-current">${txt('Open walk','查看漫游')}</a></div></article>`:current?`<article class="account-current-card account-walk">${picture(current.stops[0],'account-current-cover',walks.find(w=>w.id===current.curated_id)?.cover)}<div class="account-current-copy"><span class="account-status">${e(status(current.status))}</span><h3>${e(title(current))}</h3><p>${current.stops.length} ${txt('stops','站')} <span>·</span> ${current.visited} ${txt('visited','已游览')}</p><div class="account-progress" aria-label="${current.visited}/${current.stops.length} ${txt('visited','已游览')}"><span style="width:${current.visited/current.stops.length*100}%"></span></div><div class="account-current-actions"><button class="button primary" data-action="account-restore" data-value="${e(current.id)}">${current.status==='ACTIVE'?txt('Continue walk','继续漫游'):txt('Open walk','查看路线')}${icon('arrow')}</button>${favoriteButton(state,'trip',current.id,{compact:true})}</div></div></article>`:empty(txt('Your next walk starts here','下一段漫游，从这里开始'),txt('Plan a route or choose a curated walk. We’ll save it for you.','规划一条路线，或选择一条精选路线，我们会自动为你保存。'),'#plan',txt('Plan a walk','规划路线'))}
+  ${showMine?currentTaskCard():current?`<article class="account-current-card account-walk">${picture(current.stops[0],'account-current-cover',walks.find(w=>w.id===current.curated_id)?.cover)}<div class="account-current-copy"><span class="account-status">${e(status(current.status))}</span><h3>${e(title(current))}</h3><p>${current.stops.length} ${txt('stops','站')} <span>·</span> ${current.visited} ${txt('visited','已游览')}</p><div class="account-progress" aria-label="${current.visited}/${current.stops.length} ${txt('visited','已游览')}"><span style="width:${current.visited/current.stops.length*100}%"></span></div><div class="account-current-actions"><button class="button primary" data-action="account-restore" data-value="${e(current.id)}">${current.status==='ACTIVE'?txt('Continue walk','继续漫游'):txt('Open walk','查看路线')}${icon('arrow')}</button>${favoriteButton(state,'trip',current.id,{compact:true})}</div></div></article>`:empty(txt('Your next walk starts here','下一段漫游，从这里开始'),txt('Plan a route or choose a curated walk. We’ll save it for you.','规划一条路线，或选择一条精选路线，我们会自动为你保存。'),'#plan',txt('Plan a walk','规划路线'))}
  </section>
  <div class="account-collections">
   <section class="account-section account-history">${heading('history',txt('Walk history','历史路线'),String(previous.length+imported.length))}<div class="account-history-list">${imported.map(recordCard).join('')+previous.map(rowCard).join('')||empty(txt('More streets, more stories','每一段路，都留下故事'),txt('Previous routes stay here when you start your next walk.','开始下一条路线后，之前生成的路线会留在这里。'))}</div></section>

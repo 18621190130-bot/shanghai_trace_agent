@@ -9,7 +9,7 @@ from .lab_maps import Maps,distance
 from .lab_domain import Strict,ROUTE_LIMITS,evidence,active_stops,pool_node,now
 from .mine_verification import AutoVerifier,initialize_mine
 from .providers import ROOT
-from .mine_walk import (update_progress,update_motion,business_time,geometry,record_walking,next_stop,
+from .mine_walk import (next_stop_distance,update_progress,update_motion,business_time,geometry,record_walking,next_stop,
                         usable_fix,project,sync_route_progress,reconcile_legacy_simulation)
 from .rolling_discovery import RollingWalkDiscovery,RollingConfig
 from .discovery_jobs import DiscoveryJobs
@@ -584,6 +584,7 @@ class MineLab(Lab):
 
 def public_task(s,debug=False):
     out=deepcopy(s)
+    out["distance_to_next_stop_m"]=next_stop_distance(s)
     preserve_records(out)
     if not debug:
         for key in ('walking_cache','trace','usage','evidence','last_snapshot','comparisons','lookahead','assistant_context','assistant_details','last_ranking','discovery_events','discovery_api_budget','discovery_jobs','gps_conversion_anchor'):out.pop(key,None)

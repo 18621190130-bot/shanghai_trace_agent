@@ -1,0 +1,210 @@
+/* Preview controls and walking companion shared with the desktop layout. */
+.preview-back .button::before { content:'←'; margin-right:7px; font-size:20px }
+.preview-heading .preview-back .button { background:transparent; color:#704889; padding:0; gap:2px; min-width:0; border:0; min-height:44px }
+.preview-timeline-wrap { position:relative }
+.preview-timeline { scrollbar-width:none }
+.preview-timeline-nav { position:absolute; inset:0; pointer-events:none; z-index:2 }
+.preview-timeline-nav button {
+ position:absolute; top:2px; width:44px; height:44px; border-radius:50%;
+ background:#ffffffed; box-shadow:0 3px 10px #3924471c; pointer-events:auto; font-size:26px
+}
+.preview-timeline-nav button:first-child { left:0 }
+.preview-timeline-nav button:last-child { right:0 }
+.preview-expand,.walk-tools,.walk-panel-bar,.discovery-peek,.peek-close,.exit-map { display:none }
+.mate-welcome {
+ position:absolute; z-index:30; bottom:142px; right:18px; width:min(302px,75%);
+ display:flex; align-items:start; border-radius:18px 3px 18px 18px; background:#fffdfb;
+ box-shadow:0 5px 28px #32203730; color:#372e3a
+}
+.mate-welcome button,.discovery-peek,.peek-close,.exit-map,.preview-expand {
+ border:0; font:inherit; cursor:pointer; background:none; color:#684180; min-width:44px; min-height:44px
+}
+.mate-welcome button:first-child { text-align:left; font-size:15px; line-height:1.45; padding:14px 0 14px 16px; color:inherit }
+.mate-welcome strong { display:block; color:#684180; margin-bottom:4px; font-size:17px }
+.mate-welcome button:last-child,.peek-close { font-size:23px }
+.fix-warning { position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:5; background:#fff9ec; color:#834a22; padding:6px 10px; font-size:14px; border-radius:10px }
+.account-current-card:not(:has(.account-current-cover)) { grid-template-columns:minmax(0,1fr) }
+.account-current-copy { min-width:0; overflow-wrap:anywhere }
+.account-current-copy .button { white-space:nowrap; overflow-wrap:normal }
+
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) {
+ .route-preview-page { padding-top:6px; padding-bottom:94px }
+ .preview-back .button { justify-content:flex-start }
+ .preview-heading .preview-back { display:flex; align-items:center }
+ .route-preview-page .preview-heading h1 { margin-bottom:10px }
+ .route-preview-page .mine-map-shell:not(.is-full) { outline:1px solid var(--line) }
+ .preview-workspace .mine-panel-body .preview-interests h2 { color:#382940; font-size:21px; line-height:1.25 }
+ .preview-workspace .mine-panel-body .small { line-height:1.5; font-size:15px }
+ .preview-workspace .preview-actions .primary { background:#75508b; color:white; border-color:transparent; border-radius:12px }
+ .preview-workspace .preview-actions .primary:disabled { opacity:.55 }
+ .preview-heading { display:block; margin:0 0 12px }
+ .route-preview-page .preview-heading h1 { font-size:clamp(30px,8vw,38px) }
+ .preview-time-note { font-size:15px; line-height:1.45; margin-block:10px }
+ .preview-timeline-stop { min-width:0; flex:0 0 50% }
+ .preview-node { padding-inline:5px }
+ .preview-node-title { white-space:normal; line-height:1.25; text-wrap:balance; overflow-wrap:anywhere }
+ .preview-node small { font-size:13px }
+ .route-preview-page .preview-workspace {
+  display:block; height:auto; min-height:0; overflow:visible; isolation:auto; border:0; border-radius:0
+ }
+ .preview-workspace .mine-map-shell { height:clamp(218px,37dvh,400px); border-radius:16px; overflow:hidden }
+ .preview-workspace .preview-expand,.walk-nav .exit-map {
+  display:grid; place-items:center; background:#fffdf9f7; box-shadow:0 2px 10px #27163624; position:absolute;
+  z-index:12; top:12px; left:12px; border-radius:24px; font-size:15px; font-weight:600; padding:0 13px
+ }
+ .preview-workspace .mine-map-shell.is-full {
+  position:fixed; inset:0; height:100dvh; z-index:900; border-radius:0
+ }
+ body:has(.mine-map-shell.is-full) { overflow:hidden }
+ .preview-workspace .mine-map-shell.is-full .preview-expand { top:calc(12px + env(safe-area-inset-top)) }
+ .preview-workspace .itinerary-panel.mine-panel {
+  position:static!important; height:auto; overflow:visible; border:0; border-radius:0; background:transparent; box-shadow:none
+ }
+ .preview-workspace .mine-panel-body { padding:12px 0 }
+ .preview-workspace .mine-panel-body .mine-metrics {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; gap:0; margin:6px 0; font-size:14px
+ }
+ .preview-workspace .mine-metrics span { display:block; background:transparent; padding:0 4px; line-height:1.35; border-radius:0 }
+ .preview-workspace .mine-metrics span+span { border-left:1px solid var(--line) }
+ .preview-workspace .mine-panel-body .mine-metrics b { display:block; font-size:clamp(19px,5.6vw,24px); white-space:nowrap }
+ .preview-workspace .mine-metrics+p.small { text-align:center; font-size:14px }
+ .preview-interests { border-top:1px solid var(--line); margin-top:20px; padding-top:16px }
+ .preview-interests .mine-chips { gap:7px }
+ .preview-interests .mine-chips label { padding:7px 11px; min-height:44px; font-size:15px }
+ .preview-interests .mine-chips input { width:18px; height:18px }
+ .preview-interests .mine-chips label:has(input:checked) { background:#efe4f4; border-color:#9768aa; color:#63397c }
+ .preview-workspace textarea { font-size:16px; scroll-margin-block:90px 160px }
+ .preview-workspace .preview-actions:not(:empty) {
+  position:fixed; inset:auto 0 var(--mobile-nav-height,62px); display:flex; padding:9px 16px;
+  background:#faf9f6f7; border-top:1px solid var(--line); z-index:22
+ }
+ .preview-actions .button { font-size:16px; min-height:48px }
+ .preview-workspace:has(textarea:focus,input[type=text]:focus) .preview-actions { visibility:hidden }
+
+ /* The map owns the space left above the natural height of the controls. */
+ body:has(.walk-nav.on-foot) { padding-bottom:0 }
+ body:has(.walk-nav.on-foot) :is(.workspace-header,.site-header) { display:none }
+ .workspace.walk-nav { display:grid; grid-template-columns:100%; grid-template-rows:minmax(0,1fr) auto; gap:0; padding:0 }
+ .workspace.walk-nav.on-foot { height:100dvh }
+ .workspace.walk-nav .map-panel { grid-row:1; position:relative; inset:auto; height:100%; min-height:0 }
+ .workspace.walk-nav .itinerary-panel {
+  grid-row:2; display:flex; flex-direction:column; height:auto; position:relative; padding:12px 16px 10px;
+  border-radius:0; box-shadow:0 -3px 18px #38243910; min-height:0; scroll-padding-top:64px; border:0
+ }
+ .walk-nav.panel-base .itinerary-panel { overflow:visible }
+ .walk-nav.before-walk.panel-base .itinerary-panel { max-height:65dvh; overflow-y:auto }
+ .walk-nav.on-foot .itinerary-panel { padding-bottom:calc(8px + env(safe-area-inset-bottom)) }
+ .walk-nav.panel-base .itinerary-panel>:is(.itinerary-title,.itinerary-list,.itinerary-foot),
+ .walk-nav.before-walk .route-heading,.walk-nav .smart-start .section-heading { display:none }
+ .walk-nav .walk-tools,.walk-nav .smart-origin-actions,.walk-nav .smart-arrival-actions { display:flex; gap:8px; align-items:center; margin:0 }
+ .walk-nav .walk-tools .button,.walk-nav .smart-start .button { min-height:44px; padding:7px 10px; font-size:15px; line-height:1.25; margin:0 }
+ .walk-nav .smart-origin-actions .button,.walk-nav .smart-arrival-actions .primary { flex:1; width:auto }
+ .walk-nav .access-title { flex:1; min-width:0; line-height:1.25 }
+ .walk-nav .access-title small { color:#714d88; font-size:14px; display:block }
+ .walk-nav .access-title strong { display:block; font-size:21px; margin:3px 0; overflow-wrap:anywhere }
+ .walk-nav .smart-start { margin:8px 0 0; border:none; padding:0; display:grid; gap:6px }
+ .walk-nav .smart-start .start-location-note { font-size:14px; line-height:1.35; margin:0; padding:0 }
+ .walk-nav .smart-start a.button { color:#704889; border:none; background:none; text-decoration:underline; text-underline-offset:3px }
+ .walk-nav .smart-start .smart-arrival-actions { padding:0 }
+ .walk-nav .smart-start:has(input) { padding-bottom:6px }
+ .walk-nav.on-foot .walk-tools { order:5; border-top:1px solid var(--line); padding-top:8px }
+ .walk-nav.on-foot .walk-tools .button { flex:1; white-space:nowrap; padding-inline:5px; border:none; background:transparent }
+ .walk-nav.on-foot .walk-tools [data-mine=panel-discover] { flex:1.5; background:#eee4f3; color:#67417c; position:relative }
+ .walk-nav:has(.has-discovery) .walk-tools [data-mine=panel-discover]::after { content:''; position:absolute; right:4px; top:4px; background:#9954a9; width:8px; height:8px; border-radius:50% }
+ .walk-nav.on-foot .route-heading { margin:0; padding:0; border:none }
+ .walk-nav.on-foot .route-eyebrow { font-size:14px; margin:0; color:#774990 }
+ .walk-nav.on-foot .walk-heading-title { margin:2px 0; align-items:center }
+ .walk-nav.on-foot .walk-heading-title h1 { font-size:clamp(20px,5.5vw,24px); line-height:1.2; margin:0; overflow-wrap:anywhere }
+ .walk-nav.on-foot .walk-heading-stats { margin:6px 0 12px }
+ .walk-nav.on-foot .route-metrics { display:grid; flex:1; grid-template-columns:1fr 1fr; gap:8px; margin:0 }
+ .walk-nav.on-foot .route-metrics span { font-size:14px; line-height:1.4 }
+ .walk-nav.on-foot .route-metrics strong { display:block; font-size:20px; color:var(--ink); font-variant-numeric:tabular-nums }
+ .walk-nav .mine-message { font-size:14px; margin:0; max-height:10dvh; overflow:auto }
+ .walk-nav .mine-message:empty,.walk-nav .mine-branch h2 { display:none }
+ .walk-nav .mine-branch { padding:0 0 8px; margin:0 }
+ .walk-nav .mine-branch .walk-section-actions { margin:0 }
+ .workspace.walk-nav:not(.panel-base) .itinerary-panel {
+  position:absolute; grid-row:auto; inset:auto 0 0; max-height:82%; overflow:auto; display:block;
+  border-radius:20px 20px 0 0; padding-top:0; box-shadow:0 -6px 32px #27163624
+ }
+ .walk-nav:not(.panel-base) .itinerary-panel>:not(.walk-panel-bar) { display:none }
+ .walk-nav.panel-list .itinerary-panel>.itinerary-list,.walk-nav.panel-more .itinerary-panel>.itinerary-foot,
+ .walk-nav.panel-discover .itinerary-panel>.mine-findings,.walk-nav.before-walk.panel-list .itinerary-panel>.itinerary-foot { display:block; padding:0; margin:0 }
+ .walk-nav:not(.panel-base) .walk-panel-bar {
+  display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:4;
+  background:var(--surface); font-size:20px; border-bottom:1px solid var(--line); padding:10px 0
+ }
+ .walk-panel-bar .button { min-height:44px; font-size:15px }
+ .walk-nav .mine-chat-launcher { top:calc(10px + env(safe-area-inset-top)); left:auto; right:12px; bottom:auto }
+ .walk-nav .map-controls { top:calc(66px + env(safe-area-inset-top)); right:12px }
+ .walk-nav .map-controls [aria-pressed=true] { background:#714689; color:white }
+ .walk-nav .exit-map { font-size:24px; padding:0; top:calc(10px + env(safe-area-inset-top)) }
+ .walk-nav .mate-welcome { bottom:auto; right:70px; top:calc(66px + env(safe-area-inset-top)); width:min(290px,72%); z-index:22 }
+ .walk-nav .mine-chat { right:8px; width:calc(100vw - 16px); bottom:calc(var(--keyboard-space,0px) + env(safe-area-inset-bottom) + 8px); height:min(76dvh,calc(100dvh - var(--keyboard-space,0px) - 32px)); padding:12px }
+ .walk-nav .mine-chat input { font-size:16px }
+ .walk-nav .mine-sim-badge { left:12px; top:70px; pointer-events:none }
+
+ /* One compact recommendation above the next stop. The same rail expands in Discover. */
+ .walk-nav.panel-base .mine-findings { display:none }
+ .walk-nav.panel-base:not(.chatting) .mine-findings:has([data-discovery-id]):not(:has(~.mine-branch)) {
+  display:block; position:absolute; bottom:calc(100% + 8px); inset-inline:10px; padding:0; margin:0;
+  background:var(--surface); border-radius:18px; border:0; box-shadow:0 4px 25px #2d173530
+ }
+ .walk-nav.panel-base .mine-findings>:not(.discovery-bundle),.panel-base .discovery-bundle-top strong,
+ .panel-base .mine-discovery-member>:not(.mine-node,.discovery-distance,.discovery-distance+p,.walk-section-actions),
+ .panel-base .mine-node :is(small,p,.discovery-photo-missing) { display:none }
+ .panel-base .mine-findings .discovery-bundle { margin:0; padding:0 12px 8px; border:0; background:none }
+ .panel-base .mine-findings .discovery-bundle-top { margin:0; padding:0 38px 0 0 }
+ .panel-base .discovery-peek { display:block; padding:0; font-size:15px; font-weight:700 }
+ .panel-base .mine-findings .discovery-pagination button { width:44px; height:44px }
+ .panel-base .mine-findings .discovery-rail { margin:0; padding:0; align-items:start }
+ .panel-base .mine-findings .mine-discovery-member { padding:0; border:0; background:none; position:relative }
+ .panel-base .mine-findings .mine-node { padding:0; border:none; gap:9px; align-items:center }
+ .panel-base .mine-findings .mine-photo { width:56px; height:48px; border-radius:8px; object-fit:cover }
+ .panel-base .mine-findings .mine-name { font-size:17px; line-height:1.25; text-align:left }
+ .panel-base .mine-findings .mine-discovery-member>p { margin:3px 0; font-size:14px; line-height:1.3; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+ .panel-base .mine-findings .mine-discovery-member>.muted { display:none }
+ .panel-base .mine-findings .walk-section-actions { display:flex; gap:4px; margin:6px 0 0; flex-wrap:nowrap }
+ .panel-base .mine-findings .walk-section-actions .button { padding:4px 6px; min-height:44px; flex:1; font-size:14px }
+ .panel-base .peek-close { display:block; padding:0; flex:none }
+ .walk-nav .itinerary-stop .stop-button { min-height:48px }
+ .account-current-card .account-current-copy .button { padding-inline:10px; font-size:15px; min-height:44px }
+ .account-current-card .account-current-copy h3 { line-height:1.35; font-size:19px }
+ .account-current-card .account-current-actions { flex-wrap:wrap }
+ .account-current-card.account-task { gap:12px; padding:14px; align-items:start }
+ .account-current-card.account-task .account-current-copy { padding:0 }
+ .account-current-card.account-task .account-current-cover { height:auto; min-height:0; align-self:start; aspect-ratio:1.1; border-radius:10px }
+ .account-task progress { width:100%; height:6px; display:block; margin:8px 0 14px; accent-color:#805492 }
+ .account-task .account-status,.account-task .account-current-copy p { font-size:14px }
+ .account-current-card:has(.account-current-cover[data-image-state=FALLBACK]) { grid-template-columns:1fr }
+ .account-current-cover[data-image-state=FALLBACK] { display:none }
+ .account-current-card.account-task .button { white-space:nowrap; min-width:0; padding-inline:8px }
+ .walk-nav .itinerary-list { padding-bottom:16px }
+ .walk-nav .itinerary-title,.walk-nav .stop-meta,.walk-nav .walking-segment { font-size:14px }
+ .account-page :is(.account-status,.account-stat-label,.account-heading small,.account-profile small,.account-row-copy small) { font-size:13px }
+ .account-page .account-row-copy { min-width:0; overflow-wrap:anywhere }
+ .walk-nav .mine-chat-launcher { min-height:44px; font-size:16px }
+ .walk-nav .smart-start .primary:not(:disabled) { color:white; background:#75508b; border-color:transparent }
+ .walk-nav .smart-start .smart-arrival-actions { gap:6px }
+ .walk-nav .smart-arrival-actions:has(p) { display:grid; grid-template-columns:1fr }
+ .walk-nav .smart-start .start-location-note { color:#65596b }
+ .walk-nav .smart-start .smart-origin-actions { display:grid; grid-template-columns:1fr 1fr }
+ .journal-cover { min-height:0 }
+ .journal-cover .journal-heading h1 { font-size:clamp(46px,min(17vw,9.5dvh),84px); line-height:.91 }
+ .journal-heading>p { display:none }
+ .journal-cover .journal-gallery { min-height:0; margin-block:8px; overflow:hidden }
+ .journal-cover .journal-reel { min-height:0; translate:0 2px; height:84% }
+ .journal-cover .journal-thread { opacity:.55 }
+ .journal-cover .journal-bottom { gap:clamp(10px,2dvh,20px); padding-bottom:8px }
+ .journal-cover .story-scroll-cue { font-size:14px; gap:5px }
+ .journal-cover .story-down { height:48px; width:48px }
+}
+@media(max-width:760px) and (max-height:665px) {
+ .journal-cover { min-height:420px; padding-top:4px }
+ .journal-cover .journal-aside,.journal-cover .journal-stamp { display:none }
+ .journal-cover .journal-heading { padding-top:10px }
+ .journal-cover .journal-heading h1 { font-size:clamp(42px,8dvh,52px) }
+ .journal-cover .journal-bottom { padding-bottom:4px; gap:6px }
+ .journal-cover .story-down { width:44px; height:44px }
+ .walk-nav .map-controls { display:grid; grid-template-columns:44px 44px }
+}

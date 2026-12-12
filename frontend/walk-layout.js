@@ -32,8 +32,8 @@ export function walkSheet({t,lang,active,next,arrive='',controls}){
  return `<div class="sheet-handle" role="slider" tabindex="0" aria-label="${zh?'拖动调整行程面板，或使用上下方向键':'Drag to resize itinerary, or use arrow keys'}" aria-valuemin="22" aria-valuemax="88" aria-controls="route-itinerary"></div><div class="sheet-summary"><div><small>${e(t(active?'currentStop':'gettingThere'))}</small><strong>${e(next||t('yourWalk'))}</strong></div>${arrive}</div><div class="sheet-shortcuts">${controls}</div>`;
 }
 
-export function walkWorkspace({t,heading,sheet,sidebar='',itinerary,footer='',mapBody='',mapClass='',chat='',mobileView='map'}){
- return `<main id="main" class="workspace walk-workspace mobile-${e(mobileView)}"><section class="itinerary-panel" id="route-itinerary">${sheet}${heading}${sidebar}${itinerary}<div class="itinerary-foot">${footer}</div></section>${walkDivider(t('resizePanels'),'route-itinerary','route-map')}<section class="map-panel ${e(mapClass)}" id="route-map" aria-label="${e(t('map'))}">${mapBody}</section>${chat}</main>`;
+export function walkWorkspace({t,heading,sheet,sidebar='',itinerary,footer='',mapBody='',mapClass='',chat='',mobileView='map',navigation=''}){
+ return `<main id="main" class="workspace walk-workspace ${navigation} mobile-${e(mobileView)}"><section class="itinerary-panel" id="route-itinerary">${sheet}${heading}${sidebar}${itinerary}<div class="itinerary-foot">${footer}</div></section>${walkDivider(t('resizePanels'),'route-itinerary','route-map')}<section class="map-panel ${e(mapClass)}" id="route-map" aria-label="${e(t('map'))}">${mapBody}</section>${chat}</main>`;
 }
 
 function walkingLeg(leg,t){
@@ -50,14 +50,15 @@ export function walkItinerary({stops,t,trailing}){
 }
 
 export function chatLauncher(lang,open,action){
- const label=lang==='zh'?'AI 漫游助手':'AI walk assistant';
- return `<button type="button" class="mine-chat-launcher" ${action} aria-label="${label}" aria-expanded="${!!open}" ${open?'aria-controls="mine-chat"':''}><span aria-hidden="true">✦</span><span class="chat-launcher-label">${label}</span><span aria-hidden="true" class="chat-launcher-short">AI</span></button>`;
+ const label=lang==='zh'?'小迹':'Mate';
+ return `<button type="button" class="mine-chat-launcher" ${action} aria-label="${label}" aria-expanded="${!!open}" ${open?'aria-controls="mine-chat"':''}><span aria-hidden="true">✦</span><span class="chat-launcher-label">${label}</span><span aria-hidden="true" class="chat-launcher-short">${label}</span></button>`;
 }
 export function chatWindow({lang,close,body}){
  const zh=lang==='zh',move=zh?'拖动聊天窗，或用方向键移动':'Drag the chat or move it with the arrow keys';
- return `<section id="mine-chat" class="mine-chat" role="dialog" aria-labelledby="mine-chat-title"><div class="mine-chat-top"><button type="button" class="mine-chat-grip" aria-label="${move}" title="${move}"><span aria-hidden="true">⠿</span><strong id="mine-chat-title">${zh?'AI 漫游助手':'AI walk assistant'}</strong></button>${close}</div>${body}</section>`;
+ return `<section id="mine-chat" class="mine-chat" role="dialog" aria-labelledby="mine-chat-title"><div class="mine-chat-top"><button type="button" class="mine-chat-grip" aria-label="${move}" title="${move}"><span aria-hidden="true">⠿</span><strong id="mine-chat-title">${zh?'小迹':'Mate'}</strong></button>${close}</div>${body}</section>`;
 }
 export function bindChatWindow(root,state,close){
+  state.chatViewportCleanup?.();
   const dialog=root.querySelector('.mine-chat'),grip=dialog?.querySelector('.mine-chat-grip');
   if(!grip)return;
   const place=(x,y)=>{
@@ -70,7 +71,20 @@ export function bindChatWindow(root,state,close){
    dialog.style.inset=`${y}px auto auto ${x}px`;
    state.chatPosition={x,y};
   };
-  if(state.chatPosition)place(state.chatPosition.x,state.chatPosition.y);
+  const viewport=window.visualViewport;
+  const adjust=()=>{
+   const inset=Math.max(0,innerHeight-viewport.height-viewport.offsetTop);
+   dialog.style.setProperty('--keyboard-space',inset+'px');
+   if(state.chatPosition)place(state.chatPosition.x,state.chatPosition.y);
+  };
+  if(viewport){
+   viewport.addEventListener('resize',adjust);
+   viewport.addEventListener('scroll',adjust);
+   state.chatViewportCleanup=()=>{
+    viewport.removeEventListener('resize',adjust);viewport.removeEventListener('scroll',adjust);
+   };
+   adjust();
+  }else if(state.chatPosition)place(state.chatPosition.x,state.chatPosition.y);
   let drag;
   grip.onpointerdown=event=>{
    if(event.button!==0)return;

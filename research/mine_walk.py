@@ -48,6 +48,40 @@ def usable_fix(s,accuracy=50):
     if s.get('clock',{}).get('mode')=='simulation' or not fix.get('at'):return True
     return time.time()-datetime.fromisoformat(fix['at']).timestamp()<=45
 
+def next_stop_distance(s):
+    """Display only. Measure the active verified path, never advance the walk."""
+    if s.get('mine_status') != 'walking' or not usable_fix(s):
+        return None
+    branch = s.get('branch')
+    if branch:
+        legs = branch.get('segments', [])
+        if branch.get('availability') != 'AVAILABLE' or not legs or any(
+                leg.get('status') != 'verified' or len(leg.get('polyline', [])) < 2 for leg in legs):
+            return None
+        p = project(s['position']['location'], [point for leg in legs for point in leg['polyline']])
+        return round(p['total'] - p['along']) if p and p['gap'] <= 60 else None
+    target = next_stop(s)
+    version = next((v for v in s['versions'] if v['id'] == s['active_version']), None)
+    if not target or not version or not s.get('projection'):
+        return None
+    line, ends = geometry(s)
+    nid = target['node_id']
+    end = dict(ends).get(nid)
+    p = project(s['position']['location'], line)
+    if not p or end is None or p['gap'] > 60 or p['along'] > end + 15:
+        return None
+    for leg in version['validation']['legs']:
+        if leg.get('status') != 'verified' or not leg.get('polyline'):
+            return None
+        if leg.get('to_node') == nid and (s['nodes'][nid]['kind'] != 'segment' or leg.get('kind') == 'segment'):
+            break
+    if s['nodes'][nid]['kind'] == 'segment':
+        entry = end - segment_length(s, nid)
+        if p['along'] < entry - 10:
+            end = entry
+    return round(max(0, end - p['along']))
+
+
 def record_walking(s):
     """Accumulate trusted movement, including detours, on the walk's own clock."""
     fix=s['position'];clock=business_time(s)

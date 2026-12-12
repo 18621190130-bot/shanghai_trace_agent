@@ -145,7 +145,7 @@ export class NavigationController {
   if(!this.open||this.state.trip?.status!=='PLANNED')return '';
   const t=this.t,first=this.state.trip.active_route.ordered_pois[0].poi_id,lang=this.state.lang;
   return smartStart({lang,ready:this.startReady?.(),location:button(t('useGps'),'nav-gps','secondary'),
-   search:button(lang==='zh'?'搜索其他出发点':'Search another starting point','nav-search-toggle','secondary',`aria-expanded="${!!this.searchOpen}"`),
+   search:button(lang==='zh'?'更换出发点':'Change origin','nav-search-toggle','secondary',`aria-expanded="${!!this.searchOpen}"`),
    expanded:this.searchOpen,form:`<form id="origin-search"><label class="field-label">${e(t('searchOrigin'))}<input id="origin-query" value="${e(this.query||'')}" maxlength="100"></label><button class="button secondary" ${this.searchBusy?'disabled':''}>${e(t('search'))}</button></form><div class="origin-results">${(this.searchResults||[]).map((r,i)=>`<button type="button" class="origin-result" data-action="nav-search-result" data-value="${i}"><strong>${e(this.label(r))}</strong><span>${e(this.address(r))}</span></button>`).join('')}</div>`,
    link:amapDirections(this.origin,this.point(first),this.name(first),this.guidance?.mode),
    status:this.busy?`<p role="status">${e(t('guidanceLoading'))}</p>`:this.error?`<p role="alert">${e(t(this.error))}</p>`:'',
