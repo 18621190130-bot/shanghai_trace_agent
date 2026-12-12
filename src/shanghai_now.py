@@ -8,7 +8,7 @@ import re
 
 from research.lab_domain import digest
 from research.lab_maps import distance
-from research.shanghai_now.events import Event, SHANGHAI, minutes, source_url, utcnow, window_days
+from research.shanghai_now.events import Event, SHANGHAI, minutes, publisher_id, source_url, utcnow, window_days
 from research.shanghai_now.routes import diverse_routes, feasible_slots, non_pedestrian_leg, valid_walk
 from research.shanghai_now.seasonal import SeasonalAnchor
 
@@ -20,6 +20,7 @@ DAY = timedelta(days=1)
 STATES = {"draft", "published", "paused", "cancelled", "archived"}
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS shanghai_now_holds(id TEXT PRIMARY KEY, reason TEXT);
 CREATE TABLE IF NOT EXISTS shanghai_now_subjects (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL
 );
@@ -192,6 +193,22 @@ def walk_presentation(bundle, today):
     return fields
 
 
+def ranking_fields(bundle, today):
+    route = bundle["route"]
+    subject = bundle["subject"]
+    coverage = route.get("coverage")
+    if coverage is None:
+        names = {ref["source_id"] for ref in subject["citations"].get("name", [])}
+        coverage = [{"publisher": publisher_id(source["url"]), "date": source.get("published_on")}
+                    for sid, source in bundle["sources"].items() if sid in names]
+    start = (today - timedelta(days=13)).isoformat()
+    publishers = {item["publisher"] for item in coverage if start <= (item["date"] or "") <= today.isoformat()}
+    # A single official listing is evidence of the activity, not evidence of high public interest.
+    attention = min(3, max(0, len(publishers) - 1)) if route.get("event_id") else 0
+    return {"attention": attention, "anchor_id": subject["place_id"],
+            "stop_ids": [node["place_id"] for node in route["nodes"]]}
+
+
 class ShanghaiNow:
     def __init__(self, database, *, seed=LAUNCH, clock=utcnow):
         self.db = database
@@ -239,7 +256,7 @@ class ShanghaiNow:
             return version
 
     def rows(self, route_id=None, *, public=True):
-        query = """SELECT r.id,r.version,r.state,r.has_published,v.payload FROM shanghai_now_routes r
+        query = """SELECT r.id,r.subject_id,r.version,r.state,r.has_published,v.payload FROM shanghai_now_routes r
                    JOIN shanghai_now_versions v ON (v.route_id,v.version)=(r.id,r.version) WHERE 1"""
         if public:
             query += " AND r.has_published=1"
@@ -258,10 +275,11 @@ class ShanghaiNow:
             status, _ = availability(bundle, row["state"], now)
             if status["can_preview"]:
                 route = bundle["route"]
-                result.append({**self.card(bundle, status), **walk_presentation(bundle, today),
+                result.append({**self.card(bundle, status), **walk_presentation(bundle, today), **ranking_fields(bundle, today),
                                "event_id": route.get("event_id"), "seasonal_anchor_id": route.get("seasonal_anchor_id"),
                                "district": route["district"], "museum_exhibit": route["museum_exhibit"], "score": route["score"]})
-        return diverse_routes(result, 6)
+        return [{key: value for key, value in row.items() if key not in ("stop_ids", "anchor_id", "attention")}
+                for row in diverse_routes(result, 6)]
 
     def saved_cards(self, ids):
         targets = set(ids)

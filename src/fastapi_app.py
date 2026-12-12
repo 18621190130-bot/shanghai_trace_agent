@@ -1,6 +1,8 @@
 """FastAPI application factory; no database is opened merely by importing it."""
 from contextlib import asynccontextmanager
 import json
+import os
+from .shanghai_now_cron import Cron, mount_cron
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from pydantic import RootModel
@@ -45,6 +47,10 @@ def create_app(business=None, map_service=None, *, db_path=None):
     @asynccontextmanager
     async def lifespan(app):
         if owned:app.state.business=await run_in_threadpool(lambda:WebApplication(db_path=db_path))
+        if os.getenv("SHANGHAI_NOW_ENABLED") == "true" and app.state.business.shanghai_now:
+            cron = Cron(app.state.business.shanghai_now)
+            app.state.now_cron = cron
+            cron.start("tick" if any(r["kind"] in ("weekly", "daily") for r in cron.schedule.status()) else "bootstrap")
         try:yield
         finally:
             if getattr(app.state,'mine_owned',False):
@@ -113,6 +119,7 @@ def create_app(business=None, map_service=None, *, db_path=None):
 
     from .mine_api import mount_mine
     mount_mine(app)
+    mount_cron(app)
 
     @app.get('/openapi.json',include_in_schema=False)
     def schema(request: Request):

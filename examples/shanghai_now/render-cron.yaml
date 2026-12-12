@@ -1,0 +1,15 @@
+# Optional separate Blueprint. Use the same revision as the existing Web service.
+services:
+  - type: cron
+    name: tracemate-shanghai-now
+    runtime: python
+    plan: starter
+    region: singapore
+    schedule: "0 * * * *"
+    buildCommand: python --version
+    startCommand: python scripts/trigger_shanghai_now.py
+    envVars:
+      - key: TRACEMATE_SERVICE_URL
+        sync: false
+      - key: SHANGHAI_NOW_CRON_SECRET
+        sync: false

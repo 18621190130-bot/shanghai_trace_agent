@@ -24,7 +24,7 @@ function publicLink(value,media=false){
  }catch{return null;}
 }
 
-const nowPhotos=walk=>(walk.images||[]).map(row=>({...row,src:safeAsset(row.src)||publicLink(row.src,true)})).filter(row=>row.src);
+const nowPhotos=walk=>(walk.images||[]).map(row=>({...row,src:safeAsset(row.src)||publicLink(row.src,true)||(row.place_id&&safePoiImageUrl(row.src,'AMAP'))})).filter(row=>row.src);
 const findPlace=(state,id)=>state.data?.pois?.find(p=>p.id===id);
 
 function placePhoto(id,state){

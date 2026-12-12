@@ -7,11 +7,15 @@ import re
 import unicodedata
 from urllib.parse import urlsplit, urlunsplit
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
-SHANGHAI = timezone(timedelta(hours=8), "Asia/Shanghai")
+try:
+    SHANGHAI = ZoneInfo("Asia/Shanghai")
+except ZoneInfoNotFoundError:  # Windows installs without an IANA database
+    SHANGHAI = timezone(timedelta(hours=8), "Asia/Shanghai")
 CATEGORY = Literal["festival", "market", "exhibition", "pop_up", "seasonal"]
 FACT = Literal["name", "venue", "dates", "hours", "admission", "features", "status", "venue_closure"]
 SHORT = Annotated[str, Field(min_length=1, max_length=160)]
@@ -72,6 +76,15 @@ def source_url(value):
         return urlunsplit((value.scheme, host, value.path or "/", query, ""))
     except (TypeError, ValueError):
         return None
+
+
+def publisher_id(url):
+    host = urlsplit(url).hostname or ""
+    for roots in PUBLISHERS.values():
+        for root in roots:
+            if under(host, root):
+                return "sina.com.cn" if root == "sina.cn" else root
+    return host.removeprefix("www.")
 
 
 def source_rank(url):
@@ -482,6 +495,15 @@ def reconcile(claims, sources, base, now):
     groups = defaultdict(list)
     rejections = []
     for claim in claims:
+        # A list of surrounding streets does not identify an intersection.
+        # Keep the quoted named Area and require a real entrance from the map provider.
+        if claim.venue and claim.venue.kind == "area" and claim.venue.junction and any(
+                claim.venue.name in ref.quote and "周边" in ref.quote and
+                all(street in ref.quote for street in claim.venue.junction) and "、" in ref.quote
+                and not re.search("交叉口|路口", ref.quote) and ref.source_id in sources
+                and normalize(ref.quote) in normalize(sources[ref.source_id].text)
+                for ref in claim.citations.get("venue", [])):
+            claim = claim.model_copy(update={"venue": claim.venue.model_copy(update={"junction": []})})
         facts = validated_facts(claim, sources, now)
         if "name" not in facts:
             rejections.append({"event": claim.name, "reason": "name_without_page_evidence"})

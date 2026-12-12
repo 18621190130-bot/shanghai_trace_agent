@@ -16,7 +16,8 @@ from research.shanghai_now.routes import PlacePool, diverse_routes, route_theme
 from research.shanghai_now.seasonal import SeasonalAnchor
 
 from .http_api import WALK_PHOTO_SOURCES
-from .shanghai_now import availability, subject_model
+from .shanghai_now import availability, subject_model, ranking_fields
+from research.shanghai_now.events import SHANGHAI
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,7 +56,7 @@ class ArticleImage(HTMLParser):
             self.image = attrs.get("content")
 
 
-def background_photos(bundle):
+def background_photos(bundle, ledger=None):
     """Select published references once, using rendered-place assets as fallback."""
     photos = []
     for row in bundle["sources"].values():
@@ -63,13 +64,18 @@ def background_photos(bundle):
         if not url or source_rank(url) < 3:
             continue
         try:
-            with build_opener(NoForeignRedirects).open(Request(url, headers={"User-Agent": "TraceMate/1.0"}), timeout=6) as page:
+            def request():
+                return build_opener(NoForeignRedirects).open(Request(url, headers={"User-Agent": "TraceMate/1.0"}), timeout=6), {}
+            with (ledger.run("images", "fetch", "public_http", url, request, reason="verified route photos")
+                  if ledger else request()[0]) as page:
                 if page.headers.get_content_type() != "text/html":
                     continue
                 parser = ArticleImage()
                 parser.feed(page.read(500_000).decode(page.headers.get_content_charset() or "utf-8", errors="replace"))
-                target = urljoin(page.geturl(), parser.image or "")
-        except (OSError, ValueError, LookupError):
+                if not parser.image:
+                    continue
+                target = urljoin(page.geturl(), parser.image)
+        except (OSError, ValueError, LookupError, ProviderError):
             continue
         image_url = urlsplit(target)
         if (image_url.scheme == "https" and image_url.hostname in PHOTO_HOSTS and not image_url.username and not image_url.password and
@@ -85,23 +91,27 @@ def background_photos(bundle):
         src = catalogue_images.get(place.get("core_poi_id"))
         if src and not any(image["src"] == src for image in photos):
             photos.append({"src": src, "alt": place["name"], "credit": "TraceMate", "place_id": place["place_id"]})
+    for place in bundle["places"].values():
+        src = place.get("photo")
+        if src and not any(image["src"] == src for image in photos):
+            photos.append({"src": src, "alt": place["name"], "credit": "AMap", "place_id": place["place_id"]})
     return photos[:5]
 
 
 def event_gaps(exp):
     """One focused retry for each of a small number of promising candidates."""
     _, gaps = reconcile(exp.claims, exp.sources, exp.base, exp.now)
-    attempted = set()
-    for pending in gaps:
+    attempted = exp.collection.setdefault("gap_attempts", [])
+    for pending in sorted(gaps, key=lambda gap: len(gap.get("details") or []) or 99):
         name = pending.get("event", "")
         reasons = pending.get("details") or []
         fields = [key for key in GAP_FIELDS if any(key in reason for reason in reasons)]
         if not name or not fields or name in attempted or len(attempted) >= 3:
             continue
-        attempted.add(name)
+        attempted.append(name)
         query = "上海 " + name[:42] + " " + " ".join(TERM_HINTS[k] for k in fields[:3])
         try:
-            leads = exp.web.search(query[:110], stage="evidence_gap_search")
+            leads = exp.web.search(query[:110], stage="evidence_gap_search", reason="核实候选缺失字段")
         except ProviderError:
             continue
         originals = [source for source in exp.sources.values() if name in source.text][:3]
@@ -109,7 +119,7 @@ def event_gaps(exp):
             if not source_rank(lead["url"]):
                 continue
             try:
-                source = exp.web.fetch(lead, stage="evidence_gap_search")
+                source = exp.web.fetch(lead, stage="evidence_gap_search", reason="核实候选缺失字段")
             except ProviderError:
                 continue
             if source:
@@ -123,20 +133,25 @@ def event_gaps(exp):
             "as_of": exp.base.isoformat(), "focus": name, "evidence_gaps": reasons,
             "sources": [{"source_id": row.id, "url": row.url, "title": row.title, "page_text": row.text[:7600]}
                         for row in originals],
-        }, EXTRACT)
+        }, EXTRACT, reason="核实候选缺失字段")
         if isinstance(result, Claims):
             exp.claims.extend(claim for claim in result.events if event_key(claim.name) == event_key(name))
+        exp.save_progress()
 
 
-def current_seasons(base):
-    exp = AutonomousExperiment(base)
-    exp.cases = {"seasonal": {"goal": CASES["seasonal"], "rounds": []}}
+def current_seasons(base, exp=None):
+    exp = exp or AutonomousExperiment(base)
+    exp.cases = {"seasonal": exp.cases["seasonal"]}
     exp.research()
     anchors, gaps = exp.outcomes("seasonal")
     pool = PlacePool(exp.maps)
     routes = []
     for anchor in anchors[:2]:
+        if getattr(exp, "existing", lambda _: False)(anchor):
+            continue
         try:
+            if exp.maps.client:
+                exp.maps.client.reason = "核实时令路线入口及步行路径"
             pid = pool.anchor(anchor)
             if not pid:
                 continue
@@ -145,8 +160,10 @@ def current_seasons(base):
             drafts, _ = exp.propose(anchor, pool, options, {}, rounds_limit=2)
             if not drafts:
                 continue
-            exp.review(anchor)
-            routes.extend(drafts)
+            review = exp.review(anchor)
+            if review["status"] == "confirmed" and review["notice_search"] == "searched":
+                routes.extend(drafts)
+            exp.save_progress()
         except (ProviderError, ValueError):
             continue
     report = exp.report((), gaps, diverse_routes(routes, 1), pool.places, "complete")
@@ -173,10 +190,10 @@ def successful_review(exp, bundle):
     return exp.review(subject)
 
 
-def next_observation(bundle, base):
+def next_observation(bundle, base, exp=None):
     """Seek a newer report for the same verified viewing area."""
     prior = subject_model(bundle)
-    exp = AutonomousExperiment(base)
+    exp = exp or AutonomousExperiment(base)
     stage = "seasonal_access_search"
     case = "seasonal"
     venue = prior.venue.name
@@ -201,6 +218,8 @@ def next_observation(bundle, base):
                   (identity(row.landscape) == identity(prior.landscape) or known and known <= set(SEASON_FEATURES.findall(row.landscape)))), None)
     if not newer:
         return None
+    if newer.venue.model_dump(exclude={"closed_through"}) != prior.venue.model_dump(exclude={"closed_through"}):
+        return None
     newer.id, newer.place_id = prior.id, prior.place_id
     exp.probes = {"search": {"usable": True}, "fetch": {"usable": True}}
     review = exp.review(newer)
@@ -210,6 +229,14 @@ def next_observation(bundle, base):
     report = exp.report()
     return {**bundle, "subject": newer.model_dump(mode="json"), "checked_at": review["checked_at"],
             "sources": {sid: report["sources"][sid] for sid in source_ids}, "season_note": None}
+
+
+def ready_to_publish(bundle):
+    route = bundle["route"]
+    scores = route["score"]["components"]
+    return (bool(bundle["images"]) and bool(bundle.get("description", {}).get("en"))
+            and all(node.get("description", {}).get("en") for node in route["nodes"])
+            and all(scores[key]["value"] >= 60 for key in ("W", "A")))
 
 
 class UpdateJobs:
@@ -270,7 +297,7 @@ class UpdateJobs:
             exp.probes = {"search": {"usable": True}, "fetch": {"usable": True}}
             output = {}
             for row in self.catalogue.rows(route_id, public=False):
-                if row["state"] in ("cancelled", "archived"):
+                if row["state"] in ("cancelled", "archived", "paused"):
                     continue
                 bundle, key = row["payload"], row["id"]
                 subject = subject_model(bundle)
@@ -307,13 +334,73 @@ class UpdateJobs:
             raise ValueError("walk_no_longer_publishable")
         if state == "published" and not availability(bundle, state, self.catalogue.clock())[0]["can_preview"]:
             raise ValueError("walk_review_required")
-        return self.catalogue.save(bundle, state=state, expected_version=current["version"])
+        with self.catalogue.db.transaction() as conn:
+            version = self.catalogue.save(bundle, state=state, expected_version=current["version"])
+            conn.execute("DELETE FROM shanghai_now_holds WHERE id=?", (route_id,))
+            return version
 
-    def publish_ranked(self):
+    def publish_ranked(self, *, reserves=False):
         now = self.catalogue.clock()
         rows = [row for row in self.catalogue.rows(public=False) if row["state"] in ("published", "draft")]
-        eligible = [{**row["payload"]["route"], "id": row["id"]} for row in rows
+        eligible = [{**row["payload"]["route"], "id": row["id"],
+                     **ranking_fields(row["payload"], now.astimezone(SHANGHAI).date())} for row in rows
                     if availability(row["payload"], "published", now)[0]["can_preview"]]
-        chosen = {row["id"] for row in diverse_routes(eligible, 6)}
+        if reserves:
+            # Publish eligible reserves as well. The read-time ranking selects at most six.
+            ready = {row["id"] for row in rows if ready_to_publish(row["payload"])}
+            eligible = [item for item in eligible if item["id"] in ready]
+        chosen = {row["id"] for row in (eligible if reserves else diverse_routes(eligible, 6))}
         return {row["id"]: self.catalogue.save(row["payload"], state="published", expected_version=row["version"])
                 for row in rows if row["id"] in chosen and row["state"] == "draft"}
+
+def recover_candidates(exp):
+    """Use remaining budget on current editions with the fewest unresolved fields."""
+    from research.shanghai_now.events import window_days, utcnow
+    exp.now = utcnow()
+    events, gaps = reconcile(exp.claims, exp.sources, exp.base, exp.now)
+    if len(events) >= 3:
+        return
+    attempted = exp.collection.setdefault("targeted_repairs", [])
+    for gap in sorted(gaps, key=lambda g: len(g.get("details") or []) or 99):
+        name = gap.get("event")
+        fields = gap.get("details", [])
+        if not fields or name in attempted or len(attempted) >= 5 or exp.ledger.counts["model"] >= 24:
+            continue
+        claim = next((c for c in exp.claims if c.name == name and c.venue and c.dates and
+                      c.dates.starts <= window_days(exp.base)[-1] and c.dates.ends >= exp.base), None)
+        if not claim:
+            continue
+        ids = {ref.source_id for refs in claim.citations.values() for ref in refs}
+        pages = [s for s in exp.sources.values() if s.id in ids]
+        reason = "核实窗口内候选：" + ",".join(fields)
+        venue = claim.venue.name
+        query = f"上海 {venue} {name[:32]} 活动时间 票务 预约 开放时间"
+        if claim.category == "exhibition":
+            query = f"上海 {venue} 官网 参观指南 开放时间 门票 预约"
+        try:
+            hits = exp.web.search(query[:116], stage="targeted", reason=reason)
+            for lead in sorted(hits, key=lambda x: -source_rank(x["url"])):
+                if len(pages) >= 5 or exp.ledger.counts["fetch"] >= 58:
+                    break
+                if not source_rank(lead["url"]) or any(p.url == lead["url"] for p in pages):
+                    continue
+                source = next((s for s in exp.sources.values() if s.url == lead["url"]), None)
+                source = source or exp.web.fetch(lead, stage="targeted", reason=reason)
+                if source:
+                    exp.sources[source.id] = source
+                    pages.append(source)
+        except ProviderError:
+            pass
+        if not pages:
+            continue
+        packet = {"as_of": exp.base.isoformat(), "focus": name, "missing": fields,
+                  "sources": [{"source_id": s.id, "url": s.url, "title": s.title, "page_text": s.text[:10000]} for s in pages]}
+        result = exp.structured("targeted", "record_events", Claims, packet, EXTRACT +
+            "\n仅输出指定活动，名称与 focus 一致。引文逐字复制，短而完整。场地周边道路的罗列不能作为交叉口，"
+            "仅明确交叉口可用junction，否则用明确的场所名及地址。未给出入场政策不得推测。", reason=reason)
+        if isinstance(result, Claims):
+            exp.claims.extend(c for c in result.events if event_key(c.name) == event_key(name))
+        attempted.append(name)
+        exp.save_progress()
+        if len(reconcile(exp.claims, exp.sources, exp.base, utcnow())[0]) >= 3:
+            break

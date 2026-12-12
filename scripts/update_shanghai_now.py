@@ -19,7 +19,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path,
                         default=Path(os.environ.get("TRACEMATE_DB_PATH") or ROOT / "data/private/tracemate.sqlite3"))
+    parser.add_argument("--empty", action="store_true", help="Disable launch seed in a separate database")
     sub = parser.add_subparsers(dest="action", required=True)
+    for action in ("tick", "weekly", "daily", "status", "resume", "bootstrap"):
+        sub.add_parser(action)
     sub.add_parser("list")
     sub.add_parser("discover")
     review = sub.add_parser("review")
@@ -31,11 +34,18 @@ def main(argv=None):
     imported.add_argument("file", type=Path)
     args = parser.parse_args(argv)
     today = utcnow().astimezone(SHANGHAI).date()
+    if args.empty and args.db.exists():
+        parser.error("--empty requires a new database")
+    args.db.parent.mkdir(parents=True, exist_ok=True)
     database = Database(args.db)
     try:
-        catalogue = ShanghaiNow(database)
+        catalogue = ShanghaiNow(database, seed=None) if args.empty or args.action in ('status', 'resume') else ShanghaiNow(database)
         jobs = UpdateJobs(catalogue)
-        if args.action == "list":
+        if args.action in ("tick", "weekly", "daily", "bootstrap", "resume", "status"):
+            from src.shanghai_now_schedule import Schedule
+            schedule = Schedule(catalogue, os.getenv("SHANGHAI_NOW_AUTO_PUBLISH") == "true")
+            result = schedule.info() if args.action == "status" else schedule.tick(args.action)
+        elif args.action == "list":
             result = [{"id": row["id"], "state": row["state"], "version": row["version"],
                        "availability": availability(row["payload"], row["state"], catalogue.clock())[0]["status"]}
                       for row in catalogue.rows(public=False)]

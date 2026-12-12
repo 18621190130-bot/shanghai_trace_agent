@@ -256,7 +256,26 @@ class PlacePool:
             return None
         chosen = self.catalog(core[0]) if core else None
         refs = [ref.source_id for ref in event.citations["venue"]]
-        if venue.junction:
+        entrance_crossing = re.fullmatch(r"(.+?路)近(.+?路)口", venue.entrance or "")
+        if entrance_crossing:
+            sites = exact_rows(venue.name, self.maps.search(venue.name))
+            crossing = self.junction(*entrance_crossing.groups())
+            if not crossing or len(sites) != 1:
+                return None
+            site = sites[0]
+            entry = crossing["spatial"]["entry"]
+            if (distance(entry, site["location"]) > 350 or
+                    chosen and distance(entry, chosen["location"]) > 350 or
+                    site.get("district") and site["district"] != event.district):
+                return None
+            chosen = chosen or self.dynamic(site)
+            chosen.update(kind=venue.kind, entrance_name=crossing["name"], address=venue.address)
+            node = self.mention(venue.name, venue.kind, refs, "event_venue_evidence")
+            node["source_refs"].extend(crossing["source_refs"])
+            node["provider_id"] = site["poi_id"]
+            node["spatial"] = {"entry": entry, "entry_basis": "reported_location_at_verified_map_junction"}
+            update_node(self.state, node, "verified")
+        elif venue.junction:
             result = self.junction(*venue.junction)
             if not result:
                 return None
@@ -604,11 +623,20 @@ def diverse_routes(routes, limit):
         else:
             near = [row for row in pool if row["score"]["total"] >= pool[0]["score"]["total"] - 6]
             choice = max(near, key=lambda row: (
+                row.get("attention", 0),
                 THEME_SHARES[row["theme"]] * (len(picked) + 1) - sum(old["theme"] == row["theme"] for old in picked),
                 -sum(old["district"] == row["district"] for old in picked), row["score"]["total"]))
         picked.append(choice)
         key = choice.get("event_id") or choice.get("seasonal_anchor_id")
-        pool = [row for row in pool if (row.get("event_id") or row.get("seasonal_anchor_id")) != key]
+        selected = set(choice.get("stop_ids", []))
+        def distinct(row):
+            if (row.get("event_id") or row.get("seasonal_anchor_id")) == key:
+                return False
+            if not selected or row.get("anchor_id") != choice.get("anchor_id"):
+                return True
+            other = set(row.get("stop_ids", []))
+            return len(selected & other) < .8 * len(selected | other)
+        pool = [row for row in pool if distinct(row)]
     return picked
 
 

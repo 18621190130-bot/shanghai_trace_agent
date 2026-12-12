@@ -110,6 +110,9 @@ class Ledger:
             self.add(stage, kind, provider, label, exc.code)
             raise
         extension = reason if self.counts[kind] >= self.limits[kind][0] else None
+        if getattr(self, "reserve", None):
+            self.reserve(self.rows, dict(stage=stage, kind=kind, provider=provider, label=label,
+                                        status="interrupted", attempted=True))
         start = time.monotonic()
         try:
             result, metrics = action()
@@ -138,7 +141,7 @@ class Ledger:
                 stage_totals[kind] = {
                     "requests": len(attempts), "successful": sum(row["status"] == "ok" for row in attempts),
                     "empty": sum(row["status"] == "empty" for row in attempts),
-                    "failed": sum(row["status"] == "error" for row in attempts),
+                    "failed": sum(row["status"] in ("error", "interrupted") for row in attempts),
                     "cache_hits": sum(row["status"] == "cache_hit" for row in rows),
                     "request_elapsed_s": round(sum(row.get("elapsed_s", 0) for row in attempts), 3),
                     "estimated_usd": round(sum(costs), 9) if costs else None,
@@ -455,6 +458,8 @@ class ExperimentMaps(Maps):
         self.records[key] = {"operation": name, "arguments": args, "result": result}
         if not cache_when(result):
             self.records[key]["unverified"] = True
+        if getattr(self, "checkpoint", None):
+            self.checkpoint()
         return result
 
     def search(self, name):

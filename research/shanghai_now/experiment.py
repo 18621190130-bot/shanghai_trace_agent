@@ -8,7 +8,7 @@ import time
 from research.lab_ai import AI
 from research.lab_domain import digest
 
-from .events import (BUND, CLOSURE, Claim, Claims, SHANGHAI, Source, date_mentions, event_key, identity,
+from .events import (BUND, CLOSURE, publisher_id, Claim, Claims, SHANGHAI, Source, date_mentions, event_key, identity,
                      normalize, reconcile, source_rank, source_url, utcnow, window_days)
 from .providers import BudgetReached, ExperimentMaps, Ledger, MeteredModel, ProviderError, WebSources, publication
 from .routes import Draft, Drafts, PlacePool, select_routes, validate_draft
@@ -40,13 +40,18 @@ A衡量有证据的吸引力与全程主题，E衡量限时性或难以替代的
 修订时根据反馈更换未核验点、减少折返或改正步行长度。未入选的候选可以作为替代。"""
 
 
-def query_plan(base):
+def query_plan(base, product=False):
     first, last = window_days(base)[::13]
     month = f"{first.year}年{first.month}月" + (f"到{last.month}月" if first.month != last.month else "")
     span = f"{first.month}月{first.day}日至{last.month}月{last.day}日"
-    return [
+    special = [
+        ("城市热点", f"{month} 上海 近期 热门 打卡 排队 人气 节庆 市集 活动 开放时间"),
+        ("街区", f"{month} {span} 上海 街区 限时 热门 活动 首展 灯会 人流"),
+    ] if product else [
         ("外滩源", f"{month} 外滩源 暖冬嘉年华 德式圣诞市集 圆明园路 日期 开放时间 购票"),
         ("外滩源", f"{base.year} Christkindlmarkt on the Bund Shanghai hours tickets 外滩源"),
+    ]
+    return special + [
         ("节庆", f"{month} {span} 上海文旅 文旅活动 节庆 活动时间 site:meet-in-shanghai.net OR site:shanghai.gov.cn"),
         ("市集", f"{month} {span} 上海 市集 周末 开放时间 虹口 黄浦 徐汇 普陀"),
         ("展览", f"{month} 上海 近期 美术馆 展览 开幕 西岸 浦东 上海 文旅"),
@@ -126,7 +131,7 @@ class Experiment:
 
     def probe(self):
         started = time.monotonic()
-        query = query_plan(self.base)[0][1]
+        query = query_plan(self.base, self.product)[0][1]
         rows = []
         for kind, params in [("search", {"query": query, "count": 3, "need_content": False}),
                              ("fetch", {"url": PROBE_URL})]:
@@ -147,7 +152,7 @@ class Experiment:
             except ProviderError as exc:
                 self.probes["official_web_tools"] = {"error": exc.code, "http_status": exc.http_status}
         for row in rows:
-            self.merge_lead(row, "外滩源")
+            self.merge_lead(row, "城市热点" if self.product else "外滩源")
         self.stage_times["probe"] = round(time.monotonic() - started, 3)
 
     def merge_lead(self, row, topic):
@@ -165,7 +170,9 @@ class Experiment:
         for label, row in group_leads(self.materials):
             self.merge_lead(row, label)
         if self.probes.get("search", {}).get("usable"):
-            for topic, query in query_plan(self.base):
+            for topic, query in query_plan(self.base, self.product):
+                if query in self.collection.get("searched", []):
+                    continue
                 try:
                     results = self.web.search(query)
                 except ProviderError as exc:
@@ -173,6 +180,8 @@ class Experiment:
                     continue
                 for row in results:
                     self.merge_lead(row, topic)
+                self.collection.setdefault("searched", []).append(query)
+                self.save_progress()
                 searches.append(dict(topic=topic, query=query, results=len(results),
                                      supported_publishers=sum(bool(source_rank(r["url"])) for r in results)))
         captured_groups = []
@@ -186,7 +195,7 @@ class Experiment:
         for row in self.leads.values():
             if row["url"] in manual_urls:
                 selected[row["url"]] = row
-        topics = list(dict.fromkeys(["外滩源", *[topic for topic, _ in query_plan(self.base)]]))
+        topics = list(dict.fromkeys(topic for topic, _ in query_plan(self.base, self.product)))
         for index in range(2):
             for topic in topics:
                 ranked = sorted((row for row in self.leads.values()
@@ -195,6 +204,8 @@ class Experiment:
                 if ranked and len(selected) < (28 if index == 0 else 33):
                     selected[ranked[0]["url"]] = ranked[0]
         for row in selected.values():
+            if any(s.url == row["url"] for s in self.sources.values()):
+                continue
             reason = "重点材料仍需正文核对" if row["url"] in manual_urls or "外滩源" in row["topics"] else None
             try:
                 source = self.web.fetch(row, standalone=standalone, reason=reason)
@@ -203,13 +214,14 @@ class Experiment:
             source = source or manual_excerpt(row, utcnow())
             if source:
                 self.sources[source.id] = source
-        self.collection = {
+                self.save_progress()
+        self.collection.update({
             "queries": searches, "planned_topics": topics,
             "search_result_urls": sum("deepseek_search" in lead["channels"] for lead in self.leads.values()),
             "trusted_search_result_urls": sum("deepseek_search" in lead["channels"] and bool(source_rank(lead["url"]))
                                               for lead in self.leads.values()),
             "selected_urls": len(selected),
-        }
+        })
         self.stage_times["collection"] = round(time.monotonic() - started, 3)
         self.save_progress()
 
@@ -227,6 +239,8 @@ class Experiment:
                 batches.append((topic, sources[:4]))
                 used.update(source.id for source in sources[:4])
         for label, sources in batches:
+            if any(batch["source_ids"] == [s.id for s in sources] for batch in self.collection.get("extraction_batches", [])):
+                continue
             rows = [{"source_id": s.id, "url": s.url, "title": s.title, "published_on": s.published_on.isoformat()
                      if s.published_on else None, "page_text": s.text[:9800]} for s in sources]
             result = self.structured("extraction", "record_events", Claims,
@@ -236,11 +250,15 @@ class Experiment:
                 self.claims.extend(result.events)
             else:
                 self.collection.setdefault("extraction_errors", []).append({"topic": label, **result})
+                if self.product and result.get("reason") not in ("soft_budget_model", "hard_budget_model"):
+                    self.save_progress()
+                    continue
             self.collection.setdefault("extraction_batches", []).append({"topic": label, "source_ids": [s.id for s in sources]})
             self.save_progress()
         self.claims.extend(Claim.model_validate(raw) for raw in self.materials.get("reviewed_claims", []))
         self.collection["reviewed_claims_imported"] = len(self.materials.get("reviewed_claims", []))
-        self.stage_times["extraction"] = round(time.monotonic() - started, 3)
+        if not self.product or len(self.collection.get("extraction_batches", [])) >= len(batches):
+            self.stage_times["extraction"] = round(time.monotonic() - started, 3)
         self.now = utcnow()
         self.save_progress()
 
@@ -307,6 +325,10 @@ class Experiment:
             # Same-day manual excerpts are an explicit, reviewable fallback.
             if not page and source.reading == "manual_excerpt":
                 page = manual_excerpt(lead, utcnow())
+            if page and self.product:
+                if page.published_on is None:
+                    page.published_on = source.published_on
+                self.sources[sid] = page
             if not page or any(normalize(quote) not in normalize(page.text) for quote in quotes):
                 issue = ("changed_primary_evidence" if page else "unreadable_primary_evidence") if self.product else "unreadable_or_changed_primary_evidence"
                 changes.append({"reason": issue, "source_id": sid})
@@ -342,7 +364,7 @@ class Experiment:
                                   not known_venue_closure(event, notice)):
                     if notice:
                         self.sources[notice.id] = notice
-                    changes.append({"reason": "possible_cancellation_notice", "url": url})
+                    changes.append({"reason": "possible_cancellation_notice", "url": url, "readable": bool(notice)})
         result = {"status": "pending" if changes else "confirmed", "pages": pages,
                   "changes": changes, "notice_search": search_status, "checked_at": utcnow().isoformat(),
                   "evidence_signature": signature}
@@ -355,13 +377,15 @@ class Experiment:
         if not self.replay:
             self.now = utcnow()
         events, rejections = reconcile(self.claims, self.sources, self.base, self.now)
+        if self.product:
+            events = [ev for ev in events if not getattr(self, "existing", lambda _: False)(ev)]
         pool = PlacePool(self.maps)
         complete = []
         attempted = set()
         district, themes = Counter(), Counter()
         for _ in range(min(9, len(events))):
             event = min((ev for ev in events if ev.id not in attempted), key=lambda row: (
-                row.name != BUND, district[row.district], themes[row.category], row.dates.ends,
+                -self.attention(row) if self.product else row.name != BUND, district[row.district], themes[row.category], row.dates.ends,
                 abs((row.dates.starts - self.base).days), row.id))
             if len({row["event_id"] for row in complete}) >= 5:
                 break
@@ -406,7 +430,11 @@ class Experiment:
         if any(event.id not in attempted for event in events):
             rejections.extend({"event": event.name, "reason": "route_trial_limit"} for event in events if event.id not in attempted)
         self.stage_times["routing"] = round(self.stage_times.get("routing", 0) + time.monotonic() - started, 3)
-        return self.report(events, rejections, select_routes(complete, events), pool.places, "complete")
+        selected = complete if self.product else select_routes(complete, events)
+        return self.report(events, rejections, selected, pool.places, "complete")
+
+    def attention(self, event):
+        return len(recent_coverage(event, self.sources, self.base))
 
     def propose(self, event, pool, candidates, manual, *, rounds_limit=None):
         anchor = event.place_id
@@ -425,7 +453,7 @@ class Experiment:
         if self.product:
             instruction = instruction.replace("以高德实际步行约 2–5 公里和总体验 120–180 分钟为目标。",
                                               "按叙事和步行连贯性确定长度。节点体验只估计必要停留，短路线不为凑距离加点。")
-            instruction += "\n同时提供 description_en 和每一站的 experience_en，英文包含同一站的可执行体验。"
+            instruction += "\n标题简短有主题感。介绍用一至两句串联活动亮点与沿途体验，节点文案自然具体。只提交一条最优草案，使用3至5站。每站 role 只可用 setting、transition、closing 或唯一的活动角色。preferred_start 要用两位小时和两位分钟。T W A E 各为含 value 和 basis 的对象。每站英文控制在160字符以内。同时提供 description_en 和每一站的 experience_en，英文包含同一站的可执行体验。"
         if anchor_role == "seasonal_anchor":
             instruction += "\n以已核实的观赏范围与当前景观状态为主题。用日间时段，避免捏造花期、峰值、门票、活动或园区内部步行距离。"
             if self.product:
@@ -449,6 +477,7 @@ class Experiment:
                     break
                 drafts = result.routes
                 trials.append([draft.model_dump(mode="json") for draft in drafts])
+                self.save_progress()
             for draft in drafts:
                 route, failure = validate_draft(event, draft, pool, anchor, candidates, self.base, self.now, product=self.product)
                 if route:
@@ -500,6 +529,27 @@ class Experiment:
             "drafts": self.drafts, "map_records": self.maps.records,
             "stage_elapsed_s": self.stage_times, "ledger": ledger["entries"], "ledger_summary": ledger["by_stage"],
         }
+
+
+def recent_coverage(event, sources, base):
+    """One vote per publisher and distinct article for an exact recent event mention."""
+    hosts, titles, coverage = set(), set(), []
+    refs = {r.source_id for group in event.citations.values() for r in group}
+    for source in sources.values():
+        if not source.published_on or not base - timedelta(days=13) <= source.published_on <= base:
+            continue
+        if source.id not in refs and event.name not in source.text:
+            continue
+        host, title = publisher_id(source.url), identity(source.title)
+        if source_rank(source.url) < 2 or host in hosts or not title or title in titles:
+            continue
+        if event.name not in source.text and event_key(event.name) not in identity(source.text) and not any(
+                r.source_id == source.id for r in event.citations.get("name", [])):
+            continue
+        hosts.add(host)
+        titles.add(title)
+        coverage.append({"publisher": host, "date": source.published_on.isoformat(), "url": source.url})
+    return coverage
 
 
 def url_host(url):
