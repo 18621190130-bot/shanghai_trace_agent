@@ -16,7 +16,7 @@ from research.shanghai_now.seasonal import SeasonalAnchor
 LAUNCH = Path(__file__).resolve().parents[1] / "data" / "shanghai_now_launch.json"
 # Existing published snapshots predate photo capture. Match only by verified AMap ID.
 LAUNCH_PHOTOS = json.loads(LAUNCH.with_name("shanghai_now_place_photos.json").read_text(encoding="utf-8"))
-DAY = timedelta(days=1)
+EVENT_EVIDENCE_TTL = timedelta(days=7)
 STATES = {"draft", "published", "paused", "cancelled", "archived"}
 
 SCHEMA = """
@@ -43,7 +43,12 @@ CREATE TABLE IF NOT EXISTS shanghai_now_runs (
 
 
 def subject_model(bundle):
-    return (SeasonalAnchor if bundle["route"].get("seasonal_anchor_id") else Event).model_validate(bundle["subject"])
+    if not bundle["route"].get("seasonal_anchor_id"):
+        return Event.model_validate(bundle["subject"])
+    subject = SeasonalAnchor.model_validate(bundle["subject"])
+    # Apply the observation cap even to imported snapshots and their departure slots.
+    subject.valid_through = min(subject.valid_through, subject.observed_on + timedelta(days=6))
+    return subject
 
 
 def same_location(a, b):
@@ -117,9 +122,13 @@ def availability(bundle, state, now, *, route_timing=None):
     seasonal = isinstance(subject, SeasonalAnchor)
     starts, ends = (subject.valid_from, subject.valid_through) if seasonal else (subject.dates.starts, subject.dates.ends)
     checked_at = datetime.fromisoformat(bundle["checked_at"]) if bundle.get("checked_at") else None
-    expiry = (checked_at + 2 * DAY).astimezone(SHANGHAI) if checked_at is not None else None
-    if seasonal and expiry is not None:
-        expiry = min(expiry, datetime.combine(ends + DAY, datetime.min.time(), SHANGHAI))
+    expiry = None
+    if checked_at is not None:
+        if seasonal:
+            # Re-reading a report cannot renew the landscape observation.
+            expiry = datetime.combine(ends + timedelta(days=1), datetime.min.time(), SHANGHAI)
+        else:
+            expiry = (checked_at + EVENT_EVIDENCE_TTL).astimezone(SHANGHAI)
     result = {"status": state, "can_preview": False, "next_slot": None,
               "activity_from": None if not seasonal and subject.ongoing else starts.isoformat(), "activity_through": ends.isoformat(),
               "checked_at": bundle.get("checked_at"), "evidence_expires_at": expiry.isoformat() if expiry else None}

@@ -42,6 +42,33 @@ def test_initial_pool_and_read_time_expiry_keep_published_history(catalogue):
     assert catalogue.get(GUILIN)["payload"] == original["payload"]
 
 
+def test_event_expires_exactly_seven_days_after_check_even_if_still_open(catalogue):
+    bundle = catalogue.get("bund-christmas-2026")["payload"]
+    expiry = datetime.fromisoformat(bundle["checked_at"]) + timedelta(days=7)
+    before = expiry - timedelta(seconds=1)
+    status, _ = availability(bundle, "published", before)
+    assert status["can_preview"] and datetime.fromisoformat(status["evidence_expires_at"]) == expiry
+    assert availability(bundle, "published", expiry)[0]["reason"] == "evidence_expired"
+    bundle["checked_at"] = expiry.isoformat()
+    assert availability(bundle, "published", expiry)[0]["can_preview"]
+    assert not availability(bundle, "cancelled", expiry)[0]["can_preview"]
+    bundle["checked_at"] = FRIDAY.replace(day=26).isoformat()
+    assert availability(bundle, "published", FRIDAY.replace(day=28))[0]["reason"] == "activity_ended"
+
+
+def test_seasonal_window_counts_observation_day_and_never_renews_on_recheck(catalogue):
+    bundle = catalogue.get(GUILIN)["payload"]
+    bundle["subject"]["valid_through"] = "2026-12-22"
+    last_day = FRIDAY.replace(day=15, hour=8)
+    status, slots = availability(bundle, "published", last_day)
+    assert status["can_preview"] and slots[-1]["date"] == "2026-12-15"
+    assert status["evidence_expires_at"] == "2026-12-16T00:00:00+08:00"
+    bundle["checked_at"] = last_day.isoformat()
+    assert not availability(bundle, "published", last_day.replace(day=16, hour=0))[0]["can_preview"]
+    bundle["subject"]["valid_through"] = "2026-12-14"
+    assert not availability(bundle, "published", last_day)[0]["can_preview"]
+
+
 def test_node_photos_follow_verified_provider_identity(catalogue):
     bundle = catalogue.detail("bund-christmas-2026")
     museum = bundle["places"]["amap:B00155F9RW"]

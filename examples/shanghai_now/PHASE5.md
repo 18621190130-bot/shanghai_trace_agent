@@ -10,7 +10,7 @@
 
 正式 weekly 按每轮剩余缺口重排候选，每个名称最多两轮，总计最多十轮。只缺宣传亮点时省略相关文案，入场要求、时间、地点、步行及主题质量仍须核验。日志中 events.repair_rounds 和 repaired 反映活动补查，不含独立时令查询。extraction_issues 记录模型格式及预算问题。
 
-部署后先核对 Web 和 Cron 在同一提交，再检查 Web 的 daily 和 weekly 周期、status、retry、home_count 与 below_target。触发返回 202 只表示接收。即使 complete，below_target 为 true 也说明首页少于三条。先看候选、证据缺口和地图淘汰原因。budget_exhausted 不会自动重开，切勿清除台账以重复计费。预期次日有新的 daily 记录，周一有新的 weekly 记录，非到期时段重复触发不应增加调用。超过 48 小时未续证会自动停止推荐。
+部署后先核对 Web 和 Cron 在同一提交，再检查 Web 的 daily 和 weekly 周期、status、retry、home_count 与 below_target。触发返回 202 只表示接收。即使 complete，below_target 为 true 也说明首页少于三条。先看候选、证据缺口和地图淘汰原因。budget_exhausted 不会自动重开，切勿清除台账以重复计费。预期次日有新的 daily 记录，周一有新的 weekly 记录，非到期时段重复触发不应增加调用。现行活动证据自最后核验成功起有效 7 天。
 
 ## 12 月 12 日验收结论
 
@@ -27,7 +27,7 @@
 - 每日 Run.daily → inspect_route → successful_review → Experiment.review。复读正文引文并查变更公告，正常情况不生成路线。证据变化后尝试重提取并验证开放规则，重算体验窗口。明确相关官方取消下架，无法排除的变更暂停。场所变动待周任务重新发现和核验，未重新匹配前不恢复。失败保留上次可信记录，到期即失效。临近观赏期末定向补查同区域新实况，旧报道不能续期。过期超过 30 天归档，尊重人工暂停、取消和归档。
 - 每周 Run.weekly → current_seasons / Experiment.probe、collect → event_gaps、recover_candidates → generate → PlacePool、propose、validate_draft → review → report_bundles、background_photos → save → publish_ranked。自建库和高德、Agent、验证器共用。活动锚点可在途中，时令须有独立城市节点。时段、路径、双语与配图作为自动准入条件。重新生成时使用稳定路线 ID 和版本。不同场次按日期、地点及 session 区分，同期证据互相矛盾时从严拒绝。
 - 评分为 0.30T + 0.30W + 0.25A + 0.15E，W 结合实测路径，W 和 A 均至少 60。近 14 天多个独立可信发布方的活动报道作为关注度代理，去除重复标题与同站子域。优先生成高关注候选，在 6 分内优先热度，再考虑主题份额和街区。无社交平台实时热度数据，未指定任何固定活动优先。
-- 合格备选也置为 published，以便实时补位。GET /api/shanghai-now 每次通过 ShanghaiNow.catalogue 与 availability 过滤，超过 48 小时未复核、过期、暂停、取消或无可达时段均不展示。时令观测日计入最多 7 天的窗口。diverse_routes 选择最多六条，馆展至多两条，有可用时令保留一条，同锚点且站点集合重合度至少 80% 去重。历史版本和已发布记录仍可引用。首页不会联网搜索。
+- 合格备选也置为 published，以便实时补位。GET /api/shanghai-now 每次通过 ShanghaiNow.catalogue 与 availability 过滤，活动最后成功核验满 168 小时、活动结束、暂停、取消或无可达时段均不展示。每日审核频率不变，确认取消立即下架。时令观测日按上海日期计作第 1 天，最迟第 8 天零点失效，来源给出的更短窗口优先。复读旧报道不能延长观赏窗口。diverse_routes 选择最多六条，馆展至多两条，有可用时令保留一条，同锚点且站点集合重合度至少 80% 去重。历史版本和已发布记录仍可引用。首页不会联网搜索。
 - 新增 work、holds、nonce 辅助表，不重建账号、收藏、漫游或原有五张 Shanghai Now 表。SQLite 短事务和执行令牌保护发布。租约 5 分钟，心跳每 30 秒，同一库一次一个正式任务。按 1、3、6 小时退避，下一次整点触发时检查。每日按路线恢复。网络调用先预记，异常中断计入预算，尚未完整落盘的阶段可能重做。保留已完成阶段与累计用量，14 天后清理旧原始检查点，保存运行摘要和路线历史。关注磁盘余量。
 - 共享软/硬预算为 Search 20/40、Fetch 40/80、模型 15/30、高德 100/200。软限以上需注明补证或核验原因。阶段统计中包含 HTTP 回退和配图抓取。未计费或账单未知项不能按零费用理解。complete 表示任务结束，发布数仍可能不足。partial、failed 查 retry_at，budget_exhausted 核对耗尽类别及已入库结果。
 

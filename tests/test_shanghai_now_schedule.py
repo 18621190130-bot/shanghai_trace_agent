@@ -198,7 +198,8 @@ def test_live_snapshot_rollover_and_retiming(library, monkeypatch):
     assert not matching(other, bundle)
     now = datetime.fromisoformat(snapshot["as_of"])
     assert availability(bundle, "published", now)[0]["can_preview"]
-    assert not availability(bundle, "published", now + timedelta(hours=48))[0]["can_preview"]
+    assert availability(bundle, "published", now + timedelta(hours=48))[0]["can_preview"]
+    assert availability(bundle, "published", now + timedelta(days=7))[0]["reason"] == "evidence_expired"
     library.clock = lambda: datetime(2026, 12, 24, 8, tzinfo=SHANGHAI)
     bundle["checked_at"] = library.clock().isoformat()
     slots = availability(bundle, "published", library.clock())[1]
