@@ -1,3 +1,4 @@
+import {forwardCenter} from './walk-camera.js';
 import {userSymbol,updateUserSymbol} from './user-location-marker.js';
 import {serviceIcon,visibleServices} from './service-markers.js';
 import {MapLayers,routeStyle,auxiliaryStyle} from './map-layers.js';
@@ -30,6 +31,7 @@ export class SDKMapController {
     const size=this.host.clientWidth+':'+this.host.clientHeight;if(this.routePreview&&this.previewSize!==size){this.previewSize=size;this.fit();}
   }});this.resizeObserver.observe(this.host);
   this.layers=new MapLayers(this.map);this.map.on('click',event=>{if(this.pickPoint)this.onPoint?.({lat:event.lnglat.getLat(),lng:event.lnglat.getLng(),coordinate_system:'GCJ02'});});
+  this.map.on('rotatechange',()=>this.updateBearing());
   this.map.on('dragstart',()=>this.onDrag?.());
   this.map.on('complete',()=>{if(!this.destroyed&&epoch===this.initEpoch){clearTimeout(this.readyTimer);const first=!this.ready;this.ready=true;this.host.querySelector('.map-state').textContent='';this.host.dataset.mapReady='true';this.localizeCredits();if(first){this.update(this);if(!this.viewport||this.pendingFit)this.fit();if(this.pendingFocus)this.focus(this.pendingFocus);if(this.pendingPoints)this.fitPoints(this.pendingPoints);this.onReady?.();}}});
   // Overlay updates wait for the SDK's first complete event.
@@ -69,7 +71,7 @@ export class SDKMapController {
   this.layers.replace('user','visible',()=>{const marker=this.marker({id:'__user__',position:[user.lng,user.lat],name:this.t('yourLocation'),label:'',user:true});this.userOverlay=this.markers.get('__user__');return [marker];});
   const point=[user.lng,user.lat],moved=!this.userPosition||this.userPosition[0]!==point[0]||this.userPosition[1]!==point[1];
   if(moved)this.userOverlay.marker.setPosition?.(point);
-  this.markers.set('__user__',this.userOverlay);updateUserSymbol(this.userOverlay.b,this.heading);
+  this.markers.set('__user__',this.userOverlay);this.updateBearing();
   if(Number.isFinite(user.accuracy)&&user.accuracy>0&&user.accuracy<=50){
    this.layers.replace('accuracy','visible',()=>{this.accuracyCircle=new A.Circle({center:point,radius:user.accuracy,fillColor:'#C9AAD6',fillOpacity:.08,strokeOpacity:0,zIndex:60});return [this.accuracyCircle];});
    if(moved)this.accuracyCircle.setCenter?.(point);
@@ -79,15 +81,32 @@ export class SDKMapController {
  }
  marker(p){const b=document.createElement('button');b.className=`route-marker ${p.service?'service-marker':''} ${p.entrance?'entrance-marker':''} ${p.user?'user-marker':''} ${p.end?'end-marker':''}`;b.dataset.marker=p.id;b.setAttribute('aria-label',`${p.label} ${p.name}`);b.innerHTML=(p.user?userSymbol():`<span>${p.service?serviceIcon(p.category):e(p.label)}</span>`)+`<span class="marker-label">${e(p.name)}</span>`;if(p.user)updateUserSymbol(b,this.heading);b.onclick=event=>{event.stopPropagation();if(!p.user)this.onSelect?.(p.id);};b.onmouseenter=b.onfocus=()=>this.onHover?.(p.id);b.onmouseleave=b.onblur=()=>this.onHover?.(null);const marker=new this.AMap.Marker({position:p.position,content:b,anchor:'center',zIndex:p.user?150:p.service?115:120});this.markers.set(p.id,{marker,b});return marker;}
  localizeCredits(){if(this.lang!=='en')return;const logo=this.host.querySelector('.amap-logo');if(logo){logo.textContent='AMap';logo.setAttribute('aria-label','AMap');logo.title='AMap';}const code=this.host.querySelector('.amap-mcode');if(code)code.textContent=code.textContent.replace('号','');}
- isCentered([lng,lat]){
+ updateBearing(){
+  if(!this.userOverlay)return;
+  const rotation=this.map.getRotation?.()??this.rotation??0;
+  updateUserSymbol(this.userOverlay.b,Number.isFinite(this.heading)?this.heading+rotation:null);
+ }
+ isCentered(){
+  if(!this.followCenter)return false;
+  const [lng,lat]=this.followCenter;
   if(!this.map||!this.ready)return true;
   const center=this.map.getCenter();
   return Math.abs(center.lng-lng)<0.00003&&Math.abs(center.lat-lat)<0.00003;
  }
- followPoint(point,initial){
-  if(this.fallback)return this.fallback.followPoint(point,initial);
+ followPoint(point,initial,bearing){
+  if(this.fallback)return this.fallback.followPoint(point,initial,bearing);
   if(!this.ready||!this.map)return false;
-  if(initial)this.map.setZoomAndCenter(18,point,true);
+  const zoom=initial?18:this.map.getZoom();
+  // AMap uses 256px tiles and clockwise map rotation. Our projection uses 512px.
+  if(this.map.setRotation){
+   const rotation=(360-(bearing??0))%360;
+   if(initial||this.map.getRotation?.()!==rotation)this.map.setRotation(rotation);
+   this.rotation=rotation;
+   point=forwardCenter(point,bearing,this.host.clientHeight,zoom-1);
+   this.updateBearing();
+  }
+  this.followCenter=point;
+  if(initial)this.map.setZoomAndCenter(zoom,point,true);
   else if(this.map.setCenter)this.map.setCenter(point,false,250);
   else this.map.setZoomAndCenter(this.map.getZoom(),point,false,250);
   return true;

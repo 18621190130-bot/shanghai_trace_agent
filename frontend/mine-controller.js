@@ -6,6 +6,7 @@ import {MapController} from './map-controller.js';
 const mobileQuery='(max-width:760px), (max-width:1024px) and (pointer:coarse)';
 const smallScreen=()=>globalThis.matchMedia?.(mobileQuery).matches;
 import {HeadingTracker} from './location-heading.js';
+import {routeBearing} from './walk-camera.js';
 import {WalkSimulator,samplePath,meters} from './walk-simulator.js';
 import {discoveryResearchReport} from './discovery-research.js';
 import {previewVersion,previewMode,bindPreviewTimeline,previewDepartureNotice} from './route-preview.js';
@@ -286,7 +287,7 @@ export class MineController{
  const phase=this.screen==='route'?this.task?.mine_status:null;
  if(!sameTask||!sameSurface||phase!==this.walkPhase||!saved){
   this.walkPanel=null;this.walkPhase=phase;this.following=phase==='walking';
-  this.lastFollow=null;this.followZoomSet=false;this.greetUntil=0;
+  this.lastFollow=null;this.routeHeading=null;this.followZoomSet=false;this.greetUntil=0;
   if(phase==='walking'&&this.task?.id){
    const key='tracemate-mate-walking-'+this.task.id;
    if(!sessionStorage.getItem(key)){
@@ -532,9 +533,13 @@ export class MineController{
    if(value)value.textContent=this.label('暂不可用','Unavailable');
   }else notice?.remove();
   if(!trusted||!this.following||!mobile)return;
-  const {lng,lat}=fix.location,key=lng+','+lat;
-  if(key===this.lastFollow&&this.map.isCentered?.([lng,lat])!==false)return;
-  if(this.map.followPoint([lng,lat],!this.followZoomSet)){this.lastFollow=key;this.followZoomSet=true;}
+  const point=[fix.location.lng,fix.location.lat],branch=this.task.branch;
+  const key=[...point,host.clientHeight,this.task.active_version,branch?.node_id,branch?.phase,this.task.projection?.along].join(',');
+  if(key===this.lastFollow&&this.map.isCentered?.()!==false)return;
+  const path=branch?(branch.segments||[]).flatMap(s=>s.polyline||[]):this.path();
+  const angle=routeBearing(path,point,branch?null:this.task.projection);
+  if(angle===null||this.routeHeading===null||Math.abs((angle-this.routeHeading+540)%360-180)>4)this.routeHeading=angle;
+  if(this.map.followPoint(point,!this.followZoomSet,this.routeHeading)){this.lastFollow=key;this.followZoomSet=true;}
  }
  focusPlace(id){
   this.pauseFollow();

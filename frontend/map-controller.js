@@ -1,3 +1,4 @@
+import {forwardCenter,rotateOffset} from './walk-camera.js';
 import {userSymbol,updateUserSymbol} from './user-location-marker.js';
 import {serviceIcon,visibleServices} from './service-markers.js';
 import {SDKMapController} from './amap-sdk.js';
@@ -17,8 +18,8 @@ export class MapController {
    if(!width&&!viewport||this.routePreview&&(width!==this.width||height!==this.height))this.fit(false);
    else this.draw();this.loadBase();});this.resize.observe(host);
   host.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{const a=b.dataset.map;if(a==='location')return this.onLocate?.();if(a==='fit')this.fit();else {this.zoom=Math.max(10,Math.min(17,this.zoom+(a==='plus'?1:-1)));this.draw();this.loadBase();}});
-  this.surface.onpointerdown=event=>{if(event.target.closest('button'))return;if(this.pickPoint){const rect=this.surface.getBoundingClientRect(),c=project(...this.center,this.zoom),p=unproject(c[0]+(event.clientX-rect.left)*this.width/rect.width-this.width/2,c[1]+(event.clientY-rect.top)*this.height/rect.height-this.height/2,this.zoom);this.onPoint?.({lng:p[0],lat:p[1],coordinate_system:'GCJ02'});return;}this.drag={x:event.clientX,y:event.clientY,center:project(...this.center,this.zoom)};this.surface.setPointerCapture(event.pointerId);};
-  this.surface.onpointermove=event=>{if(!this.drag)return;const x=(event.clientX-this.drag.x)*this.width/host.clientWidth,y=(event.clientY-this.drag.y)*this.height/host.clientHeight;this.center=unproject(this.drag.center[0]-x,this.drag.center[1]-y,this.zoom);this.img.style.transform=`translate(${event.clientX-this.drag.x}px,${event.clientY-this.drag.y}px)`;this.draw();};
+  this.surface.onpointerdown=event=>{if(event.target.closest('button'))return;if(this.pickPoint){const rect=this.surface.getBoundingClientRect(),c=project(...this.center,this.zoom),[dx,dy]=rotateOffset((event.clientX-rect.left)*this.width/rect.width-this.width/2,(event.clientY-rect.top)*this.height/rect.height-this.height/2,-(this.rotation||0)),p=unproject(c[0]+dx,c[1]+dy,this.zoom);this.onPoint?.({lng:p[0],lat:p[1],coordinate_system:'GCJ02'});return;}this.drag={x:event.clientX,y:event.clientY,center:project(...this.center,this.zoom)};this.surface.setPointerCapture(event.pointerId);};
+  this.surface.onpointermove=event=>{if(!this.drag)return;const x=(event.clientX-this.drag.x)*this.width/host.clientWidth,y=(event.clientY-this.drag.y)*this.height/host.clientHeight;const [dx,dy]=rotateOffset(x,y,-(this.rotation||0));this.center=unproject(this.drag.center[0]-dx,this.drag.center[1]-dy,this.zoom);this.img.style.transform=`translate(${event.clientX-this.drag.x}px,${event.clientY-this.drag.y}px) rotate(${this.rotation||0}deg)`;this.draw();};
   this.surface.onpointerup=()=>{if(this.drag){this.drag=null;this.loadBase();}};
   this.surface.onpointercancel=()=>{this.drag=null;this.loadBase();};
   this.surface.onkeydown=event=>{const delta={ArrowLeft:[-90,0],ArrowRight:[90,0],ArrowUp:[0,-90],ArrowDown:[0,90]}[event.key];if(!delta)return;event.preventDefault();const c=project(...this.center,this.zoom);this.center=unproject(c[0]+delta[0],c[1]+delta[1],this.zoom);this.draw();this.loadBase();};
@@ -26,15 +27,20 @@ export class MapController {
  update(options){const old=JSON.stringify(this.guidance);Object.assign(this,options);this.measure();this.draw();if(!this.walkingMap&&this.guidance&&old!==JSON.stringify(this.guidance)){const r=this.guidance;if(!r.origin||!r.destination)return;this.center=[(r.origin.lng+r.destination.lng)/2,(r.origin.lat+r.destination.lat)/2];for(let z=16;z>=10;z--){const a=project(r.origin.lng,r.origin.lat,z),b=project(r.destination.lng,r.destination.lat,z);this.zoom=z;if(Math.abs(a[0]-b[0])<this.width*.6&&Math.abs(a[1]-b[1])<this.height*.6)break;}this.draw();this.loadBase();}}
  measure(){this.width=Math.max(100,Math.min(1024,this.host.clientWidth));this.height=Math.max(100,Math.min(1024,this.host.clientHeight));}
  points(){return this.stops.map((s,i)=>{const p=this.catalogue.find(p=>p.id===s.poi_id);const coords=s.estimated_coordinates||p?.coordinates;return coords?{id:s.poi_id,coords:[coords[1],coords[0]],number:i+1,name:poiName(p||s,this.lang)}:null;}).filter(Boolean);}
- followPoint(point,initial){
+ followPoint(point,initial,bearing){
   if(this.drag||!this.width)return false;
-  this.center=point;if(initial)this.zoom=18;
+  if(initial)this.zoom=18;
+  this.rotation=-(bearing??0);
+  this.center=forwardCenter(point,bearing,this.height,this.zoom);
+  this.alignBase();
+  this.draw();return true;
+ }
+ alignBase(){
   // Reproject the cached static image. GPS ticks must not request paid static maps.
   if(this.baseView){
    const [x,y]=this.pos(this.baseView.center);
-   this.img.style.transform='translate('+(x-this.width/2)+'px,'+(y-this.height/2)+'px) scale('+2**(this.zoom-this.baseView.zoom)+')';
+   this.img.style.transform='translate('+(x-this.width/2)+'px,'+(y-this.height/2)+'px) rotate('+this.rotation+'deg) scale('+2**(this.zoom-this.baseView.zoom)+')';
   }
-  this.draw();return true;
  }
  fit(load=true){
   const extra=['route_proposal','start_access'].includes(this.guidance?.kind)?this.guidance.segments:[];
@@ -46,7 +52,7 @@ export class MapController {
   Object.assign(this,view);
   this.draw();if(load)this.loadBase();
  }
- pos(point){const c=project(...this.center,this.zoom),p=project(...(Array.isArray(point)?point:[point.lng,point.lat]),this.zoom);return [p[0]-c[0]+this.width/2,p[1]-c[1]+this.height/2];}
+ pos(point){const c=project(...this.center,this.zoom),p=project(...(Array.isArray(point)?point:[point.lng,point.lat]),this.zoom);const [x,y]=rotateOffset(p[0]-c[0],p[1]-c[1],this.rotation||0);return [x+this.width/2,y+this.height/2];}
  draw(){if(!this.width)return;this.lines.setAttribute('viewBox',`0 0 ${this.width} ${this.height}`);this.lines.setAttribute('preserveAspectRatio','none');
   if(this.routePreview)this.host.querySelector('.map-legend').innerHTML=`<span></span>${e(this.t(this.legs.length&&this.legs.every(l=>l.status==='AVAILABLE')?'mapReal':'mapEstimate'))}`;
   this.lines.innerHTML=this.legs.map(leg=>{let points=leg.status==='AVAILABLE'?leg.polyline:null;const fallback=!points?.length;if(fallback&&leg.origin&&leg.destination)points=[[leg.origin.lng,leg.origin.lat],[leg.destination.lng,leg.destination.lat]];
@@ -61,7 +67,7 @@ export class MapController {
    b.style.left=`${x/this.width*100}%`;b.style.top=`${y/this.height*100}%`;b.setAttribute('aria-label',`${p.number||''} ${p.name}`);b.setAttribute('aria-pressed',String(p.id===this.selected));
    const html=(p.user?userSymbol():`<span>${p.entrance?'↳':p.service?serviceIcon(p.category):String(p.number).padStart(2,'0')}</span>`)+`<span class="marker-label">${e(p.name)}</span>`;
    if(b.dataset.content!==html){b.innerHTML=html;b.dataset.content=html;}
-   if(p.user)updateUserSymbol(b,this.heading);
+   if(p.user)updateUserSymbol(b,Number.isFinite(this.heading)?this.heading+(this.rotation||0):null);
   }
   for(const b of existing.values())b.remove();
   this.markerLayer.querySelectorAll('button').forEach(b=>{b.onclick=()=>{if(b.dataset.marker!=='__user__')this.onSelect?.(b.dataset.marker);};b.onmouseenter=b.onfocus=()=>this.onHover?.(b.dataset.marker);b.onmouseleave=b.onblur=()=>this.onHover?.(null);});
@@ -72,7 +78,7 @@ export class MapController {
  loadBase(){clearTimeout(this.timer);if(this.destroyed)return;if(!this.live||this.failed){this.unavailable();return;}
   this.timer=setTimeout(async()=>{if(this.destroyed)return;this.center=[Math.max(120,Math.min(123,this.center[0])),Math.max(30,Math.min(32,this.center[1]))];const query=new URLSearchParams({lng:this.center[0].toFixed(6),lat:this.center[1].toFixed(6),zoom:this.zoom,width:Math.round(this.width),height:Math.round(this.height)}).toString();if(query===this.lastQuery)return;this.lastQuery=query;
    const view={center:this.center,zoom:this.zoom};this.abort?.abort();this.abort=new AbortController();this.img.hidden=true;this.host.querySelector('.map-state').textContent=this.t('mapLoading');
-   try{const response=await fetch(`/api/map?${query}`,{signal:this.abort.signal});if(!response.ok)throw Error();const blob=await response.blob();if(this.destroyed)return;URL.revokeObjectURL(this.imageUrl);this.imageUrl=URL.createObjectURL(blob);this.img.src=this.imageUrl;this.img.hidden=false;this.baseView=view;this.img.style.transform='';if(this.walkingMap)this.followPoint(this.center,false);this.host.querySelector('.map-state').textContent='';}
+   try{const response=await fetch(`/api/map?${query}`,{signal:this.abort.signal});if(!response.ok)throw Error();const blob=await response.blob();if(this.destroyed)return;URL.revokeObjectURL(this.imageUrl);this.imageUrl=URL.createObjectURL(blob);this.img.src=this.imageUrl;this.img.hidden=false;this.baseView=view;this.img.style.transform='';if(this.walkingMap)this.alignBase();this.host.querySelector('.map-state').textContent='';}
    catch(error){if(error.name==='AbortError')return;this.failed=true;this.img.hidden=true;this.img.style.transform='';this.unavailable();}
   },250);
  }
