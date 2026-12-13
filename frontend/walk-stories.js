@@ -327,7 +327,9 @@ function activity(walk,lang,editorial,anchor,timing){
  const daylight=walk.home_calendar?.basis==='daylight_public_path';
  const highlight=walk.seasonal_highlight;
  const observed=s.observed_on?dates(s.observed_on,s.observed_on,lang):'';
- const when=dates(walk.availability.activity_from,walk.availability.activity_through,lang,{compactRange:seasonal});
+ const through=walk.availability.activity_through;
+ const when=dates(walk.availability.activity_from,through,lang,{compactRange:seasonal})||
+  (through?bilingual(lang,'Through ','至 ')+dates(through,through,lang):'');
  return `<section class="story-section story-core${seasonal?' story-core--seasonal':''}" data-appearance="${e(highlight?.appearance||'')}">
   <p class="story-core-kicker">${seasonal?bilingual(lang,'Seasonal notes','时令实况'):bilingual(lang,'The main event','核心活动')}</p>
   <h2>${e(title)}</h2>

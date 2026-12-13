@@ -29,6 +29,12 @@ schedule.weekly 逐规则填 weekdays（周一、周二、周三、周四、周�
 售票但未写是否强制预约时 reservation=check_availability。只有明确不需要预约才写 not_required。
 features 只写有正文依据的具体体验。遇到证据缺失用空数组或 null，保留候选。刊物、地图报告和搜索摘要+不能作为页面证据。不要生成坐标、营业时间、票价或 URL。"""
 
+PRODUCT_EXTRACTION = """
+每批至多4个活动。官方已在展的展览若写“展期：即日起至年月日”，请保留含展期与完整截止日的 dates 引文，dates 值留空。优先有明确起止、地点、开放时段或入场方式，且在窗口内能体验的候选。已在举办的也要提取。
+不要把无正式活动的景观作为活动。活动名称使用原文，不翻译或自行补全。保留短而连续的原文，避免跨表格拼接。
+正式展览的场馆通用票务须有明确适用依据。活动时段只公布具体日期时按 overrides 填写，不能将特定日延伸到每周。
+免费或购票有依据但预约未说明时用 check_availability。缺特色不阻断，不能编造。"""
+
 DRAFT = """根据现场活动和已返回的 TraceMate／高德候选，先构思主题体验的开场、活动和收束，再输出 1–2 条城市步行草案。
 目的地只能引用候选 place_id，且必须包含唯一 event_anchor，停留至少20分钟。3–7 个互不重复的节点。
 优先串起自建地点与动态发现地点，用免费公开街道和外部观赏点承接活动，禁止假设其他馆、店或公园届时开放。
@@ -51,6 +57,12 @@ def query_plan(base, product=False):
         ("外滩源", f"{month} 外滩源 暖冬嘉年华 德式圣诞市集 圆明园路 日期 开放时间 购票"),
         ("外滩源", f"{base.year} Christkindlmarkt on the Bund Shanghai hours tickets 外滩源"),
     ]
+    if product:
+        special.extend([
+            ("购票活动", f"{month} 上海 限时 市集 节日 门票 入场时间 营业时间 购票攻略"),
+            ("街区文化", f"{month} 上海 活动日期 每日 开放时间 免费入场 街区 灯光"),
+            ("场馆专题", f"{month} 上海 艺术展 展期 开放时间 门票 周一闭馆 预约 上海美术馆"),
+        ])
     return special + [
         ("节庆", f"{month} {span} 上海文旅 文旅活动 节庆 活动时间 site:meet-in-shanghai.net OR site:shanghai.gov.cn"),
         ("市集", f"{month} {span} 上海 市集 周末 开放时间 虹口 黄浦 徐汇 普陀"),
@@ -196,11 +208,18 @@ class Experiment:
             if row["url"] in manual_urls:
                 selected[row["url"]] = row
         topics = list(dict.fromkeys(topic for topic, _ in query_plan(self.base, self.product)))
+        def priority(row):
+            title = row.get("title") or ""
+            stale = self.product and bool(re.search(r"20\d{2}年", title)) and not any(
+                str(year) in title for year in (self.base.year, window_days(self.base)[-1].year))
+            helpful = self.product and bool(re.search("门票|入场|时间|攻略|预约|指南|开放|tickets|hours", title, re.I))
+            return stale, -source_rank(row["url"]), not helpful, row.get("published") is None
+
         for index in range(2):
             for topic in topics:
                 ranked = sorted((row for row in self.leads.values()
                                  if topic in row["topics"] and row["url"] not in selected and source_rank(row["url"])),
-                                key=lambda row: (-source_rank(row["url"]), row.get("published") is None))
+                                key=priority)
                 if ranked and len(selected) < (28 if index == 0 else 33):
                     selected[ranked[0]["url"]] = ranked[0]
         for row in selected.values():
@@ -238,18 +257,25 @@ class Experiment:
             if sources:
                 batches.append((topic, sources[:4]))
                 used.update(source.id for source in sources[:4])
+        if self.product:
+            # Spend the shared model budget on pages, not one call per search label.
+            pages = list({s.id: s for _, group in batches for s in group}.values())
+            batches = [("上海近期活动", pages[i:i+3]) for i in range(0, len(pages), 3)]
         for label, sources in batches:
             if any(batch["source_ids"] == [s.id for s in sources] for batch in self.collection.get("extraction_batches", [])):
                 continue
             rows = [{"source_id": s.id, "url": s.url, "title": s.title, "published_on": s.published_on.isoformat()
                      if s.published_on else None, "page_text": s.text[:9800]} for s in sources]
             result = self.structured("extraction", "record_events", Claims,
-                                     {"as_of": self.base.isoformat(), "focus": label, "sources": rows}, EXTRACT,
+                                     {"as_of": self.base.isoformat(), "focus": label, "sources": rows,
+                                      "window_end": window_days(self.base)[-1].isoformat()},
+                                     EXTRACT + (PRODUCT_EXTRACTION if self.product else ""),
                                      reason="外滩源及已定位备选来源尚需核验" if label in captured_groups else None)
             if isinstance(result, Claims):
                 self.claims.extend(result.events)
             else:
-                self.collection.setdefault("extraction_errors", []).append({"topic": label, **result})
+                self.collection.setdefault("extraction_errors", []).append({
+                    "topic": label, "source_ids": [s.id for s in sources], **result})
                 if self.product and result.get("reason") not in ("soft_budget_model", "hard_budget_model"):
                     self.save_progress()
                     continue
@@ -309,7 +335,7 @@ class Experiment:
         relevant_since = event.observed_on if seasonal else event.dates.starts.replace(day=1)
         reason = "合格候选导出前复核日期、开放和票务"
         fields = ("venue", "observation", "observed_date", "hours", "access", "admission", "end") if seasonal else (
-            "venue", "dates", "hours", "admission", "features", "venue_closure")
+            "name", "venue", "dates", "hours", "admission", "features", "venue_closure")
         for field in fields:
             for ref in event.citations.get(field, []):
                 refs_by_id.setdefault(ref.source_id, []).append(ref.quote)
@@ -402,7 +428,7 @@ class Experiment:
                     rejections.append({"event": event.name, "reason": "venue_identity_or_entrance_unverified"})
                     continue
                 event.place_id = anchor
-                candidates = pool.nearby(event, anchor, manual.get("map_terms", []))
+                candidates = pool.nearby(event, anchor, manual.get("map_terms", []), autonomous=self.product)
                 if len(candidates) < 2:
                     rejections.append({"event": event.name, "reason": "too_few_candidate_places"})
                     continue
@@ -453,7 +479,9 @@ class Experiment:
         if self.product:
             instruction = instruction.replace("以高德实际步行约 2–5 公里和总体验 120–180 分钟为目标。",
                                               "按叙事和步行连贯性确定长度。节点体验只估计必要停留，短路线不为凑距离加点。")
-            instruction += "\n标题简短有主题感。介绍用一至两句串联活动亮点与沿途体验，节点文案自然具体。只提交一条最优草案，使用3至5站。每站 role 只可用 setting、transition、closing 或唯一的活动角色。preferred_start 要用两位小时和两位分钟。T W A E 各为含 value 和 basis 的对象。每站英文控制在160字符以内。同时提供 description_en 和每一站的 experience_en，英文包含同一站的可执行体验。"
+            instruction += "\n标题简短有主题感。介绍用一至两句串联活动亮点与沿途体验，节点文案自然具体。只提交一条最优草案，使用3至5站。每站 role 只可用 setting、transition、closing 或唯一的活动角色。preferred_start 要用两位小时和两位分钟。T W A E 各为含 value 和 basis 的对象。每站英文控制在160字符以内。anchor_separation_m 仅为筛选参考，优先同岸、步行紧凑的街区组合。若此前实测绕行过长必须更换远端节点。小心江河阻隔。同时提供 description_en 和每一站的 experience_en，英文包含同一站的可执行体验。"
+        if self.product and anchor_role == "event_anchor" and not event.features:
+            instruction += "缺少特色细节。只使用已核实的活动名称、类别、地点与沿途节点，不补写节目、展品或现场内容。"
         if anchor_role == "seasonal_anchor":
             instruction += "\n以已核实的观赏范围与当前景观状态为主题。用日间时段，避免捏造花期、峰值、门票、活动或园区内部步行距离。"
             if self.product:
@@ -469,6 +497,12 @@ class Experiment:
             else:
                 if any("体验长度超出本轮半日目标范围" not in row["limitations"] for row in qualified):
                     break
+                if self.product:
+                    blocked = {f["place_id"] for f in failures if f.get("reason") in
+                               ("walking_endpoint_unverified", "unverified_companion", "segment_endpoint_unverified")}
+                    payload["candidates"] = [c for c in payload["candidates"] if c["place_id"] not in blocked]
+                    if len(payload["candidates"]) < 2:
+                        break
                 payload["previous_attempt"] = failures
                 result = self.structured("drafting", "propose_walks", Drafts, payload, instruction,
                                          reason="重点活动或完整候选需要修订步行方案")
@@ -486,6 +520,8 @@ class Experiment:
                         failures.append({"reason": "adjust_to_half_day_target", "actual_walking_m": route["walking_distance_m"],
                                          "actual_experience_minutes": route["experience_minutes"], "nodes": route["nodes"]})
                 else:
+                    if self.product and failure.get("reason") == "theme_or_walk_quality_too_low":
+                        failure["rejected_sequence"] = [s.place_id for s in draft.stops]
                     failures.append(failure)
         in_profile = [row for row in qualified if "体验长度超出本轮半日目标范围" not in row["limitations"]]
         return in_profile or qualified, failures

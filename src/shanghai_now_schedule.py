@@ -12,7 +12,7 @@ from research.shanghai_now.experiment import Experiment, recent_coverage
 from research.shanghai_now.providers import LIMITS, Ledger, ProviderError, redact
 from .shanghai_now import subject_model, check_bundle
 from .shanghai_now_jobs import (
-    UpdateJobs, current_seasons, event_gaps, report_bundles, background_photos, recover_candidates,
+    UpdateJobs, current_seasons, report_bundles, background_photos, recover_candidates,
 )
 
 LOG = logging.getLogger("uvicorn.error")
@@ -122,12 +122,12 @@ class Run:
     def weekly(self):
         existing = self.catalogue.rows(public=False)
 
-        def known(subject):
+        def known(subject, update_coverage=True):
             for row in existing:
                 bundle = row["payload"]
                 if not matching(subject, bundle) or self.schedule.rebuild(row["id"]):
                     continue
-                if row["state"] in ("published", "draft") and key == "events":
+                if update_coverage and row["state"] in ("published", "draft") and key == "events":
                     # A new story can change interest in an existing route without a new map call.
                     coverage = recent_coverage(subject, exp.sources, self.base)
                     if coverage:
@@ -155,13 +155,15 @@ class Run:
                         raise ValueError("search_provider_unavailable")
                     if "extraction" not in exp.stage_times:
                         exp.collect()
-                    if not exp.collection.get("gaps_checked"):
-                        event_gaps(exp)
-                        exp.collection["gaps_checked"] = True
-                        exp.save_progress()
+                    exp.already_listed = lambda subject: known(subject, update_coverage=False)
                     recover_candidates(exp)
                     report = exp.generate()
-                self.result[key] = {"coverage": report["coverage"], "rejected": report["pending_or_rejected"],
+                repairs = exp.collection.get("repair_rounds", []) if key == "events" else []
+                extraction_issues = [error.get("reason") for error in exp.collection.get("extraction_errors", [])]
+                self.result[key] = {"coverage": report["coverage"],
+                                    "extraction_issues": extraction_issues,
+                                    "repair_rounds": len(repairs),
+                                    "repaired": sum(bool(r.get("verified")) for r in repairs), "rejected": report["pending_or_rejected"],
                                     "candidates": len(report["events"] or report.get("seasonal_anchors", [])),
                                     "verified": len(report["routes"])}
                 if not exp.sources:
@@ -336,6 +338,8 @@ class Schedule:
         try:
             getattr(run, kind)()
             run.publish()
+            count = len(self.catalogue.catalogue())
+            run.result.update(home_count=count, below_target=count < 3)
             status = "partial" if run.retry else "complete"
         except LeaseLost:
             return "superseded"
@@ -364,8 +368,9 @@ class Schedule:
                          (status, now.isoformat(), encode(run.result), kind, period))
         print(encode(dict(job=kind, period=period, status=status, counts=run.result["counts"], retry=retry,
                           estimated_usd=run.result["estimated_usd"], published=list(run.result.get("published", {})),
+                          home_count=run.result.get("home_count"), below_target=run.result.get("below_target"),
                           reviews=run.result.get("reviews"), error=run.result.get("error"),
-                          discovery={k: {field: run.result[k].get(field) for field in ("candidates", "verified", "issue")}
+                          discovery={k: {field: run.result[k].get(field) for field in ("candidates", "verified", "repair_rounds", "repaired", "extraction_issues", "issue")}
                                      for k in ("events", "season") if k in run.result})), flush=True)
         return status
 

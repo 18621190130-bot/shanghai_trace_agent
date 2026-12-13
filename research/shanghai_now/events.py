@@ -279,6 +279,40 @@ def date_mentions(text, day, *, edition=None):
                for pattern in patterns for year in re.findall(pattern, text, re.I))
 
 
+ONGOING = re.compile(r"(?:展期|展览时间|活动时间)\s*[:：]?\s*即日起\s*(?:至|到|[-~—–])\s*(20\d{2})年(\d{1,2})月(\d{1,2})日")
+
+
+def ongoing_window(claim, sources, now):
+    """A dated official statement proves an interval, not the opening day."""
+    if claim.session_start or claim.category != "exhibition":
+        return claim
+    for ref in claim.citations.get("dates", []):
+        src = sources.get(ref.source_id)
+        match = ONGOING.search(normalize(ref.quote))
+        if (not src or not match or not src.published_on or source_rank(src.url) < 3
+                or src.retrieved_at > now + timedelta(minutes=5)
+                or src.published_on > now.astimezone(SHANGHAI).date() or not relevant_source(claim, src, "dates")):
+            continue
+        # Validate a byline date near the title independently of the search timestamp.
+        header = re.search(r"(?m)^\s*(20\d{2})-(\d{2})-(\d{2})\s*$", src.text[:400])
+        if not header or normalize(ref.quote) not in normalize(src.text):
+            continue
+        try:
+            since = date(*map(int, header.groups()))
+            until = date(*map(int, match.groups()))
+        except ValueError:
+            continue
+        if (abs((since - src.published_on).days) > 1 or since > now.astimezone(SHANGHAI).date()
+                or since > until or claim.dates and claim.dates.ends != until):
+            continue
+        preceding = normalize(src.text).split(normalize(ref.quote), 1)[0][-1300:]
+        section = re.split(r"(?:展期|展览时间|活动时间)\s*[:：]", preceding)[-1]
+        if identity(claim.name) not in identity(section):
+            continue
+        return claim.model_copy(update={"dates": Dates(starts=since, ends=until)})
+    return claim
+
+
 def supports_dates(claim, refs):
     evidence = " ".join(ref.quote for _, ref in refs)
     years = {int(year) for year in re.findall(r"(?<!\d)(20\d{2})(?!\d)", evidence)}
@@ -341,6 +375,8 @@ def supports_hours(claim, refs, *, allow_regular_daily=False):
     windows = []
     for source, ref in refs:
         quote = ref.quote
+        # Published schedules often wrap between the weekday label and the clocks.
+        quote = re.sub(r"(?:(?<=[:：日天五六四三二一])|(?<=Opening Hours)|(?<=Opening hours))\s*\n\s*(?=\d{1,2}[:：])", " ", quote)
         for part in re.split(r"[;；。\n（）(),，]", quote):
             if re.search(r"休市|休息|闭馆|休馆|闭园|不开|closed", part, re.I):
                 closed_days.update(weekday_mentions(part))
@@ -348,8 +384,16 @@ def supports_hours(claim, refs, *, allow_regular_daily=False):
                 windows.append((part, source_rank(source.url)))
     if not rules.weekly and not rules.overrides:
         return False
+    if getattr(claim, "category", None) == "exhibition":
+        # Only named first-party visitor guides qualify as regular gallery hours.
+        allow_regular_daily = allow_regular_daily or bool(refs) and all(
+            source_rank(src.url) == 4 and claim.venue and
+            (identity(claim.venue.name) in identity(src.title + src.text) or
+             (VENUE_OFFICIAL_HOSTS.get(claim.venue.name) and
+              under(urlsplit(src.url).hostname or "", VENUE_OFFICIAL_HOSTS[claim.venue.name])))
+            for src, _ in refs)
     ordinary = [(part, rank) for part, rank in windows if allow_regular_daily and rank >= 3 and
-                re.search(r"(?:开放|开园)时间\s*[:：]", part) and not weekday_mentions(part)]
+                re.search(r"(?:开放|开园)时间\s*[:：]|opening hours\s*[:：]?\s*\d", part, re.I) and not weekday_mentions(part)]
     # Several sources can quote the same regular hours. Two incompatible
     # first-party clocks are a conflict, not an invitation to pick one.
     if len({frozenset(clock_mentions(part)) for part, _ in ordinary}) > 1:
@@ -387,7 +431,7 @@ def supports_hours(claim, refs, *, allow_regular_daily=False):
     return True
 
 
-def validated_facts(claim, sources, now):
+def validated_facts(claim, sources, now, *, ongoing=False):
     """Keep only fields supported by real, attributed page text."""
     found = {}
     for field, citations in claim.citations.items():
@@ -409,7 +453,7 @@ def validated_facts(claim, sources, now):
                      for part in [*claim.venue.junction, *(road for pair in claim.venue.segment_endpoints for road in pair),
                                   *([claim.venue.entrance] if claim.venue.entrance else [])]) and
                  (not claim.venue.junction or supports_junction(claim.venue.junction, found.get("venue", []))),
-        "dates": claim.dates and supports_dates(claim, found.get("dates", [])),
+        "dates": claim.dates and (ongoing or supports_dates(claim, found.get("dates", []))),
         "hours": claim.schedule and supports_hours(claim, found.get("hours", [])),
         "admission": claim.admission and supports_admission(claim.admission, joined("admission")),
         "features": bool(claim.features),
@@ -452,7 +496,7 @@ def supports_venue_closure(venue, source, quote):
 
 def supports_admission(admission, text):
     free = r"免費|免费|免票|不收门票|free|开放给公众"
-    ticket = r"门票|购票|售票|票价|凭票|ticket|\bRMB\b"
+    ticket = r"门票|购票|售票|票价|凭票|ticket|\bRMB\b|入场费|票务|通票"
     book = r"预约|reservation|booking|register"
     if not re.search({"free": free, "paid_ticket": ticket,
                       "venue_ticket": ticket, "free_reservation": book}[admission.mode], text, re.I):
@@ -489,6 +533,10 @@ class Event(Strict):
     session_start: datetime | None = None
     place_id: str | None = None
 
+    @property
+    def ongoing(self):
+        return any(ONGOING.search(normalize(ref.quote)) for ref in self.citations.get("dates", []))
+
 
 def reconcile(claims, sources, base, now):
     """Join independent field evidence. Equal-authority disagreements stay pending."""
@@ -504,7 +552,9 @@ def reconcile(claims, sources, base, now):
                 and normalize(ref.quote) in normalize(sources[ref.source_id].text)
                 for ref in claim.citations.get("venue", [])):
             claim = claim.model_copy(update={"venue": claim.venue.model_copy(update={"junction": []})})
-        facts = validated_facts(claim, sources, now)
+        normalized = ongoing_window(claim, sources, now)
+        facts = validated_facts(normalized, sources, now, ongoing=normalized is not claim)
+        claim = normalized
         if "name" not in facts:
             rejections.append({"event": claim.name, "reason": "name_without_page_evidence"})
             continue
@@ -529,6 +579,10 @@ def reconcile(claims, sources, base, now):
             selected, refs, flags = {}, {}, []
             for field, attribute in attr.items():
                 candidates = [(getattr(claim, attribute), facts[field]) for claim, facts in rows if field in facts]
+                if not candidates and field == "features":
+                    # Omit unverified promotional copy. The route must still pass A/W.
+                    selected["features"] = []
+                    continue
                 if not candidates:
                     flags.append(f"missing_{field}_evidence")
                     continue

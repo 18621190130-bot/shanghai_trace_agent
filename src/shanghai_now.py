@@ -121,7 +121,7 @@ def availability(bundle, state, now, *, route_timing=None):
     if seasonal and expiry is not None:
         expiry = min(expiry, datetime.combine(ends + DAY, datetime.min.time(), SHANGHAI))
     result = {"status": state, "can_preview": False, "next_slot": None,
-              "activity_from": starts.isoformat(), "activity_through": ends.isoformat(),
+              "activity_from": None if not seasonal and subject.ongoing else starts.isoformat(), "activity_through": ends.isoformat(),
               "checked_at": bundle.get("checked_at"), "evidence_expires_at": expiry.isoformat() if expiry else None}
     if state != "published":
         return result, []

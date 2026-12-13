@@ -163,3 +163,23 @@ def test_autonomous_rejects_legacy_capture_and_cli_materials():
     with pytest.raises(SystemExit) as exc:
         main(["autonomous", "--materials", "legacy-sources.json"])
     assert exc.value.code == 2
+
+
+def test_public_road_has_two_distinct_intersections_and_access_evidence():
+    area = "落叶不扫：示例路（甲路—乙路）"
+    observation = "示例路的银杏已经转黄"
+    access = "请站在人行道上取景"
+    source = page("https://www.shanghai.gov.cn/demo", "\n".join([area, observation, access]))
+    claim = SeasonalClaim.model_validate({
+        "name": "示例路银杏", "landscape": "银杏", "observed_on": DAY, "state": "viewable",
+        "venue": {"name": "示例路", "kind": "segment", "district": "青浦区",
+                  "segment_endpoints": [["甲路", "乙路"]]},
+        "access": "public_path",
+        "citations": {k: [cite(source, v)] for k, v in
+                      {"venue": area, "observation": observation, "access": access}.items()},
+    })
+    anchor, reasons = audit_observation(claim, {source.id: source}, DAY, NOW)
+    assert not reasons
+    assert anchor.venue.segment_endpoints == [("示例路", "甲路"), ("示例路", "乙路")]
+    source.text += "临时封闭"
+    assert not audit_observation(claim, {source.id: source}, DAY, NOW)[0]

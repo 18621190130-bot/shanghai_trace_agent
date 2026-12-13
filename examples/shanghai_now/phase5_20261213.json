@@ -1,0 +1,4431 @@
+{
+  "window": [
+    "2026-12-13",
+    "2026-12-26"
+  ],
+  "timezone": "Asia/Shanghai",
+  "target_met": false,
+  "notes": "空库一次发布1条。补验从检查点分支，累计2条，次数及费用不可相加。日审另库，含默认五条种子。图片为地点资源，非现场核验。路径仅保留点数。",
+  "runs": {
+    "12/12 上轮": {
+      "status": "complete",
+      "updated": "2026-12-12T21:46:48.452469+08:00",
+      "period": "2026-W50",
+      "counts": {
+        "search": 25,
+        "fetch": 42,
+        "model": 26,
+        "amap": 9
+      },
+      "estimated_usd": 0.117406,
+      "actual_bill_usd": null,
+      "by_stage": {
+        "autonomous_discovery": {
+          "search": {
+            "requests": 3,
+            "successful": 3,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 1.424,
+            "estimated_usd": 0.00225,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 5,
+            "successful": 5,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 5.09,
+            "estimated_usd": 0.00375,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 2.692,
+            "estimated_usd": 0.003634968,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 8406,
+              "output_tokens": 959,
+              "cache_hit_tokens": 128,
+              "cache_miss_tokens": 8278
+            }
+          }
+        },
+        "collection": {
+          "search": {
+            "requests": 11,
+            "successful": 11,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 4.386,
+            "estimated_usd": 0.00825,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 21,
+            "successful": 21,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 36.85,
+            "estimated_usd": 0.01575,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "drafting": {
+          "model": {
+            "requests": 3,
+            "successful": 3,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 20.861,
+            "estimated_usd": 0.008819784,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 14986,
+              "output_tokens": 4795,
+              "cache_miss_tokens": 10122,
+              "cache_hit_tokens": 4864
+            }
+          }
+        },
+        "evidence_gap_search": {
+          "search": {
+            "requests": 5,
+            "successful": 5,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 2.122,
+            "estimated_usd": 0.00375,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 7,
+            "successful": 7,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 3,
+            "request_elapsed_s": 5.251,
+            "estimated_usd": 0.00525,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 5,
+            "successful": 5,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 11.052,
+            "estimated_usd": 0.011534508,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 35781,
+              "output_tokens": 3991,
+              "cache_hit_tokens": 13568,
+              "cache_miss_tokens": 22213
+            }
+          }
+        },
+        "extraction": {
+          "model": {
+            "requests": 11,
+            "successful": 11,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 43.904,
+            "estimated_usd": 0.029184288,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 59132,
+              "output_tokens": 17095,
+              "cache_hit_tokens": 30848,
+              "cache_miss_tokens": 28284
+            }
+          }
+        },
+        "images": {
+          "fetch": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.094,
+            "estimated_usd": null,
+            "requests_with_unknown_cost": 1,
+            "tokens": {}
+          }
+        },
+        "probe": {
+          "search": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.414,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.119,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "recheck": {
+          "search": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.557,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.6,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "routing": {
+          "amap": {
+            "requests": 9,
+            "successful": 9,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 5,
+            "request_elapsed_s": 2.87,
+            "estimated_usd": null,
+            "requests_with_unknown_cost": 9,
+            "tokens": {}
+          }
+        },
+        "seasonal_access_search": {
+          "fetch": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.307,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 2.42,
+            "estimated_usd": 0.00390696,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 12200,
+              "output_tokens": 833,
+              "cache_hit_tokens": 2560,
+              "cache_miss_tokens": 9640
+            }
+          }
+        },
+        "targeted": {
+          "search": {
+            "requests": 4,
+            "successful": 4,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 1,
+            "request_elapsed_s": 1.597,
+            "estimated_usd": 0.003,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 4,
+            "successful": 4,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 8.298,
+            "estimated_usd": 0.003,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 5,
+            "successful": 5,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 12.316,
+            "estimated_usd": 0.010825092,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 31579,
+              "output_tokens": 4074,
+              "cache_hit_tokens": 12032,
+              "cache_miss_tokens": 19547
+            }
+          }
+        }
+      },
+      "events_verified": 2,
+      "issues": {
+        "name_without_page_evidence": 2,
+        "dates_without_current_edition_evidence": 17,
+        "missing_hours_evidence": 8,
+        "missing_admission_evidence": 9,
+        "missing_features_evidence": 3,
+        "missing_venue_evidence": 1,
+        "venue_identity_or_entrance_unverified": 1
+      },
+      "rejected": [
+        {
+          "event": "rolarola中国首家快闪店",
+          "reason": "name_without_page_evidence"
+        },
+        {
+          "event": "玛丽之香“星际漫游”主题快闪",
+          "reason": "name_without_page_evidence"
+        },
+        {
+          "event": "2026PAC第二届“自在烘焙节”",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "上海第二届国际披萨节",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence",
+            "missing_features_evidence"
+          ]
+        },
+        {
+          "event": "“薪想事成”月薪喵全国首展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "循循有新·绿行二手市集",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "「旷野咏叹—于差异处听见彼此」俄罗斯艺术展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence",
+            "missing_features_evidence"
+          ]
+        },
+        {
+          "event": "“世界树之巅”美洲古代文明大展图文展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "皮克斯雪人节",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "“乐游上海・来宝山HI2!2027上海新年第一游”系列活动",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence",
+            "missing_features_evidence"
+          ]
+        },
+        {
+          "event": "达明安·赫斯特：制造相信",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "丹青壮歌——2026年上海中国画院年展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "大始——刘建华个展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "刘家琨：明月构想",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "中国漫画百年回眸巡展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "一瓷一色一世界——上海博物馆藏明清颜色釉瓷器特展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "Whimsical Market戏幕市集",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "LA MER海蓝之谜“奇迹号”绮遇航旅限时快闪",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "马克图布×SNOOPY费尔岛的祝福",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "小猪威比圣诞马戏团主题快闪",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "《肖申克的救赎》主题限时快闪",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "青西水上森林",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "奇迹花园免费开放",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "上海曲水园第五届寒兰展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "爱混敢嗲 随星所愿 冬日活动季",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "情以载物——法国宫廷御窑塞弗尔的求臻之旅",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "鉴入佳镜——金上京历史博物馆藏铜镜展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "异墨——2026“上海抽象画会”水墨抽象艺术展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "迪米特里·德·佩罗：声音剧场",
+          "reason": "venue_identity_or_entrance_unverified"
+        }
+      ],
+      "season": {
+        "coverage": {
+          "readable_pages": 11,
+          "publisher_pages": {
+            "www.shanghai.gov.cn": 8,
+            "www.meet-in-shanghai.net": 3
+          },
+          "phase1_verified_by_category": {},
+          "phase1_verified_by_district": {},
+          "phase1_with_automatic_sources": 0,
+          "phase1_using_manual_source_evidence": 0
+        },
+        "rejected": [
+          "missing_or_conflicting_access_hours"
+        ],
+        "candidates": 0,
+        "verified": 0
+      },
+      "reviews": null,
+      "published": {
+        "walk-3abde222bc8e9d18": 2
+      },
+      "repairs": [],
+      "extraction_errors": [
+        {
+          "topic": "市集",
+          "reason": "invalid_model_output"
+        },
+        {
+          "topic": "博物馆",
+          "reason": "invalid_model_output"
+        },
+        {
+          "topic": "文旅",
+          "reason": "soft_budget_model"
+        },
+        {
+          "topic": "公园",
+          "reason": "soft_budget_model"
+        }
+      ],
+      "season_rounds": [
+        {
+          "stage": "autonomous_discovery",
+          "gaps_before": [],
+          "queries": [
+            {
+              "query": "2026年12月 上海 落叶 银杏 梧桐 落羽杉 最新实况 观赏 公园 site:lhsr.sh.gov.cn OR site:www.shanghai.gov.cn",
+              "hits": 10,
+              "trusted": 10
+            },
+            {
+              "query": "2026年12月 上海 落叶 银杏 梧桐 落羽杉 近一周 实地 观赏路段 site:whlyj.sh.gov.cn OR site:www.meet-in-shanghai.net",
+              "hits": 10,
+              "trusted": 10
+            },
+            {
+              "query": "2026年12月 上海 最新实拍 落叶 银杏 梧桐 落羽杉 公园 观赏 开放时间",
+              "hits": 10,
+              "trusted": 6
+            }
+          ],
+          "new_source_ids": [
+            "3d26bdebb2d703cc",
+            "8cc2b7b017e343cf",
+            "d8509363994d1f9e",
+            "825bc87db341bdf6",
+            "6d7b1ca7dfa1342c"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_viewing_area_evidence",
+            "missing_current_landscape_observation",
+            "missing_or_stale_observation_date",
+            "missing_or_conflicting_access_hours"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "evidence_gap_search",
+          "gaps_before": [
+            "missing_viewing_area_evidence",
+            "missing_current_landscape_observation",
+            "missing_or_stale_observation_date",
+            "missing_or_conflicting_access_hours"
+          ],
+          "queries": [
+            {
+              "query": "上海 巨鹿路（常熟路—富民路） 2026年12月 举办地址 人行入口 场地 近期实况 最新 当前状态 开放时间 入口 门票 预约 官方游园",
+              "hits": 10,
+              "trusted": 6
+            }
+          ],
+          "new_source_ids": [
+            "882a7c217f8bc0d6",
+            "89a26611d44128f0"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_or_conflicting_access_hours"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "evidence_gap_search",
+          "gaps_before": [
+            "missing_or_conflicting_access_hours"
+          ],
+          "queries": [
+            {
+              "query": "上海 上海青西郊野公园 开放时间 入口 门票 预约 官方游园 近期",
+              "hits": 10,
+              "trusted": 1
+            }
+          ],
+          "new_source_ids": [
+            "b38b13952e7bea66",
+            "aefd2d9551fb4c41"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_or_conflicting_access_hours"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "seasonal_access_search",
+          "gaps_before": [
+            "missing_or_conflicting_access_hours"
+          ],
+          "queries": [],
+          "new_source_ids": [
+            "9ef145084562a733",
+            "f8048f62b4837149"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_or_conflicting_access_hours"
+          ],
+          "verified_after": []
+        }
+      ]
+    },
+    "12/13 空库周更": {
+      "status": "complete",
+      "updated": "2026-12-13T12:12:05.196065+08:00",
+      "period": "2026-W50",
+      "counts": {
+        "search": 28,
+        "fetch": 55,
+        "model": 23,
+        "amap": 8
+      },
+      "estimated_usd": 0.129313,
+      "actual_bill_usd": null,
+      "by_stage": {
+        "autonomous_discovery": {
+          "search": {
+            "requests": 3,
+            "successful": 3,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 1.352,
+            "estimated_usd": 0.00225,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 5,
+            "successful": 5,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 14.064,
+            "estimated_usd": 0.00375,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 3.1,
+            "estimated_usd": 0.00300846,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 8209,
+              "output_tokens": 1082,
+              "cache_hit_tokens": 2560,
+              "cache_miss_tokens": 5649
+            }
+          }
+        },
+        "collection": {
+          "search": {
+            "requests": 14,
+            "successful": 14,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 6.133,
+            "estimated_usd": 0.0105,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 26,
+            "successful": 26,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 49.94,
+            "estimated_usd": 0.0195,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "drafting": {
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 4.095,
+            "estimated_usd": 0.00185952,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 5008,
+              "output_tokens": 768,
+              "cache_hit_tokens": 1920,
+              "cache_miss_tokens": 3088
+            }
+          }
+        },
+        "evidence_gap_search": {
+          "search": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.862,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 4,
+            "successful": 4,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.679,
+            "estimated_usd": 0.003,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 6.575,
+            "estimated_usd": 0.00746082,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 20587,
+              "output_tokens": 2325,
+              "cache_hit_tokens": 5120,
+              "cache_miss_tokens": 15467
+            }
+          }
+        },
+        "extraction": {
+          "model": {
+            "requests": 10,
+            "successful": 10,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 46.056,
+            "estimated_usd": 0.03218268,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 66602,
+              "output_tokens": 17538,
+              "cache_hit_tokens": 30080,
+              "cache_miss_tokens": 36522
+            }
+          }
+        },
+        "probe": {
+          "search": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.374,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.122,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "recheck": {
+          "search": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.373,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.275,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "routing": {
+          "amap": {
+            "requests": 8,
+            "successful": 8,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 2.746,
+            "estimated_usd": null,
+            "requests_with_unknown_cost": 8,
+            "tokens": {}
+          }
+        },
+        "seasonal_access_search": {
+          "fetch": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.335,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 3.572,
+            "estimated_usd": 0.00411966,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 11225,
+              "output_tokens": 1254,
+              "cache_hit_tokens": 2560,
+              "cache_miss_tokens": 8665
+            }
+          }
+        },
+        "targeted": {
+          "search": {
+            "requests": 7,
+            "successful": 7,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 2.839,
+            "estimated_usd": 0.00525,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 15,
+            "successful": 15,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 34.521,
+            "estimated_usd": 0.01125,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 8,
+            "successful": 8,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 19.05,
+            "estimated_usd": 0.018431736,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 60702,
+              "output_tokens": 6519,
+              "cache_hit_tokens": 25856,
+              "cache_miss_tokens": 34846
+            }
+          }
+        }
+      },
+      "events_verified": 3,
+      "issues": {
+        "name_without_page_evidence": 1,
+        "dates_without_current_edition_evidence": 10,
+        "missing_hours_evidence": 8,
+        "missing_admission_evidence": 6,
+        "missing_venue_evidence": 3,
+        "conflicting_venue_address": 1,
+        "venue_identity_or_entrance_unverified": 2
+      },
+      "rejected": [
+        {
+          "event": "武康庭流动音乐会",
+          "reason": "name_without_page_evidence"
+        },
+        {
+          "event": "2026PAC第二届“自在烘焙节”",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "上海第二届国际披萨节",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "「旷野咏叹—于差异处听见彼此」俄罗斯艺术展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "外滩源暖冬嘉年华",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "宋韵击剑灯会",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "皮克斯雪人节",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "第九届中国·上海静安国际雕塑展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "克里姆林宫瑰宝 从彼得一世到叶卡捷琳娜二世",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "环宇璀璨 大都会艺术博物馆珠宝珍藏展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "大始——刘建华个展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "“世界树之巅”美洲古代文明大展图文展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "Explore 100 Yangtze River heritage treasures at Shanghai exhibition",
+          "reason": "event_evidence_pending",
+          "details": [
+            "conflicting_venue_address",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "Damien Hirst: Make I Believe",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "情以载物 法国宫廷御窑塞弗尔的求臻之旅",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "迪米特里·德·佩罗:声音剧场",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "蓬皮杜中心典藏(五)想象现实",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "Whimsical Market戏幕市集",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "《肖申克的救赎》主题限时快闪",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "“长江纽带，生命对话”长江经济带珍稀濒危植物专题展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "“生命的交响——蜜源植物与访花昆虫的共生乐章”科普艺术展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "Prehistoric Planet: Dinosaurs — The Epic Immersive Experience",
+          "reason": "venue_identity_or_entrance_unverified"
+        },
+        {
+          "event": "达明安·赫斯特:制造相信",
+          "reason": "venue_identity_or_entrance_unverified"
+        }
+      ],
+      "season": {
+        "coverage": {
+          "readable_pages": 11,
+          "publisher_pages": {
+            "www.meet-in-shanghai.net": 3,
+            "www.shanghai.gov.cn": 7,
+            "finance.sina.com.cn": 1
+          },
+          "phase1_verified_by_category": {},
+          "phase1_verified_by_district": {},
+          "phase1_with_automatic_sources": 0,
+          "phase1_using_manual_source_evidence": 0
+        },
+        "rejected": [
+          "missing_admission_evidence"
+        ],
+        "candidates": 0,
+        "verified": 0
+      },
+      "reviews": null,
+      "published": {
+        "walk-3abde222bc8e9d18": 2
+      },
+      "repairs": [
+        {
+          "event": "Melody.Market | 音乐谷旋外之音冬日街市",
+          "before": [
+            "missing_venue_evidence"
+          ],
+          "query": "上海 2026 Melody.Market | 音乐谷旋外之音冬日街市 上海音乐谷 举办地址 人行入口 场地",
+          "pages": [
+            "8283ec90650d0928",
+            "374324bdf20f0e62"
+          ],
+          "verified": true,
+          "after": []
+        },
+        {
+          "event": "“世界树之巅”美洲古代文明大展图文展",
+          "before": [
+            "missing_admission_evidence"
+          ],
+          "query": "上海 昌硕文化中心 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "0f03cfacfde118f7",
+            "9f269a901988ffe9"
+          ],
+          "verified": false,
+          "after": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "Explore 100 Yangtze River heritage treasures at Shanghai exhibition",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 Shanghai Baoshan International Folk Arts Exposition 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "bc26649ab79a6293",
+            "83875bc4bbd15a1e"
+          ],
+          "verified": false,
+          "after": [
+            "conflicting_venue_address",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "Prehistoric Planet: Dinosaurs — The Epic Immersive Experience",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 West Bund Museum 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "39c6c38cd4b61403",
+            "e3a02bd2e99a98e5",
+            "e33369418400763f"
+          ],
+          "verified": true,
+          "after": []
+        },
+        {
+          "event": "情以载物 法国宫廷御窑塞弗尔的求臻之旅",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 外滩源壹号 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "7abb382ccdd5caff",
+            "956850b74324ba0b",
+            "92d1571d05204092"
+          ],
+          "verified": false,
+          "after": [
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "达明安·赫斯特:制造相信",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 浦东美术馆 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "f4588633c262c41f",
+            "520f040fe2afac59"
+          ],
+          "verified": true,
+          "after": []
+        },
+        {
+          "event": "蓬皮杜中心典藏(五)想象现实",
+          "before": [
+            "missing_admission_evidence"
+          ],
+          "query": "上海 西岸美术馆 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "39c6c38cd4b61403",
+            "a1f410901f7c7aff"
+          ],
+          "verified": false,
+          "after": [
+            "missing_admission_evidence"
+          ]
+        }
+      ],
+      "extraction_errors": [
+        {
+          "topic": "上海近期活动",
+          "reason": "invalid_model_output"
+        }
+      ],
+      "season_rounds": [
+        {
+          "stage": "autonomous_discovery",
+          "gaps_before": [],
+          "queries": [
+            {
+              "query": "2026年12月 上海 落叶 银杏 梧桐 落羽杉 最新实况 观赏 公园 site:lhsr.sh.gov.cn OR site:www.shanghai.gov.cn",
+              "hits": 10,
+              "trusted": 10
+            },
+            {
+              "query": "2026年12月 上海 落叶 银杏 梧桐 落羽杉 近一周 实地 观赏路段 site:whlyj.sh.gov.cn OR site:www.meet-in-shanghai.net",
+              "hits": 10,
+              "trusted": 10
+            },
+            {
+              "query": "2026年12月 上海 最新实拍 落叶 银杏 梧桐 落羽杉 公园 观赏 开放时间",
+              "hits": 10,
+              "trusted": 4
+            }
+          ],
+          "new_source_ids": [
+            "d1e2f099e206101c",
+            "8cc2b7b017e343cf",
+            "c11e7776f21ce347",
+            "26efb964d1f1e487",
+            "090416aaf3c734d9"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "evidence_gap_search",
+          "gaps_before": [
+            "missing_admission_evidence"
+          ],
+          "queries": [
+            {
+              "query": "上海 上海千年古银杏园 2026年12月 购票 预约 入场 官方游园",
+              "hits": 10,
+              "trusted": 1
+            }
+          ],
+          "new_source_ids": [
+            "3d26bdebb2d703cc",
+            "882a7c217f8bc0d6"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "evidence_gap_search",
+          "gaps_before": [
+            "missing_admission_evidence"
+          ],
+          "queries": [
+            {
+              "query": "上海 上海千年古银杏园 2026年12月 购票 预约 入场 官方游园 近期",
+              "hits": 10,
+              "trusted": 3
+            }
+          ],
+          "new_source_ids": [
+            "89a26611d44128f0",
+            "b38b13952e7bea66"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "seasonal_access_search",
+          "gaps_before": [
+            "missing_admission_evidence"
+          ],
+          "queries": [],
+          "new_source_ids": [
+            "aefd2d9551fb4c41",
+            "9ef145084562a733"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        }
+      ]
+    },
+    "补验① 累计": {
+      "status": "complete",
+      "updated": "2026-12-13T12:14:31.021918+08:00",
+      "period": "followup",
+      "counts": {
+        "search": 28,
+        "fetch": 55,
+        "model": 27,
+        "amap": 30
+      },
+      "estimated_usd": 0.135915,
+      "actual_bill_usd": null,
+      "by_stage": {
+        "autonomous_discovery": {
+          "search": {
+            "requests": 3,
+            "successful": 3,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 1.352,
+            "estimated_usd": 0.00225,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 5,
+            "successful": 5,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 14.064,
+            "estimated_usd": 0.00375,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 3.1,
+            "estimated_usd": 0.00300846,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 8209,
+              "output_tokens": 1082,
+              "cache_hit_tokens": 2560,
+              "cache_miss_tokens": 5649
+            }
+          }
+        },
+        "collection": {
+          "search": {
+            "requests": 14,
+            "successful": 14,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 6.133,
+            "estimated_usd": 0.0105,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 26,
+            "successful": 26,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 49.94,
+            "estimated_usd": 0.0195,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "drafting": {
+          "model": {
+            "requests": 5,
+            "successful": 5,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 24.682,
+            "estimated_usd": 0.008461956,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 21631,
+              "output_tokens": 4529,
+              "cache_hit_tokens": 11776,
+              "cache_miss_tokens": 9855
+            }
+          }
+        },
+        "evidence_gap_search": {
+          "search": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.862,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 4,
+            "successful": 4,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.679,
+            "estimated_usd": 0.003,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 6.575,
+            "estimated_usd": 0.00746082,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 20587,
+              "output_tokens": 2325,
+              "cache_hit_tokens": 5120,
+              "cache_miss_tokens": 15467
+            }
+          }
+        },
+        "extraction": {
+          "model": {
+            "requests": 10,
+            "successful": 10,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 46.056,
+            "estimated_usd": 0.03218268,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 66602,
+              "output_tokens": 17538,
+              "cache_hit_tokens": 30080,
+              "cache_miss_tokens": 36522
+            }
+          }
+        },
+        "probe": {
+          "search": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.374,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.122,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "recheck": {
+          "search": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.373,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.275,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "routing": {
+          "amap": {
+            "requests": 30,
+            "successful": 30,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 6,
+            "request_elapsed_s": 10.915,
+            "estimated_usd": null,
+            "requests_with_unknown_cost": 30,
+            "tokens": {}
+          }
+        },
+        "seasonal_access_search": {
+          "fetch": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.335,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 3.572,
+            "estimated_usd": 0.00411966,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 11225,
+              "output_tokens": 1254,
+              "cache_hit_tokens": 2560,
+              "cache_miss_tokens": 8665
+            }
+          }
+        },
+        "targeted": {
+          "search": {
+            "requests": 7,
+            "successful": 7,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 2.839,
+            "estimated_usd": 0.00525,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 15,
+            "successful": 15,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 34.521,
+            "estimated_usd": 0.01125,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 8,
+            "successful": 8,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 19.05,
+            "estimated_usd": 0.018431736,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 60702,
+              "output_tokens": 6519,
+              "cache_hit_tokens": 25856,
+              "cache_miss_tokens": 34846
+            }
+          }
+        }
+      },
+      "events_verified": 4,
+      "issues": {
+        "name_without_page_evidence": 1,
+        "dates_without_current_edition_evidence": 7,
+        "missing_hours_evidence": 9,
+        "missing_admission_evidence": 6,
+        "missing_venue_evidence": 3,
+        "conflicting_venue_address": 1,
+        "venue_identity_or_entrance_unverified": 1,
+        "too_few_candidate_places": 1
+      },
+      "rejected": [
+        {
+          "event": "武康庭流动音乐会",
+          "reason": "name_without_page_evidence"
+        },
+        {
+          "event": "2026PAC第二届“自在烘焙节”",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "上海第二届国际披萨节",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "「旷野咏叹—于差异处听见彼此」俄罗斯艺术展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "外滩源暖冬嘉年华",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "宋韵击剑灯会",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "皮克斯雪人节",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "第九届中国·上海静安国际雕塑展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "大始——刘建华个展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "“世界树之巅”美洲古代文明大展图文展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "Explore 100 Yangtze River heritage treasures at Shanghai exhibition",
+          "reason": "event_evidence_pending",
+          "details": [
+            "conflicting_venue_address",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "Damien Hirst: Make I Believe",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "情以载物 法国宫廷御窑塞弗尔的求臻之旅",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "迪米特里·德·佩罗:声音剧场",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "蓬皮杜中心典藏(五)想象现实",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "Whimsical Market戏幕市集",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "《肖申克的救赎》主题限时快闪",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "“长江纽带，生命对话”长江经济带珍稀濒危植物专题展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "“生命的交响——蜜源植物与访花昆虫的共生乐章”科普艺术展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "Prehistoric Planet: Dinosaurs — The Epic Immersive Experience",
+          "reason": "no_verified_route_draft",
+          "details": [
+            {
+              "reason": "walking_endpoint_unverified",
+              "place_id": "core:p37"
+            },
+            {
+              "reason": "walking_endpoint_unverified",
+              "place_id": "core:p37"
+            }
+          ]
+        },
+        {
+          "event": "达明安·赫斯特:制造相信",
+          "reason": "venue_identity_or_entrance_unverified"
+        },
+        {
+          "event": "克里姆林宫瑰宝 从彼得一世到叶卡捷琳娜二世",
+          "reason": "no_verified_route_draft",
+          "details": [
+            {
+              "reason": "theme_or_walk_quality_too_low",
+              "score": {
+                "components": {
+                  "T": {
+                    "value": 82,
+                    "basis": "展览2026-11-25至2027-03-07，属近期新开幕且跨冬季档期"
+                  },
+                  "W": {
+                    "value": 52.5,
+                    "basis": "博物馆至滨江向西南单向推进，宫廷工艺与工业遗产形成对照，无回头路",
+                    "editorial_value": 78,
+                    "measured_basis": {
+                      "distance_m": 5779,
+                      "experience_minutes": 223,
+                      "longest_leg_m": 3210.0
+                    }
+                  },
+                  "A": {
+                    "value": 80,
+                    "basis": "129件/套克里姆林宫藏品、近半数首次来华，滨江塔吊与船坞提供外部观赏"
+                  },
+                  "E": {
+                    "value": 76,
+                    "basis": "特展有明确结束日期，首次来华展品难以替代；滨江节点为免费公开空间"
+                  }
+                },
+                "total": 71.75
+              },
+              "distance_m": 5779
+            },
+            {
+              "reason": "theme_or_walk_quality_too_low",
+              "score": {
+                "components": {
+                  "T": {
+                    "value": 84,
+                    "basis": "展览2026-11-25至2027-03-07，属近期新开幕并跨冬季档期"
+                  },
+                  "W": {
+                    "value": 48.1,
+                    "basis": "博物馆向西南单向推进至徐汇滨江，宫廷工艺与工业遗存形成对照，无回头路",
+                    "editorial_value": 74,
+                    "measured_basis": {
+                      "distance_m": 5779,
+                      "experience_minutes": 228,
+                      "longest_leg_m": 3210.0
+                    }
+                  },
+                  "A": {
+                    "value": 82,
+                    "basis": "129件/套克里姆林宫藏品、近半数首次来华；远望1号与北票塔吊提供免费外部观赏"
+                  },
+                  "E": {
+                    "value": 78,
+                    "basis": "特展有明确结束日期且展品首次来华；滨江节点为免费公开空间，但可替代性较高"
+                  }
+                },
+                "total": 71.83
+              },
+              "distance_m": 5779
+            }
+          ]
+        },
+        {
+          "event": "环宇璀璨 大都会艺术博物馆珠宝珍藏展",
+          "reason": "too_few_candidate_places"
+        }
+      ],
+      "season": {
+        "coverage": {
+          "readable_pages": 11,
+          "publisher_pages": {
+            "www.meet-in-shanghai.net": 3,
+            "www.shanghai.gov.cn": 7,
+            "finance.sina.com.cn": 1
+          },
+          "phase1_verified_by_category": {},
+          "phase1_verified_by_district": {},
+          "phase1_with_automatic_sources": 0,
+          "phase1_using_manual_source_evidence": 0
+        },
+        "rejected": [
+          {
+            "event": "桃浦西路银杏落叶景观段",
+            "reason": "venue_identity_or_entrance_unverified"
+          }
+        ],
+        "candidates": 2,
+        "verified": 0
+      },
+      "reviews": null,
+      "published": {},
+      "repairs": [
+        {
+          "event": "Melody.Market | 音乐谷旋外之音冬日街市",
+          "before": [
+            "missing_venue_evidence"
+          ],
+          "query": "上海 2026 Melody.Market | 音乐谷旋外之音冬日街市 上海音乐谷 举办地址 人行入口 场地",
+          "pages": [
+            "8283ec90650d0928",
+            "374324bdf20f0e62"
+          ],
+          "verified": true,
+          "after": []
+        },
+        {
+          "event": "“世界树之巅”美洲古代文明大展图文展",
+          "before": [
+            "missing_admission_evidence"
+          ],
+          "query": "上海 昌硕文化中心 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "0f03cfacfde118f7",
+            "9f269a901988ffe9"
+          ],
+          "verified": false,
+          "after": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "Explore 100 Yangtze River heritage treasures at Shanghai exhibition",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 Shanghai Baoshan International Folk Arts Exposition 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "bc26649ab79a6293",
+            "83875bc4bbd15a1e"
+          ],
+          "verified": false,
+          "after": [
+            "conflicting_venue_address",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "Prehistoric Planet: Dinosaurs — The Epic Immersive Experience",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 West Bund Museum 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "39c6c38cd4b61403",
+            "e3a02bd2e99a98e5",
+            "e33369418400763f"
+          ],
+          "verified": true,
+          "after": []
+        },
+        {
+          "event": "情以载物 法国宫廷御窑塞弗尔的求臻之旅",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 外滩源壹号 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "7abb382ccdd5caff",
+            "956850b74324ba0b",
+            "92d1571d05204092"
+          ],
+          "verified": false,
+          "after": [
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "达明安·赫斯特:制造相信",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 浦东美术馆 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "f4588633c262c41f",
+            "520f040fe2afac59"
+          ],
+          "verified": true,
+          "after": []
+        },
+        {
+          "event": "蓬皮杜中心典藏(五)想象现实",
+          "before": [
+            "missing_admission_evidence"
+          ],
+          "query": "上海 西岸美术馆 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "39c6c38cd4b61403",
+            "a1f410901f7c7aff"
+          ],
+          "verified": false,
+          "after": [
+            "missing_admission_evidence"
+          ]
+        }
+      ],
+      "extraction_errors": [
+        {
+          "topic": "上海近期活动",
+          "reason": "invalid_model_output"
+        },
+        {
+          "topic": "上海近期活动",
+          "reason": "soft_budget_model"
+        }
+      ],
+      "season_rounds": [
+        {
+          "stage": "autonomous_discovery",
+          "gaps_before": [],
+          "queries": [
+            {
+              "query": "2026年12月 上海 落叶 银杏 梧桐 落羽杉 最新实况 观赏 公园 site:lhsr.sh.gov.cn OR site:www.shanghai.gov.cn",
+              "hits": 10,
+              "trusted": 10
+            },
+            {
+              "query": "2026年12月 上海 落叶 银杏 梧桐 落羽杉 近一周 实地 观赏路段 site:whlyj.sh.gov.cn OR site:www.meet-in-shanghai.net",
+              "hits": 10,
+              "trusted": 10
+            },
+            {
+              "query": "2026年12月 上海 最新实拍 落叶 银杏 梧桐 落羽杉 公园 观赏 开放时间",
+              "hits": 10,
+              "trusted": 4
+            }
+          ],
+          "new_source_ids": [
+            "d1e2f099e206101c",
+            "8cc2b7b017e343cf",
+            "c11e7776f21ce347",
+            "26efb964d1f1e487",
+            "090416aaf3c734d9"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "evidence_gap_search",
+          "gaps_before": [
+            "missing_admission_evidence"
+          ],
+          "queries": [
+            {
+              "query": "上海 上海千年古银杏园 2026年12月 购票 预约 入场 官方游园",
+              "hits": 10,
+              "trusted": 1
+            }
+          ],
+          "new_source_ids": [
+            "3d26bdebb2d703cc",
+            "882a7c217f8bc0d6"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "evidence_gap_search",
+          "gaps_before": [
+            "missing_admission_evidence"
+          ],
+          "queries": [
+            {
+              "query": "上海 上海千年古银杏园 2026年12月 购票 预约 入场 官方游园 近期",
+              "hits": 10,
+              "trusted": 3
+            }
+          ],
+          "new_source_ids": [
+            "89a26611d44128f0",
+            "b38b13952e7bea66"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "seasonal_access_search",
+          "gaps_before": [
+            "missing_admission_evidence"
+          ],
+          "queries": [],
+          "new_source_ids": [
+            "aefd2d9551fb4c41",
+            "9ef145084562a733"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        }
+      ]
+    },
+    "补验② 累计": {
+      "status": "budget_exhausted",
+      "updated": "2026-12-13T12:19:03.007428+08:00",
+      "period": "validation",
+      "counts": {
+        "search": 29,
+        "fetch": 59,
+        "model": 30,
+        "amap": 41
+      },
+      "estimated_usd": 0.144608,
+      "actual_bill_usd": null,
+      "by_stage": {
+        "autonomous_discovery": {
+          "search": {
+            "requests": 3,
+            "successful": 3,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 1.352,
+            "estimated_usd": 0.00225,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 5,
+            "successful": 5,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 14.064,
+            "estimated_usd": 0.00375,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 3.1,
+            "estimated_usd": 0.00300846,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 8209,
+              "output_tokens": 1082,
+              "cache_hit_tokens": 2560,
+              "cache_miss_tokens": 5649
+            }
+          }
+        },
+        "collection": {
+          "search": {
+            "requests": 14,
+            "successful": 14,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 6.133,
+            "estimated_usd": 0.0105,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 26,
+            "successful": 26,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 49.94,
+            "estimated_usd": 0.0195,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "drafting": {
+          "model": {
+            "requests": 8,
+            "successful": 8,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 38.931,
+            "estimated_usd": 0.014904852,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 38247,
+              "output_tokens": 7218,
+              "cache_hit_tokens": 17792,
+              "cache_miss_tokens": 20455
+            }
+          }
+        },
+        "evidence_gap_search": {
+          "search": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.862,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 4,
+            "successful": 4,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.679,
+            "estimated_usd": 0.003,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 6.575,
+            "estimated_usd": 0.00746082,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 20587,
+              "output_tokens": 2325,
+              "cache_hit_tokens": 5120,
+              "cache_miss_tokens": 15467
+            }
+          }
+        },
+        "extraction": {
+          "model": {
+            "requests": 10,
+            "successful": 10,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 46.056,
+            "estimated_usd": 0.03218268,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 66602,
+              "output_tokens": 17538,
+              "cache_hit_tokens": 30080,
+              "cache_miss_tokens": 36522
+            }
+          }
+        },
+        "images": {
+          "fetch": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.365,
+            "estimated_usd": null,
+            "requests_with_unknown_cost": 2,
+            "tokens": {}
+          }
+        },
+        "probe": {
+          "search": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.374,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.122,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "recheck": {
+          "search": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.755,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 4,
+            "successful": 4,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.545,
+            "estimated_usd": 0.003,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "routing": {
+          "amap": {
+            "requests": 41,
+            "successful": 41,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 35,
+            "request_elapsed_s": 14.641,
+            "estimated_usd": null,
+            "requests_with_unknown_cost": 41,
+            "tokens": {}
+          }
+        },
+        "seasonal_access_search": {
+          "fetch": {
+            "requests": 2,
+            "successful": 2,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.335,
+            "estimated_usd": 0.0015,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 3.572,
+            "estimated_usd": 0.00411966,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 11225,
+              "output_tokens": 1254,
+              "cache_hit_tokens": 2560,
+              "cache_miss_tokens": 8665
+            }
+          }
+        },
+        "targeted": {
+          "search": {
+            "requests": 7,
+            "successful": 7,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 2.839,
+            "estimated_usd": 0.00525,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 15,
+            "successful": 15,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 34.521,
+            "estimated_usd": 0.01125,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 8,
+            "successful": 8,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 19.05,
+            "estimated_usd": 0.018431736,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 60702,
+              "output_tokens": 6519,
+              "cache_hit_tokens": 25856,
+              "cache_miss_tokens": 34846
+            }
+          }
+        }
+      },
+      "events_verified": 4,
+      "issues": {
+        "name_without_page_evidence": 1,
+        "dates_without_current_edition_evidence": 7,
+        "missing_hours_evidence": 9,
+        "missing_admission_evidence": 6,
+        "missing_venue_evidence": 3,
+        "conflicting_venue_address": 1,
+        "venue_identity_or_entrance_unverified": 1
+      },
+      "rejected": [
+        {
+          "event": "武康庭流动音乐会",
+          "reason": "name_without_page_evidence"
+        },
+        {
+          "event": "2026PAC第二届“自在烘焙节”",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "上海第二届国际披萨节",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "「旷野咏叹—于差异处听见彼此」俄罗斯艺术展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "外滩源暖冬嘉年华",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "宋韵击剑灯会",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "皮克斯雪人节",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "第九届中国·上海静安国际雕塑展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "大始——刘建华个展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "“世界树之巅”美洲古代文明大展图文展",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "Explore 100 Yangtze River heritage treasures at Shanghai exhibition",
+          "reason": "event_evidence_pending",
+          "details": [
+            "conflicting_venue_address",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "Damien Hirst: Make I Believe",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "情以载物 法国宫廷御窑塞弗尔的求臻之旅",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "迪米特里·德·佩罗:声音剧场",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "蓬皮杜中心典藏(五)想象现实",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "Whimsical Market戏幕市集",
+          "reason": "event_evidence_pending",
+          "details": [
+            "missing_venue_evidence",
+            "missing_hours_evidence",
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "《肖申克的救赎》主题限时快闪",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "“长江纽带，生命对话”长江经济带珍稀濒危植物专题展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "“生命的交响——蜜源植物与访花昆虫的共生乐章”科普艺术展",
+          "reason": "dates_without_current_edition_evidence"
+        },
+        {
+          "event": "达明安·赫斯特:制造相信",
+          "reason": "venue_identity_or_entrance_unverified"
+        },
+        {
+          "event": "克里姆林宫瑰宝 从彼得一世到叶卡捷琳娜二世",
+          "reason": "no_verified_route_draft",
+          "details": [
+            {
+              "reason": "theme_or_walk_quality_too_low",
+              "score": {
+                "components": {
+                  "T": {
+                    "value": 82,
+                    "basis": "展览2026-11-25至2027-03-07，属近期新开幕且跨冬季档期"
+                  },
+                  "W": {
+                    "value": 52.5,
+                    "basis": "博物馆至滨江向西南单向推进，宫廷工艺与工业遗产形成对照，无回头路",
+                    "editorial_value": 78,
+                    "measured_basis": {
+                      "distance_m": 5779,
+                      "experience_minutes": 223,
+                      "longest_leg_m": 3210.0
+                    }
+                  },
+                  "A": {
+                    "value": 80,
+                    "basis": "129件/套克里姆林宫藏品、近半数首次来华，滨江塔吊与船坞提供外部观赏"
+                  },
+                  "E": {
+                    "value": 76,
+                    "basis": "特展有明确结束日期，首次来华展品难以替代；滨江节点为免费公开空间"
+                  }
+                },
+                "total": 71.75
+              },
+              "distance_m": 5779,
+              "rejected_sequence": [
+                "amap:B001575WDA",
+                "amap:B0GUVZW63S",
+                "core:p43",
+                "core:p38",
+                "core:p42"
+              ]
+            },
+            {
+              "reason": "theme_or_walk_quality_too_low",
+              "score": {
+                "components": {
+                  "T": {
+                    "value": 84,
+                    "basis": "展览2026-11-25至2027-03-07，属近期新开幕并跨冬季档期"
+                  },
+                  "W": {
+                    "value": 48.1,
+                    "basis": "博物馆向西南单向推进至徐汇滨江，宫廷工艺与工业遗存形成对照，无回头路",
+                    "editorial_value": 74,
+                    "measured_basis": {
+                      "distance_m": 5779,
+                      "experience_minutes": 228,
+                      "longest_leg_m": 3210.0
+                    }
+                  },
+                  "A": {
+                    "value": 82,
+                    "basis": "129件/套克里姆林宫藏品、近半数首次来华；远望1号与北票塔吊提供免费外部观赏"
+                  },
+                  "E": {
+                    "value": 78,
+                    "basis": "特展有明确结束日期且展品首次来华；滨江节点为免费公开空间，但可替代性较高"
+                  }
+                },
+                "total": 71.83
+              },
+              "distance_m": 5779,
+              "rejected_sequence": [
+                "amap:B001575WDA",
+                "amap:B0GUVZW63S",
+                "core:p43",
+                "core:p38",
+                "core:p42"
+              ]
+            },
+            {
+              "reason": "invalid_model_output"
+            }
+          ]
+        },
+        {
+          "event": "环宇璀璨 大都会艺术博物馆珠宝珍藏展",
+          "reason": "no_verified_route_draft",
+          "details": [
+            {
+              "reason": "hard_budget_model"
+            }
+          ]
+        }
+      ],
+      "season": {
+        "coverage": {
+          "readable_pages": 11,
+          "publisher_pages": {
+            "www.meet-in-shanghai.net": 3,
+            "www.shanghai.gov.cn": 7,
+            "finance.sina.com.cn": 1
+          },
+          "phase1_verified_by_category": {},
+          "phase1_verified_by_district": {},
+          "phase1_with_automatic_sources": 0,
+          "phase1_using_manual_source_evidence": 0
+        },
+        "rejected": [
+          {
+            "event": "桃浦西路银杏落叶景观段",
+            "reason": "venue_identity_or_entrance_unverified"
+          }
+        ],
+        "candidates": 2,
+        "verified": 0
+      },
+      "reviews": null,
+      "published": {
+        "walk-5265a00ce361a845": 2
+      },
+      "repairs": [
+        {
+          "event": "Melody.Market | 音乐谷旋外之音冬日街市",
+          "before": [
+            "missing_venue_evidence"
+          ],
+          "query": "上海 2026 Melody.Market | 音乐谷旋外之音冬日街市 上海音乐谷 举办地址 人行入口 场地",
+          "pages": [
+            "8283ec90650d0928",
+            "374324bdf20f0e62"
+          ],
+          "verified": true,
+          "after": []
+        },
+        {
+          "event": "“世界树之巅”美洲古代文明大展图文展",
+          "before": [
+            "missing_admission_evidence"
+          ],
+          "query": "上海 昌硕文化中心 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "0f03cfacfde118f7",
+            "9f269a901988ffe9"
+          ],
+          "verified": false,
+          "after": [
+            "missing_admission_evidence"
+          ]
+        },
+        {
+          "event": "Explore 100 Yangtze River heritage treasures at Shanghai exhibition",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 Shanghai Baoshan International Folk Arts Exposition 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "bc26649ab79a6293",
+            "83875bc4bbd15a1e"
+          ],
+          "verified": false,
+          "after": [
+            "conflicting_venue_address",
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "Prehistoric Planet: Dinosaurs — The Epic Immersive Experience",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 West Bund Museum 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "39c6c38cd4b61403",
+            "e3a02bd2e99a98e5",
+            "e33369418400763f"
+          ],
+          "verified": true,
+          "after": []
+        },
+        {
+          "event": "情以载物 法国宫廷御窑塞弗尔的求臻之旅",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 外滩源壹号 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "7abb382ccdd5caff",
+            "956850b74324ba0b",
+            "92d1571d05204092"
+          ],
+          "verified": false,
+          "after": [
+            "missing_hours_evidence"
+          ]
+        },
+        {
+          "event": "达明安·赫斯特:制造相信",
+          "before": [
+            "missing_hours_evidence"
+          ],
+          "query": "上海 浦东美术馆 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "f4588633c262c41f",
+            "520f040fe2afac59"
+          ],
+          "verified": true,
+          "after": []
+        },
+        {
+          "event": "蓬皮杜中心典藏(五)想象现实",
+          "before": [
+            "missing_admission_evidence"
+          ],
+          "query": "上海 西岸美术馆 官网 参观指南 开放时间 门票 预约 闭馆",
+          "pages": [
+            "39c6c38cd4b61403",
+            "a1f410901f7c7aff"
+          ],
+          "verified": false,
+          "after": [
+            "missing_admission_evidence"
+          ]
+        }
+      ],
+      "extraction_errors": [
+        {
+          "topic": "上海近期活动",
+          "reason": "invalid_model_output"
+        },
+        {
+          "topic": "上海近期活动",
+          "reason": "soft_budget_model"
+        }
+      ],
+      "season_rounds": [
+        {
+          "stage": "autonomous_discovery",
+          "gaps_before": [],
+          "queries": [
+            {
+              "query": "2026年12月 上海 落叶 银杏 梧桐 落羽杉 最新实况 观赏 公园 site:lhsr.sh.gov.cn OR site:www.shanghai.gov.cn",
+              "hits": 10,
+              "trusted": 10
+            },
+            {
+              "query": "2026年12月 上海 落叶 银杏 梧桐 落羽杉 近一周 实地 观赏路段 site:whlyj.sh.gov.cn OR site:www.meet-in-shanghai.net",
+              "hits": 10,
+              "trusted": 10
+            },
+            {
+              "query": "2026年12月 上海 最新实拍 落叶 银杏 梧桐 落羽杉 公园 观赏 开放时间",
+              "hits": 10,
+              "trusted": 4
+            }
+          ],
+          "new_source_ids": [
+            "d1e2f099e206101c",
+            "8cc2b7b017e343cf",
+            "c11e7776f21ce347",
+            "26efb964d1f1e487",
+            "090416aaf3c734d9"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "evidence_gap_search",
+          "gaps_before": [
+            "missing_admission_evidence"
+          ],
+          "queries": [
+            {
+              "query": "上海 上海千年古银杏园 2026年12月 购票 预约 入场 官方游园",
+              "hits": 10,
+              "trusted": 1
+            }
+          ],
+          "new_source_ids": [
+            "3d26bdebb2d703cc",
+            "882a7c217f8bc0d6"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "evidence_gap_search",
+          "gaps_before": [
+            "missing_admission_evidence"
+          ],
+          "queries": [
+            {
+              "query": "上海 上海千年古银杏园 2026年12月 购票 预约 入场 官方游园 近期",
+              "hits": 10,
+              "trusted": 3
+            }
+          ],
+          "new_source_ids": [
+            "89a26611d44128f0",
+            "b38b13952e7bea66"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        },
+        {
+          "stage": "seasonal_access_search",
+          "gaps_before": [
+            "missing_admission_evidence"
+          ],
+          "queries": [],
+          "new_source_ids": [
+            "aefd2d9551fb4c41",
+            "9ef145084562a733"
+          ],
+          "extraction_issue": null,
+          "gaps_after": [
+            "missing_admission_evidence"
+          ],
+          "verified_after": []
+        }
+      ]
+    },
+    "独立混合库日审": {
+      "status": "complete",
+      "updated": "2026-12-13T12:17:39.838385+08:00",
+      "period": "2026-12-13",
+      "counts": {
+        "fetch": 20,
+        "search": 7,
+        "model": 1
+      },
+      "estimated_usd": 0.024147,
+      "actual_bill_usd": null,
+      "by_stage": {
+        "recheck": {
+          "search": {
+            "requests": 6,
+            "successful": 6,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 2.439,
+            "estimated_usd": 0.0045,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 16,
+            "successful": 16,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 67.781,
+            "estimated_usd": 0.012,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          }
+        },
+        "seasonal_access_search": {
+          "search": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.541,
+            "estimated_usd": 0.00075,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "fetch": {
+            "requests": 4,
+            "successful": 4,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 0.64,
+            "estimated_usd": 0.003,
+            "requests_with_unknown_cost": 0,
+            "tokens": {}
+          },
+          "model": {
+            "requests": 1,
+            "successful": 1,
+            "empty": 0,
+            "failed": 0,
+            "cache_hits": 0,
+            "request_elapsed_s": 2.874,
+            "estimated_usd": 0.0038967,
+            "requests_with_unknown_cost": 0,
+            "tokens": {
+              "input_tokens": 8861,
+              "output_tokens": 1032,
+              "cache_miss_tokens": 8861
+            }
+          }
+        }
+      },
+      "events_verified": null,
+      "issues": {},
+      "rejected": [],
+      "season": null,
+      "reviews": {
+        "walk-3abde222bc8e9d18": "confirmed",
+        "bund-christmas-2026": "confirmed",
+        "hongkou-melody-market-2026": "confirmed",
+        "west-bund-computer-worlds-2026": "confirmed",
+        "suzhou-creek-soil-exhibition-2026": "confirmed",
+        "guilin-park-autumn-colour-2026": "confirmed"
+      },
+      "published": {},
+      "repairs": [],
+      "extraction_errors": [],
+      "season_rounds": []
+    }
+  },
+  "audit": {
+    "before": 5,
+    "codes": [
+      202,
+      409,
+      202
+    ],
+    "unchanged": true,
+    "after": 5,
+    "stale": 0
+  },
+  "walks": [
+    {
+      "id": "walk-3abde222bc8e9d18",
+      "subject": {
+        "id": "3abde222bc8e9d18",
+        "name": "Melody.Market | 音乐谷旋外之音冬日街市",
+        "name_en": "Melody.Market",
+        "category": "market",
+        "district": "虹口区",
+        "dates": {
+          "starts": "2026-12-11",
+          "ends": "2027-01-03"
+        },
+        "venue": {
+          "name": "上海音乐谷",
+          "district": "虹口区",
+          "address": null,
+          "kind": "area",
+          "entrance": null,
+          "junction": [],
+          "segment_endpoints": [],
+          "closed_through": null
+        },
+        "schedule": {
+          "weekly": [
+            {
+              "opens": "15:00",
+              "closes": "21:00",
+              "last_entry": null,
+              "weekdays": [
+                "周五"
+              ]
+            },
+            {
+              "opens": "12:00",
+              "closes": "21:00",
+              "last_entry": null,
+              "weekdays": [
+                "周六",
+                "周日"
+              ]
+            }
+          ],
+          "overrides": {
+            "2026-12-25": [],
+            "2027-01-01": [
+              {
+                "opens": "12:00",
+                "closes": "21:00",
+                "last_entry": null
+              }
+            ]
+          }
+        },
+        "admission": {
+          "mode": "paid_ticket",
+          "note": "门票18.8元/人，凭当日门票可兑换指定爆米花或虹口文创雪糕",
+          "reservation": "check_availability"
+        },
+        "features": [
+          "木屋摊位与雪花造型灯饰串联街巷",
+          "乐队live、夜光巡游、快闪舞蹈等现场演出",
+          "童趣村免费手工体验课堂",
+          "票根联动音乐谷片区商户折扣"
+        ],
+        "session_start": null,
+        "place_id": "amap:B0FFG4F6H2"
+      },
+      "route": {
+        "event_id": "3abde222bc8e9d18",
+        "seasonal_anchor_id": null,
+        "theme": "festival",
+        "district": "虹口区",
+        "category": "market",
+        "museum_exhibit": false,
+        "title_zh": "冬日声线：从街市到江岸",
+        "title_en": "Winter Soundline: Market to Riverside",
+        "description": "先在上海音乐谷的冬日街市里听现场、逛木屋摊位，再沿免费公开街道向南，用虹口救火会旧址与北外滩滨江的夜色收束这条单向步行线。",
+        "description_en": "Start inside the Melody.Market winter street fair at Shanghai Music Valley, then walk south on free public streets, closing with the old fire station facade and the North Bund riverside at dusk.",
+        "nodes": [
+          {
+            "place_id": "amap:B0FFG4F6H2",
+            "role": "event_anchor",
+            "experience": "按当日开放时段入场，先绕木屋摊位与雪花造型灯饰走一圈，记下乐队live与夜光巡游的现场位置；凭当日门票兑换指定爆米花或虹口文创雪糕，再决定在童趣村手工课堂停留多久。",
+            "experience_en": "Enter within today's opening hours, loop the wooden stalls and snowflake lights, note where the live band and glow parade happen, redeem your ticket for popcorn or a Hongkou ice cream, then pick a free craft class.",
+            "stay_min": 90,
+            "event_id": "3abde222bc8e9d18",
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "按当日开放时段入场，先绕木屋摊位与雪花造型灯饰走一圈，记下乐队live与夜光巡游的现场位置；凭当日门票兑换指定爆米花或虹口文创雪糕，再决定在童趣村手工课堂停留多久。",
+              "en": "Enter within today's opening hours, loop the wooden stalls and snowflake lights, note where the live band and glow parade happen, redeem your ticket for popcorn or a Hongkou ice cream, then pick a free craft class."
+            },
+            "name": "上海音乐谷"
+          },
+          {
+            "place_id": "amap:B0FFL0DTCV",
+            "role": "transition",
+            "experience": "出音乐谷后沿武进路向东南步行，在武进路与吴淞路交叉口东北侧停下，从外部看虹口救火会旧址的塔楼轮廓与转角立面，对照街市里临时搭建的木屋，感受两种“城市舞台”的差别。",
+            "experience_en": "Walk southeast along Wujin Road and pause at its junction with Wusong Road; from outside, compare the old fire station's tower and corner facade with the fair's temporary wooden huts.",
+            "stay_min": 15,
+            "event_id": null,
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "出音乐谷后沿武进路向东南步行，在武进路与吴淞路交叉口东北侧停下，从外部看虹口救火会旧址的塔楼轮廓与转角立面，对照街市里临时搭建的木屋，感受两种“城市舞台”的差别。",
+              "en": "Walk southeast along Wujin Road and pause at its junction with Wusong Road; from outside, compare the old fire station's tower and corner facade with the fair's temporary wooden huts."
+            },
+            "name": "虹口救火会旧址"
+          },
+          {
+            "place_id": "amap:B0FFHS1LDX",
+            "role": "closing",
+            "experience": "继续向南到北外滩滨江绿地健身步道，沿江面朝陆家嘴方向慢走，把街市听到的旋律在心里复述一遍；找一处开阔栏杆位看对岸灯光渐亮，作为整条路线的收束。",
+            "experience_en": "Continue south to the North Bund riverside fitness path, walk toward the Lujiazui skyline, replay the market melodies in your head, and end at an open railing spot as the far-bank lights come on.",
+            "stay_min": 30,
+            "event_id": null,
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "继续向南到北外滩滨江绿地健身步道，沿江面朝陆家嘴方向慢走，把街市听到的旋律在心里复述一遍；找一处开阔栏杆位看对岸灯光渐亮，作为整条路线的收束。",
+              "en": "Continue south to the North Bund riverside fitness path, walk toward the Lujiazui skyline, replay the market melodies in your head, and end at an open railing spot as the far-bank lights come on."
+            },
+            "name": "北外滩滨江绿地健身步道"
+          }
+        ],
+        "legs": [
+          {
+            "status": "verified",
+            "minutes": 7.17,
+            "distance_m": 538.0,
+            "roads": [
+              "沙泾路",
+              "溧阳路",
+              "周家嘴路",
+              "九龙路",
+              "武进路"
+            ],
+            "steps": [
+              {
+                "instruction": "向东步行4米右转",
+                "road": null,
+                "distance_m": 4.0,
+                "duration_s": 3.0,
+                "polyline": [
+                  [
+                    121.491636,
+                    31.254219
+                  ],
+                  [
+                    121.49168,
+                    31.254223
+                  ]
+                ]
+              },
+              {
+                "instruction": "沿沙泾路向南步行28米左转",
+                "road": "沙泾路",
+                "distance_m": 28.0,
+                "duration_s": 22.0,
+                "polyline": [
+                  [
+                    121.49168,
+                    31.254223
+                  ],
+                  [
+                    121.491675,
+                    31.253971
+                  ]
+                ]
+              },
+              {
+                "instruction": "沿溧阳路向东南步行66米右转",
+                "road": "溧阳路",
+                "distance_m": 66.0,
+                "duration_s": 53.0,
+                "polyline": [
+                  [
+                    121.491671,
+                    31.253967
+                  ],
+                  [
+                    121.491823,
+                    31.253911
+                  ],
+                  [
+                    121.492001,
+                    31.253815
+                  ],
+                  [
+                    121.49214,
+                    31.253694
+                  ],
+                  [
+                    121.492201,
+                    31.253607
+                  ]
+                ]
+              },
+              {
+                "instruction": "沿周家嘴路向西步行51米右转",
+                "road": "周家嘴路",
+                "distance_m": 51.0,
+                "duration_s": 41.0,
+                "polyline": [
+                  [
+                    121.492201,
+                    31.253602
+                  ],
+                  [
+                    121.491701,
+                    31.253446
+                  ]
+                ]
+              },
+              {
+                "instruction": "沿九龙路向西北步行160米向左前方行走",
+                "road": "九龙路",
+                "distance_m": 160.0,
+                "duration_s": 128.0,
+                "polyline": [
+                  [
+                    121.491697,
+                    31.253442
+                  ],
+                  [
+                    121.491619,
+                    31.253585
+                  ],
+                  [
+                    121.491554,
+                    31.253655
+                  ],
+                  [
+                    121.49148,
+                    31.253702
+                  ],
+                  [
+                    121.491306,
+                    31.253767
+                  ],
+                  [
+                    121.491111,
+                    31.253837
+                  ],
+                  [
+                    121.490234,
+                    31.254089
+                  ]
+                ]
+              },
+              {
+                "instruction": "沿武进路向西南步行229米到达目的地",
+                "road": "武进路",
+                "distance_m": 229.0,
+                "duration_s": 183.0,
+                "polyline": [
+                  [
+                    121.49023,
+                    31.254089
+                  ],
+                  [
+                    121.489657,
+                    31.253859
+                  ],
+                  [
+                    121.489384,
+                    31.253741
+                  ],
+                  [
+                    121.488841,
+                    31.253529
+                  ],
+                  [
+                    121.488594,
+                    31.253433
+                  ],
+                  [
+                    121.48839,
+                    31.253355
+                  ],
+                  [
+                    121.488038,
+                    31.253203
+                  ]
+                ]
+              }
+            ],
+            "retrieved_at": "2026-12-13T04:12:03.262458+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.254219,
+              "lng": 121.491638,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.253203,
+              "lng": 121.488035,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFG4F6H2",
+            "to_place_id": "amap:B0FFL0DTCV",
+            "provider": "amap",
+            "coordinate_system": "GCJ02",
+            "path_points": 24
+          },
+          {
+            "status": "verified",
+            "minutes": 22.98,
+            "distance_m": 1724.0,
+            "roads": [
+              "武进路",
+              "九龙路",
+              "东大名路"
+            ],
+            "steps": [
+              {
+                "instruction": "沿武进路向东北步行229米向右前方行走",
+                "road": "武进路",
+                "distance_m": 229.0,
+                "duration_s": 183.0,
+                "polyline": [
+                  [
+                    121.488034,
+                    31.253199
+                  ],
+                  [
+                    121.488385,
+                    31.253351
+                  ],
+                  [
+                    121.488589,
+                    31.253429
+                  ],
+                  [
+                    121.488837,
+                    31.253524
+                  ],
+                  [
+                    121.489379,
+                    31.253737
+                  ],
+                  [
+                    121.489653,
+                    31.253854
+                  ],
+                  [
+                    121.49023,
+                    31.254089
+                  ]
+                ]
+              },
+              {
+                "instruction": "沿九龙路向东南步行1025米左转",
+                "road": "九龙路",
+                "distance_m": 1025.0,
+                "duration_s": 820.0,
+                "polyline": [
+                  [
+                    121.49023,
+                    31.254089
+                  ],
+                  [
+                    121.491107,
+                    31.253841
+                  ],
+                  [
+                    121.491302,
+                    31.253772
+                  ],
+                  [
+                    121.491476,
+                    31.253707
+                  ],
+                  [
+                    121.491549,
+                    31.253659
+                  ],
+                  [
+                    121.491615,
+                    31.253589
+                  ],
+                  [
+                    121.491697,
+                    31.253446
+                  ],
+                  [
+                    121.491788,
+                    31.253294
+                  ],
+                  [
+                    121.491866,
+                    31.253021
+                  ],
+                  [
+                    121.491875,
+                    31.252886
+                  ],
+                  [
+                    121.491801,
+                    31.252344
+                  ],
+                  [
+                    121.491758,
+                    31.252174
+                  ],
+                  [
+                    121.491706,
+                    31.25197
+                  ],
+                  [
+                    121.491584,
+                    31.251458
+                  ],
+                  [
+                    121.491532,
+                    31.251263
+                  ],
+                  [
+                    121.491519,
+                    31.251037
+                  ],
+                  [
+                    121.491536,
+                    31.250911
+                  ],
+                  [
+                    121.491593,
+                    31.250773
+                  ],
+                  [
+                    121.491632,
+                    31.250716
+                  ],
+                  [
+                    121.49171,
+                    31.250638
+                  ],
+                  [
+                    121.492253,
+                    31.250286
+                  ],
+                  [
+                    121.492383,
+                    31.250152
+                  ],
+                  [
+                    121.492574,
+                    31.249887
+                  ],
+                  [
+                    121.492726,
+                    31.249562
+                  ],
+                  [
+                    121.492769,
+                    31.249427
+                  ],
+                  [
+                    121.492834,
+                    31.249271
+                  ],
+                  [
+                    121.493038,
+                    31.248785
+                  ],
+                  [
+                    121.493064,
+                    31.248707
+                  ],
+                  [
+                    121.493164,
+                    31.248494
+                  ],
+                  [
+                    121.493342,
+                    31.248168
+                  ],
+                  [
+                    121.493451,
+                    31.248034
+                  ],
+                  [
+                    121.493477,
+                    31.248003
+                  ],
+                  [
+                    121.493524,
+                    31.247964
+                  ],
+                  [
+                    121.493685,
+                    31.24786
+                  ],
+                  [
+                    121.49418,
+                    31.247561
+                  ],
+                  [
+                    121.494475,
+                    31.247378
+                  ],
+                  [
+                    121.494635,
+                    31.247248
+                  ],
+                  [
+                    121.494705,
+                    31.247174
+                  ],
+                  [
+                    121.494818,
+                    31.24701
+                  ],
+                  [
+                    121.494857,
+                    31.246923
+                  ],
+                  [
+                    121.494887,
+                    31.246797
+                  ],
+                  [
+                    121.4949,
+                    31.246693
+                  ]
+                ]
+              },
+              {
+                "instruction": "沿东大名路向东北步行284米右转",
+                "road": "东大名路",
+                "distance_m": 284.0,
+                "duration_s": 227.0,
+                "polyline": [
+                  [
+                    121.4949,
+                    31.246688
+                  ],
+                  [
+                    121.494961,
+                    31.246749
+                  ],
+                  [
+                    121.495091,
+                    31.24681
+                  ],
+                  [
+                    121.495234,
+                    31.246862
+                  ],
+                  [
+                    121.495781,
+                    31.247105
+                  ],
+                  [
+                    121.496233,
+                    31.247313
+                  ],
+                  [
+                    121.49628,
+                    31.247335
+                  ],
+                  [
+                    121.496749,
+                    31.247556
+                  ],
+                  [
+                    121.496923,
+                    31.2476
+                  ],
+                  [
+                    121.497196,
+                    31.247721
+                  ],
+                  [
+                    121.497561,
+                    31.247886
+                  ]
+                ]
+              },
+              {
+                "instruction": "向南步行145米左转",
+                "road": null,
+                "distance_m": 145.0,
+                "duration_s": 116.0,
+                "polyline": [
+                  [
+                    121.497561,
+                    31.247891
+                  ],
+                  [
+                    121.497747,
+                    31.247552
+                  ],
+                  [
+                    121.497752,
+                    31.247483
+                  ],
+                  [
+                    121.497747,
+                    31.247383
+                  ],
+                  [
+                    121.497739,
+                    31.247331
+                  ],
+                  [
+                    121.497739,
+                    31.247209
+                  ],
+                  [
+                    121.497739,
+                    31.24714
+                  ],
+                  [
+                    121.497769,
+                    31.247005
+                  ],
+                  [
+                    121.497786,
+                    31.246953
+                  ],
+                  [
+                    121.497817,
+                    31.246897
+                  ],
+                  [
+                    121.497873,
+                    31.24681
+                  ],
+                  [
+                    121.497891,
+                    31.246762
+                  ],
+                  [
+                    121.497904,
+                    31.246632
+                  ]
+                ]
+              },
+              {
+                "instruction": "向东步行41米到达目的地",
+                "road": null,
+                "distance_m": 41.0,
+                "duration_s": 33.0,
+                "polyline": [
+                  [
+                    121.497904,
+                    31.246628
+                  ],
+                  [
+                    121.497943,
+                    31.246636
+                  ],
+                  [
+                    121.498034,
+                    31.246632
+                  ],
+                  [
+                    121.498082,
+                    31.246632
+                  ],
+                  [
+                    121.498147,
+                    31.246645
+                  ],
+                  [
+                    121.498199,
+                    31.246662
+                  ],
+                  [
+                    121.498238,
+                    31.24668
+                  ],
+                  [
+                    121.498312,
+                    31.246714
+                  ]
+                ]
+              }
+            ],
+            "retrieved_at": "2026-12-13T04:12:03.750394+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.253203,
+              "lng": 121.488035,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.246679,
+              "lng": 121.49834,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFL0DTCV",
+            "to_place_id": "amap:B0FFHS1LDX",
+            "provider": "amap",
+            "coordinate_system": "GCJ02",
+            "path_points": 80
+          }
+        ],
+        "walking_distance_m": 2262,
+        "walking_minutes": 30.1,
+        "stay_minutes": 135,
+        "exterior_stay_minutes_shortened": 0,
+        "experience_minutes": 166,
+        "queue_minutes": null,
+        "valid_from": "2026-12-13",
+        "valid_through": "2026-12-26",
+        "experience_slots": [
+          {
+            "date": "2026-12-13",
+            "start_earliest": "12:13",
+            "start_latest": "19:30",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "15:00",
+            "suggested_finish": "17:46",
+            "event_opens": "12:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-18",
+            "start_earliest": "15:00",
+            "start_latest": "19:30",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "15:00",
+            "suggested_finish": "17:46",
+            "event_opens": "15:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-19",
+            "start_earliest": "12:00",
+            "start_latest": "19:30",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "15:00",
+            "suggested_finish": "17:46",
+            "event_opens": "12:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-20",
+            "start_earliest": "12:00",
+            "start_latest": "19:30",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "15:00",
+            "suggested_finish": "17:46",
+            "event_opens": "12:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          },
+          {
+            "date": "2026-12-26",
+            "start_earliest": "12:00",
+            "start_latest": "19:30",
+            "suggested_start": "15:00",
+            "expected_event_arrival": "15:00",
+            "suggested_finish": "17:46",
+            "event_opens": "12:00",
+            "event_closes": "21:00",
+            "event_last_entry": null
+          }
+        ],
+        "source_ids": [
+          "8283ec90650d0928",
+          "c73413f2fe2846a6"
+        ],
+        "score": {
+          "components": {
+            "T": {
+              "value": 88,
+              "basis": "活动期为2026-12-11至2027-01-03，属当季冬日街市，周五15:00起、周末12:00起开放"
+            },
+            "W": {
+              "value": 81.0,
+              "basis": "音乐谷—武进路—北外滩基本单向向南，街市活动与两处免费外部观赏点衔接自然",
+              "editorial_value": 72,
+              "measured_basis": {
+                "distance_m": 2262,
+                "experience_minutes": 166,
+                "longest_leg_m": 1724.0
+              }
+            },
+            "A": {
+              "value": 78,
+              "basis": "有门票与现场演出、手工课堂等明确活动证据，沿线以公开街道与滨江景观承接主题"
+            },
+            "E": {
+              "value": 80,
+              "basis": "街市为限时档期活动，票根兑换与现场演出难以在其他时段复现"
+            }
+          },
+          "total": 82.2
+        },
+        "limitations": [
+          "其他停靠点按公开可达的外部空间安排",
+          "活动现场排队时间未知",
+          "已计入到达核验入口的路径，场地内部步行距离未知",
+          "出发前通过正规渠道核对票量、预约和当日入场安排"
+        ],
+        "coverage": [
+          {
+            "publisher": "jfdaily.com",
+            "date": "2026-12-08",
+            "url": "https://www.jfdaily.com/sgh/detail?id=4109005"
+          }
+        ]
+      },
+      "checked_at": "2026-12-13T04:12:04.449789+00:00",
+      "introduction": {
+        "zh": "先在上海音乐谷的冬日街市里听现场、逛木屋摊位，再沿免费公开街道向南，用虹口救火会旧址与北外滩滨江的夜色收束这条单向步行线。",
+        "en": "Start inside the Melody.Market winter street fair at Shanghai Music Valley, then walk south on free public streets, closing with the old fire station facade and the North Bund riverside at dusk."
+      },
+      "description": {
+        "zh": "先在上海音乐谷的冬日街市里听现场、逛木屋摊位，再沿免费公开街道向南，用虹口救火会旧址与北外滩滨江的夜色收束这条单向步行线。",
+        "en": "Start inside the Melody.Market winter street fair at Shanghai Music Valley, then walk south on free public streets, closing with the old fire station facade and the North Bund riverside at dusk."
+      },
+      "sources": {
+        "8283ec90650d0928": {
+          "url": "https://www.247tickets.com/t/melody-market-sh",
+          "title": "Melody Market Shanghai Tickets 2026 247tickets",
+          "published_on": null,
+          "retrieved_at": "2026-12-13T04:12:04.062099Z",
+          "channels": [
+            "deepseek_search"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "Melody.Market | 音乐谷旋外之音冬日街市"
+          ],
+          "publisher_rank": 2
+        },
+        "c73413f2fe2846a6": {
+          "url": "https://www.jfdaily.com/sgh/detail?id=4109005",
+          "title": "12月11日“开市”！就在虹口音乐谷~",
+          "published_on": "2026-12-08",
+          "retrieved_at": "2026-12-13T04:12:03.901229Z",
+          "channels": [
+            "deepseek_search"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "城市热点",
+            "购票活动",
+            "市集"
+          ],
+          "publisher_rank": 2
+        }
+      },
+      "images": [
+        {
+          "src": "https://store.is.autonavi.com/showpic/31abbf2e8a2657aa8e4c120b1e3e9149",
+          "alt": "上海音乐谷",
+          "credit": "AMap",
+          "place_id": "amap:B0FFG4F6H2"
+        },
+        {
+          "src": "https://store.is.autonavi.com/showpic/6f8eb4875dc86c1f35ae8a0358139aef",
+          "alt": "虹口救火会旧址",
+          "credit": "AMap",
+          "place_id": "amap:B0FFL0DTCV"
+        },
+        {
+          "src": "https://store.is.autonavi.com/showpic/6b38a645cd7ddeae4e7784a178b7eb36",
+          "alt": "北外滩滨江绿地健身步道",
+          "credit": "AMap",
+          "place_id": "amap:B0FFHS1LDX"
+        }
+      ]
+    },
+    {
+      "id": "walk-5265a00ce361a845",
+      "subject": {
+        "id": "5265a00ce361a845",
+        "name": "Prehistoric Planet: Dinosaurs — The Epic Immersive Experience",
+        "name_en": null,
+        "category": "exhibition",
+        "district": "徐汇区",
+        "dates": {
+          "starts": "2026-06-27",
+          "ends": "2027-01-17"
+        },
+        "venue": {
+          "name": "West Bund Museum",
+          "district": "徐汇区",
+          "address": null,
+          "kind": "point",
+          "entrance": null,
+          "junction": [],
+          "segment_endpoints": [],
+          "closed_through": null
+        },
+        "schedule": {
+          "weekly": [
+            {
+              "opens": "11:00",
+              "closes": "18:00",
+              "last_entry": "17:00",
+              "weekdays": [
+                "周二",
+                "周三",
+                "周四",
+                "周五",
+                "周六",
+                "周日"
+              ]
+            }
+          ],
+          "overrides": {}
+        },
+        "admission": {
+          "mode": "paid_ticket",
+          "note": "成人138元，1.5米以下儿童58元，一大一小188元；标准票148元，指定平日135元；需提前预约",
+          "reservation": "required"
+        },
+        "features": [],
+        "session_start": null,
+        "place_id": "core:p28"
+      },
+      "route": {
+        "event_id": "5265a00ce361a845",
+        "seasonal_anchor_id": null,
+        "theme": "whats_on",
+        "district": "徐汇区",
+        "category": "exhibition",
+        "museum_exhibit": false,
+        "title_zh": "恐龙之后：西岸工业岸线漫步",
+        "title_en": "After the Dinosaurs: A West Bund Industrial Shoreline Walk",
+        "description": "先在西岸美术馆进入《史前星球：恐龙》沉浸展，再沿龙腾大道与滨江步道向南，用工业遗构与岸线尺度对照展览里的远古时间感。全程单向，以免费公共街道与外部观赏点承接。",
+        "description_en": "Start inside West Bund Museum for the Prehistoric Planet dinosaur immersive experience, then head south along Longteng Avenue and the riverside promenade, using industrial relics and shoreline scale to echo the exhibition's deep-time theme. One-way, carried by free public streets and exterior viewpoints.",
+        "nodes": [
+          {
+            "place_id": "core:p36",
+            "role": "setting",
+            "experience": "从西岸艺术中心外围起步，观察旧厂房改造后的体量与立面，把“被时间覆盖又重见”的建筑当作展览的前奏。",
+            "experience_en": "Begin outside West Bund Art Center: read the massing and facade of the converted industrial hall as a prelude to the exhibition's theme of things buried and revealed by time.",
+            "stay_min": 15,
+            "event_id": null,
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "从西岸艺术中心外围起步，观察旧厂房改造后的体量与立面，把“被时间覆盖又重见”的建筑当作展览的前奏。",
+              "en": "Begin outside West Bund Art Center: read the massing and facade of the converted industrial hall as a prelude to the exhibition's theme of things buried and revealed by time."
+            },
+            "name": "西岸艺术中心"
+          },
+          {
+            "place_id": "core:p28",
+            "role": "event_anchor",
+            "experience": "进入西岸美术馆观看《史前星球：恐龙》沉浸体验，按预约时段入场；留意沉浸影像如何用尺度与时间压缩呈现史前世界。",
+            "experience_en": "Enter West Bund Museum for the Prehistoric Planet dinosaur immersive experience on your booked slot; note how scale and compressed time are used to present the prehistoric world.",
+            "stay_min": 75,
+            "event_id": "5265a00ce361a845",
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "进入西岸美术馆观看《史前星球：恐龙》沉浸体验，按预约时段入场；留意沉浸影像如何用尺度与时间压缩呈现史前世界。",
+              "en": "Enter West Bund Museum for the Prehistoric Planet dinosaur immersive experience on your booked slot; note how scale and compressed time are used to present the prehistoric world."
+            },
+            "name": "West Bund Museum"
+          },
+          {
+            "place_id": "amap:B0FFHB7UAD",
+            "role": "transition",
+            "experience": "出馆后沿龙腾大道2555号一带步行，抬头看优秀历史建筑的细部，对照馆内影像与真实旧构筑的年代层次。",
+            "experience_en": "Walk out along the Longteng Avenue 2555 block and look up at the listed historic building's details, comparing real industrial-era layers with the imagery inside.",
+            "stay_min": 10,
+            "event_id": null,
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "出馆后沿龙腾大道2555号一带步行，抬头看优秀历史建筑的细部，对照馆内影像与真实旧构筑的年代层次。",
+              "en": "Walk out along the Longteng Avenue 2555 block and look up at the listed historic building's details, comparing real industrial-era layers with the imagery inside."
+            },
+            "name": "优秀历史建筑龙腾大道2555号"
+          },
+          {
+            "place_id": "core:p29",
+            "role": "closing",
+            "experience": "走到油罐艺术中心外部，绕行旧油罐的圆筒轮廓与草坡，用工业容器的尺度收束这趟“深时间”步行。",
+            "experience_en": "End outside TANK Shanghai, circling the cylindrical tank forms and grassy slope, letting industrial-container scale close this deep-time walk.",
+            "stay_min": 25,
+            "event_id": null,
+            "seasonal_anchor_id": null,
+            "description": {
+              "zh": "走到油罐艺术中心外部，绕行旧油罐的圆筒轮廓与草坡，用工业容器的尺度收束这趟“深时间”步行。",
+              "en": "End outside TANK Shanghai, circling the cylindrical tank forms and grassy slope, letting industrial-container scale close this deep-time walk."
+            },
+            "name": "上海油罐艺术中心"
+          }
+        ],
+        "legs": [
+          {
+            "status": "verified",
+            "minutes": 2.9,
+            "distance_m": 218.0,
+            "roads": [],
+            "steps": [
+              {
+                "instruction": "向东步行39米右转",
+                "road": null,
+                "distance_m": 39.0,
+                "duration_s": 31.0,
+                "polyline": [
+                  [
+                    121.461927,
+                    31.167799
+                  ],
+                  [
+                    121.462348,
+                    31.16783
+                  ]
+                ]
+              },
+              {
+                "instruction": "向东南步行105米左转",
+                "road": null,
+                "distance_m": 105.0,
+                "duration_s": 84.0,
+                "polyline": [
+                  [
+                    121.462348,
+                    31.16783
+                  ],
+                  [
+                    121.462609,
+                    31.167409
+                  ],
+                  [
+                    121.462778,
+                    31.167148
+                  ],
+                  [
+                    121.462782,
+                    31.166962
+                  ]
+                ]
+              },
+              {
+                "instruction": "步行74米左转到达目的地",
+                "road": null,
+                "distance_m": 74.0,
+                "duration_s": 59.0,
+                "polyline": [
+                  [
+                    121.462782,
+                    31.166957
+                  ],
+                  [
+                    121.462882,
+                    31.166966
+                  ],
+                  [
+                    121.463038,
+                    31.16697
+                  ],
+                  [
+                    121.463121,
+                    31.166984
+                  ],
+                  [
+                    121.463529,
+                    31.167018
+                  ],
+                  [
+                    121.463516,
+                    31.167066
+                  ]
+                ]
+              }
+            ],
+            "retrieved_at": "2026-12-13T04:14:08.592548+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.167719,
+              "lng": 121.461939,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.167067,
+              "lng": 121.463512,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "core:p36",
+            "to_place_id": "core:p28",
+            "provider": "amap",
+            "coordinate_system": "GCJ02",
+            "path_points": 11
+          },
+          {
+            "status": "verified",
+            "minutes": 1.0,
+            "distance_m": 75.0,
+            "roads": [
+              "龙兰路"
+            ],
+            "steps": [
+              {
+                "instruction": "向南步行5米右转",
+                "road": null,
+                "distance_m": 5.0,
+                "duration_s": 4.0,
+                "polyline": [
+                  [
+                    121.463511,
+                    31.167066
+                  ],
+                  [
+                    121.463529,
+                    31.167023
+                  ]
+                ]
+              },
+              {
+                "instruction": "沿龙兰路向西步行70米到达目的地",
+                "road": "龙兰路",
+                "distance_m": 70.0,
+                "duration_s": 56.0,
+                "polyline": [
+                  [
+                    121.463529,
+                    31.167018
+                  ],
+                  [
+                    121.463125,
+                    31.166988
+                  ],
+                  [
+                    121.463043,
+                    31.166975
+                  ],
+                  [
+                    121.462886,
+                    31.16697
+                  ],
+                  [
+                    121.462786,
+                    31.166962
+                  ],
+                  [
+                    121.462773,
+                    31.166957
+                  ]
+                ]
+              }
+            ],
+            "retrieved_at": "2026-12-13T04:18:48.580414+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.167067,
+              "lng": 121.463512,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.166955,
+              "lng": 121.46277,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "core:p28",
+            "to_place_id": "amap:B0FFHB7UAD",
+            "provider": "amap",
+            "coordinate_system": "GCJ02",
+            "path_points": 8
+          },
+          {
+            "status": "verified",
+            "minutes": 5.9,
+            "distance_m": 443.0,
+            "roads": [
+              "龙兰路",
+              "龙腾大道辅路"
+            ],
+            "steps": [
+              {
+                "instruction": "沿龙兰路向东步行31米右转",
+                "road": "龙兰路",
+                "distance_m": 31.0,
+                "duration_s": 25.0,
+                "polyline": [
+                  [
+                    121.462769,
+                    31.166953
+                  ],
+                  [
+                    121.462782,
+                    31.166957
+                  ],
+                  [
+                    121.462882,
+                    31.166966
+                  ],
+                  [
+                    121.463038,
+                    31.16697
+                  ],
+                  [
+                    121.463121,
+                    31.166984
+                  ]
+                ]
+              },
+              {
+                "instruction": "沿龙腾大道辅路向南步行266米左转",
+                "road": "龙腾大道辅路",
+                "distance_m": 266.0,
+                "duration_s": 213.0,
+                "polyline": [
+                  [
+                    121.463121,
+                    31.166984
+                  ],
+                  [
+                    121.462986,
+                    31.166671
+                  ],
+                  [
+                    121.462904,
+                    31.166441
+                  ],
+                  [
+                    121.462843,
+                    31.166228
+                  ],
+                  [
+                    121.462791,
+                    31.165877
+                  ],
+                  [
+                    121.462773,
+                    31.165464
+                  ],
+                  [
+                    121.462804,
+                    31.165091
+                  ],
+                  [
+                    121.462834,
+                    31.164944
+                  ],
+                  [
+                    121.462856,
+                    31.164852
+                  ],
+                  [
+                    121.462904,
+                    31.164674
+                  ],
+                  [
+                    121.462925,
+                    31.164609
+                  ]
+                ]
+              },
+              {
+                "instruction": "向东步行146米到达目的地",
+                "road": null,
+                "distance_m": 146.0,
+                "duration_s": 117.0,
+                "polyline": [
+                  [
+                    121.462925,
+                    31.164605
+                  ],
+                  [
+                    121.463043,
+                    31.164622
+                  ],
+                  [
+                    121.463477,
+                    31.16467
+                  ],
+                  [
+                    121.463589,
+                    31.164687
+                  ],
+                  [
+                    121.464201,
+                    31.164744
+                  ],
+                  [
+                    121.46421,
+                    31.164674
+                  ],
+                  [
+                    121.464227,
+                    31.164514
+                  ]
+                ]
+              }
+            ],
+            "retrieved_at": "2026-12-13T04:18:49.101257+00:00",
+            "kind": "connector",
+            "origin": {
+              "lat": 31.166955,
+              "lng": 121.46277,
+              "coordinate_system": "GCJ02"
+            },
+            "destination": {
+              "lat": 31.164519,
+              "lng": 121.464321,
+              "coordinate_system": "GCJ02"
+            },
+            "from_place_id": "amap:B0FFHB7UAD",
+            "to_place_id": "core:p29",
+            "provider": "amap",
+            "coordinate_system": "GCJ02",
+            "path_points": 22
+          }
+        ],
+        "walking_distance_m": 736,
+        "walking_minutes": 9.8,
+        "stay_minutes": 125,
+        "exterior_stay_minutes_shortened": 0,
+        "experience_minutes": 135,
+        "queue_minutes": null,
+        "valid_from": "2026-12-13",
+        "valid_through": "2026-12-26",
+        "experience_slots": [
+          {
+            "date": "2026-12-13",
+            "start_earliest": "12:19",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-15",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-16",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-17",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-18",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-19",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-20",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-22",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-23",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-24",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-25",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          },
+          {
+            "date": "2026-12-26",
+            "start_earliest": "10:42",
+            "start_latest": "16:27",
+            "suggested_start": "13:30",
+            "expected_event_arrival": "13:48",
+            "suggested_finish": "15:45",
+            "event_opens": "11:00",
+            "event_closes": "18:00",
+            "event_last_entry": "17:00"
+          }
+        ],
+        "source_ids": [
+          "1b6f37918e16beba",
+          "39c6c38cd4b61403"
+        ],
+        "score": {
+          "components": {
+            "T": {
+              "value": 78,
+              "basis": "展览2026-06-27至2027-01-17，属近期开幕且跨季长展"
+            },
+            "W": {
+              "value": 89.2,
+              "basis": "四站单向、同岸紧凑，自建馆与工业遗构串联，主题连贯",
+              "editorial_value": 82,
+              "measured_basis": {
+                "distance_m": 736,
+                "experience_minutes": 135,
+                "longest_leg_m": 443.0
+              }
+            },
+            "A": {
+              "value": 80,
+              "basis": "核心为已核实的恐龙沉浸展，沿途为工业改造岸线"
+            },
+            "E": {
+              "value": 72,
+              "basis": "展览需预约且限时档期，工业岸线外部观赏不可替代性中等"
+            }
+          },
+          "total": 80.96
+        },
+        "limitations": [
+          "其他停靠点按公开可达的外部空间安排",
+          "活动现场排队时间未知",
+          "活动具体亮点未核实，仅按已公布的主题安排",
+          "出发前通过正规渠道核对票量、预约和当日入场安排"
+        ],
+        "coverage": [
+          {
+            "publisher": "shanghai.gov.cn",
+            "date": "2026-11-30",
+            "url": "https://english.shanghai.gov.cn/en-EventsCalendar/20261201/52c1756e792445fa9c040959c2a49ced.html"
+          }
+        ]
+      },
+      "checked_at": "2026-12-13T04:18:49.818676+00:00",
+      "introduction": {
+        "zh": "先在西岸美术馆进入《史前星球：恐龙》沉浸展，再沿龙腾大道与滨江步道向南，用工业遗构与岸线尺度对照展览里的远古时间感。全程单向，以免费公共街道与外部观赏点承接。",
+        "en": "Start inside West Bund Museum for the Prehistoric Planet dinosaur immersive experience, then head south along Longteng Avenue and the riverside promenade, using industrial relics and shoreline scale to echo the exhibition's deep-time theme. One-way, carried by free public streets and exterior viewpoints."
+      },
+      "description": {
+        "zh": "先在西岸美术馆进入《史前星球：恐龙》沉浸展，再沿龙腾大道与滨江步道向南，用工业遗构与岸线尺度对照展览里的远古时间感。全程单向，以免费公共街道与外部观赏点承接。",
+        "en": "Start inside West Bund Museum for the Prehistoric Planet dinosaur immersive experience, then head south along Longteng Avenue and the riverside promenade, using industrial relics and shoreline scale to echo the exhibition's deep-time theme. One-way, carried by free public streets and exterior viewpoints."
+      },
+      "sources": {
+        "1b6f37918e16beba": {
+          "url": "https://english.shanghai.gov.cn/en-EventsCalendar/20261201/52c1756e792445fa9c040959c2a49ced.html",
+          "title": "Exhibitions, shows, and sports in Shanghai this December",
+          "published_on": "2026-11-30",
+          "retrieved_at": "2026-12-13T04:18:49.292088Z",
+          "channels": [
+            "deepseek_search"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "场馆专题",
+            "展览",
+            "博物馆"
+          ],
+          "publisher_rank": 3
+        },
+        "39c6c38cd4b61403": {
+          "url": "https://wbmshanghai.com/zh-hans/page/visit",
+          "title": "参观指南",
+          "published_on": null,
+          "retrieved_at": "2026-12-13T04:18:49.427038Z",
+          "channels": [
+            "deepseek_search"
+          ],
+          "reading": "deepseek_fetch",
+          "topics": [
+            "Prehistoric Planet: Dinosaurs — The Epic Immersive Experience",
+            "蓬皮杜中心典藏(五)想象现实"
+          ],
+          "publisher_rank": 4
+        }
+      },
+      "images": [
+        {
+          "src": "/assets/poi-images/p28.jpg",
+          "alt": "West Bund Museum",
+          "credit": "TraceMate",
+          "place_id": "core:p28"
+        },
+        {
+          "src": "/assets/poi-images/p29.jpg",
+          "alt": "上海油罐艺术中心",
+          "credit": "TraceMate",
+          "place_id": "core:p29"
+        },
+        {
+          "src": "https://store.is.autonavi.com/showpic/babd87f05fd04b227589248712910293",
+          "alt": "优秀历史建筑龙腾大道2555号",
+          "credit": "AMap",
+          "place_id": "amap:B0FFHB7UAD"
+        }
+      ]
+    }
+  ]
+}

@@ -128,6 +128,15 @@ def audit_observation(claim, sources, base, now):
     facts = {}
     venue = claim.venue
     if venue:
+        # "Road A (B–C)" identifies two intersections with A, never B ∩ C.
+        # Require an exact quoted range and independently verify both ends on the map.
+        if venue.kind == "segment" and len(venue.segment_endpoints) == 1:
+            left, right = venue.segment_endpoints[0]
+            road = venue.name
+            span = rf"{re.escape(road)}\s*\(\s*{re.escape(left)}\s*(?:至|到|[-—–~])\s*{re.escape(right)}\s*\)"
+            if (len({road, left, right}) == 3 and (not venue.junction or venue.junction == [left, right])
+                    and any(re.search(span, normalize(q.quote)) for _, q in refs.get("venue", []))):
+                venue = venue.model_copy(update={"junction": [], "segment_endpoints": [(road, left), (road, right)]})
         names = [venue.name, *venue.junction, *(road for pair in venue.segment_endpoints for road in pair)]
         cited_venue = identity(text("venue"))
         # A list of gates or an unsupported entrance must not become a
@@ -176,7 +185,16 @@ def audit_observation(claim, sources, base, now):
 
     if any(CLOSURE.search(ref.quote) or UNVIEWABLE.search(ref.quote) for _, ref in refs.get("status", [])):
         reasons.append("viewing_area_closed_or_season_ended")
-    if claim.access == "public_path" and venue and venue.kind in ("point", "segment") and PUBLIC_ACCESS.search(text("access")):
+    # Public road viewing guidance can document pedestrian access without claiming
+    # around-the-clock opening or extending that rule to a gated park.
+    street_guide = venue and venue.kind == "segment" and any(
+        source_rank(source.url) >= 3 and any(
+            s.id == source.id and "落叶不扫" in q.quote for s, q in refs.get("venue", [])) and
+        re.search(r"请.{0,6}(?:站在|走在|沿).{0,12}(?:路面|人行道|步道).{0,10}(?:取景|拍照|观赏|步行)", ref.quote)
+        and not re.search(r"禁止通行|封路|禁止进入|临时封闭|禁止行人", source.text)
+        for source, ref in refs.get("access", []))
+    if claim.access == "public_path" and venue and venue.kind in ("point", "segment") and (
+            PUBLIC_ACCESS.search(text("access")) or street_guide):
         facts["access"] = refs["access"]
         schedule = Schedule(weekly=[Weekly(weekdays=list(WEEK), opens="09:00", closes="17:00")])
         basis = "daylight_public_path"
@@ -189,10 +207,9 @@ def audit_observation(claim, sources, base, now):
             facts["admission"] = refs["admission"]
     else:
         reasons.append("missing_or_conflicting_access_hours")
-    if reasons:
-        return None, reasons
-
     first = max(base, today)
+    if not claim.observed_on:
+        return None, reasons
     last = min(window_days(base)[-1], claim.observed_on + timedelta(days=6))
     if claim.published_end and claim.published_end <= last:
         end_refs = [(s, q) for s, q in refs.get("end", []) if date_mentions(q.quote, claim.published_end,
@@ -200,6 +217,10 @@ def audit_observation(claim, sources, base, now):
         if end_refs:
             last = claim.published_end
             facts["end"] = end_refs
+    if last < first and "end" in facts:
+        reasons.append("no_open_day_in_observation_window")
+    if reasons:
+        return None, reasons
     if not any(first <= day <= last and schedule.for_day(day) for day in window_days(base)):
         return None, ["no_open_day_in_observation_window"]
     return SeasonalAnchor(

@@ -65,7 +65,7 @@ THEME_SHARES = {"festival": .40, "seasonal": .30, "whats_on": .30}
 AUTONOMOUS_MAP_TERMS = {
     "festival": ("历史建筑", "桥", "滨江步道", "公共广场"),
     "seasonal": ("历史建筑", "文化活动中心", "街区", "地方书店", "步道"),
-    "whats_on": ("建筑", "滨江步道"),
+    "whats_on": ("建筑", "滨江步道", "城市公园", "文化广场", "历史建筑"),
 }
 DISTRICTS = ("黄浦区", "徐汇区", "静安区", "虹口区", "杨浦区", "普陀区", "长宁区",
              "浦东新区", "闵行区", "宝山区", "嘉定区", "青浦区", "松江区", "奉贤区", "金山区", "崇明区")
@@ -311,7 +311,9 @@ class PlacePool:
 
     def venue_point(self, event, chosen, refs):
         venue = event.venue
-        name = venue.entrance or venue.name
+        # A unique bilingual core match supplies the local search label only.
+        # Keep the same POI, closure, entrance and distance checks below.
+        name = venue.entrance or (chosen and chosen["name"]) or venue.name
         if venue.entrance and identity(venue.name) not in identity(venue.entrance):
             name = venue.name + venue.entrance
         rows = self.maps.search(name)
@@ -403,6 +405,9 @@ class PlacePool:
             place = self.places[anchor_id]
             for row in pool.values():
                 row["urban_companion"] = urban_companion(row, place, position)
+        if autonomous:
+            for row in pool.values():
+                row["anchor_separation_m"] = round(distance(position, row["location"]))
         return pool
 
 
@@ -526,9 +531,10 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now, *, prod
         if leg["kind"] == "connector":
             # The provider can snap to a nearby walkway. Reject endpoints
             # that don't reach the actual verified stop.
-            for point, endpoint in zip((leg["polyline"][0], leg["polyline"][-1]), (leg["origin"], leg["destination"])):
+            for point, endpoint, stop_id in ((leg["polyline"][0], leg["origin"], previous or ids[0]),
+                                              (leg["polyline"][-1], leg["destination"], target)):
                 if distance({"lng": point[0], "lat": point[1]}, endpoint) > 50:
-                    return None, {"reason": "walking_endpoint_unverified", "place_id": target}
+                    return None, {"reason": "walking_endpoint_unverified", "place_id": stop_id}
         else:
             for point, key in ((leg["polyline"][0], "entry"), (leg["polyline"][-1], "exit")):
                 if distance({"lng": point[0], "lat": point[1]}, pool.places[target][key]) > 50:
@@ -564,6 +570,10 @@ def validate_draft(event, draft, pool, anchor_id, candidates, base, now, *, prod
         limitations.append("景观状态来自近期实况，变化后需要再次复核")
     else:
         limitations.append("活动现场排队时间未知")
+        if event.ongoing:
+            limitations.append("官方已确认在展，确切开幕日未公布，仅展示截止日期")
+        if not event.features:
+            limitations.append("活动具体亮点未核实，仅按已公布的主题安排")
     if result["internal_area_distance"] == "unknown":
         limitations.append("已计入到达核验入口的路径，场地内部步行距离未知")
     if event.admission and (event.admission.reservation != "not_required" or event.admission.mode != "free"):

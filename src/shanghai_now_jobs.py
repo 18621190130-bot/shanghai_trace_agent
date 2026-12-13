@@ -146,26 +146,38 @@ def current_seasons(base, exp=None):
     anchors, gaps = exp.outcomes("seasonal")
     pool = PlacePool(exp.maps)
     routes = []
-    for anchor in anchors[:2]:
+    gaps = list(gaps)
+    seen_areas = set()
+    for anchor in anchors:
+        if len(seen_areas) >= 2:
+            break
+        key = (identity(anchor.venue.name), str(anchor.venue.segment_endpoints))
+        if key in seen_areas:
+            continue
         if getattr(exp, "existing", lambda _: False)(anchor):
             continue
+        seen_areas.add(key)
         try:
             if exp.maps.client:
                 exp.maps.client.reason = "核实时令路线入口及步行路径"
             pid = pool.anchor(anchor)
             if not pid:
+                gaps.append({"event": anchor.name, "reason": "venue_identity_or_entrance_unverified"})
                 continue
             anchor.place_id = pid
             options = pool.nearby(anchor, pid, autonomous=True)
-            drafts, _ = exp.propose(anchor, pool, options, {}, rounds_limit=2)
+            drafts, failures = exp.propose(anchor, pool, options, {}, rounds_limit=2)
             if not drafts:
+                gaps.append({"event": anchor.name, "reason": "route_rejected", "details": failures})
                 continue
             review = exp.review(anchor)
             if review["status"] == "confirmed" and review["notice_search"] == "searched":
                 routes.extend(drafts)
+            else:
+                gaps.append({"event": anchor.name, "reason": "pre_export_recheck_failed"})
             exp.save_progress()
-        except (ProviderError, ValueError):
-            continue
+        except (ProviderError, ValueError) as exc:
+            gaps.append({"event": anchor.name, "reason": getattr(exc, "code", "provider_or_evidence_invalid")})
     report = exp.report((), gaps, diverse_routes(routes, 1), pool.places, "complete")
     report["seasonal_anchors"] = [row.model_dump(mode="json") for row in anchors]
     return report
@@ -353,54 +365,97 @@ class UpdateJobs:
         return {row["id"]: self.catalogue.save(row["payload"], state="published", expected_version=row["version"])
                 for row in rows if row["id"] in chosen and row["state"] == "draft"}
 
-def recover_candidates(exp):
-    """Use remaining budget on current editions with the fewest unresolved fields."""
-    from research.shanghai_now.events import window_days, utcnow
-    exp.now = utcnow()
-    events, gaps = reconcile(exp.claims, exp.sources, exp.base, exp.now)
-    if len(events) >= 3:
-        return
-    attempted = exp.collection.setdefault("targeted_repairs", [])
-    for gap in sorted(gaps, key=lambda g: len(g.get("details") or []) or 99):
+def repair_queue(exp, gaps, history):
+    """Rank resolvable gaps, using verified window overlap ahead of unconfirmed dates."""
+    from research.shanghai_now.events import window_days
+    end = window_days(exp.base)[-1]
+    queue = []
+    for gap in gaps:
         name = gap.get("event")
         fields = gap.get("details", [])
-        if not fields or name in attempted or len(attempted) >= 5 or exp.ledger.counts["model"] >= 24:
+        if gap["reason"] == "dates_without_current_edition_evidence":
+            fields = ["missing_dates_evidence"]
+        if not fields or not name:
             continue
-        claim = next((c for c in exp.claims if c.name == name and c.venue and c.dates and
-                      c.dates.starts <= window_days(exp.base)[-1] and c.dates.ends >= exp.base), None)
-        if not claim:
+        prior = [row for row in history if row["event"] == name]
+        if len(prior) >= 2:
             continue
-        ids = {ref.source_id for refs in claim.citations.values() for ref in refs}
-        pages = [s for s in exp.sources.values() if s.id in ids]
-        reason = "核实窗口内候选：" + ",".join(fields)
-        venue = claim.venue.name
-        query = f"上海 {venue} {name[:32]} 活动时间 票务 预约 开放时间"
-        if claim.category == "exhibition":
-            query = f"上海 {venue} 官网 参观指南 开放时间 门票 预约"
-        try:
-            hits = exp.web.search(query[:116], stage="targeted", reason=reason)
-            for lead in sorted(hits, key=lambda x: -source_rank(x["url"])):
-                if len(pages) >= 5 or exp.ledger.counts["fetch"] >= 58:
-                    break
-                if not source_rank(lead["url"]) or any(p.url == lead["url"] for p in pages):
-                    continue
-                source = next((s for s in exp.sources.values() if s.url == lead["url"]), None)
-                source = source or exp.web.fetch(lead, stage="targeted", reason=reason)
-                if source:
-                    exp.sources[source.id] = source
-                    pages.append(source)
-        except ProviderError:
-            pass
-        if not pages:
+        rows = [c for c in exp.claims if c.name == name and c.venue and
+                (not c.dates or c.dates.starts <= end and c.dates.ends >= exp.base)]
+        if not rows:
             continue
-        packet = {"as_of": exp.base.isoformat(), "focus": name, "missing": fields,
-                  "sources": [{"source_id": s.id, "url": s.url, "title": s.title, "page_text": s.text[:10000]} for s in pages]}
-        result = exp.structured("targeted", "record_events", Claims, packet, EXTRACT +
-            "\n仅输出指定活动，名称与 focus 一致。引文逐字复制，短而完整。场地周边道路的罗列不能作为交叉口，"
-            "仅明确交叉口可用junction，否则用明确的场所名及地址。未给出入场政策不得推测。", reason=reason)
-        if isinstance(result, Claims):
-            exp.claims.extend(c for c in result.events if event_key(c.name) == event_key(name))
-        attempted.append(name)
-        exp.save_progress()
-        if len(reconcile(exp.claims, exp.sources, exp.base, utcnow())[0]) >= 3:
+        claim = max(rows, key=lambda c: (bool(c.dates), bool(c.schedule), bool(c.admission)))
+        score = len(fields) + (2 if "missing_dates_evidence" in fields else 0)
+        if prior and prior[-1]["before"] == fields:
+            score += 2
+        queue.append((score, len(prior), claim, fields))
+    return sorted(queue, key=lambda item: item[:2])
+
+
+def recover_candidates(exp):
+    """Search, extract, reconcile and plan the next lookup from the new gaps."""
+    from research.shanghai_now.events import window_days, utcnow
+    from research.shanghai_now.experiment import PRODUCT_EXTRACTION
+    history = exp.collection.setdefault("repair_rounds", [])
+    while len(history) < 10 and exp.ledger.counts["model"] < 22 and exp.ledger.counts["fetch"] < 62:
+        exp.now = utcnow()
+        events, gaps = reconcile(exp.claims, exp.sources, exp.base, exp.now)
+        if sum(not getattr(exp, "already_listed", lambda _: False)(ev) for ev in events) >= 6:
             break
+        queue = repair_queue(exp, gaps, history)
+        if not queue:
+            break
+        _, attempt, claim, fields = queue[0]
+        name, venue = claim.name, claim.venue.name
+        reason = "补查候选：" + ",".join(fields)
+        terms = " ".join(TERM_HINTS[k] for k in GAP_FIELDS if any(k in f for f in fields))
+        guide = (claim.category == "exhibition" and not any("dates" in f or "venue" in f for f in fields))
+        query = (f"上海 {venue} 官网 参观指南 开放时间 门票 预约 闭馆" if guide and not attempt else
+                 f"上海 {exp.base.year} {name[:40]} {venue[:20]} {terms}" if not attempt or guide else
+                 f"{venue} 上海 {name[:32]} 攻略 每日 营业时间 票价 免费入场")
+        query = query[:116]
+        row = {"event": name, "before": fields, "query": query, "pages": []}
+        ids = {r.source_id for c in exp.claims if c.name == name for refs in c.citations.values() for r in refs}
+        pages = [s for s in exp.sources.values() if s.id in ids][:3]
+        try:
+            hits = exp.web.search(query, stage="targeted", reason=reason)
+        except ProviderError as exc:
+            hits = []
+            row["search_error"] = exc.code
+        used = {sid for h in history if h["event"] == name for sid in h["pages"]}
+        for lead in sorted(hits, key=lambda x: -source_rank(x["url"])):
+            if len(row["pages"]) >= 3 or exp.ledger.counts["fetch"] >= 62:
+                break
+            if not source_rank(lead["url"]) or any(p.url == lead["url"] for p in pages):
+                continue
+            source = next((s for s in exp.sources.values() if s.url == lead["url"]), None)
+            if source and source.id in used:
+                continue
+            try:
+                source = source or exp.web.fetch(lead, stage="targeted", reason=reason)
+            except ProviderError:
+                continue
+            if source:
+                exp.sources[source.id] = source
+                exp.merge_lead(lead, name)
+                pages.append(source)
+                row["pages"].append(source.id)
+        if pages and (row["pages"] or not attempt):
+            packet = {"as_of": exp.base.isoformat(), "window_end": window_days(exp.base)[-1].isoformat(),
+                      "focus": name, "missing": fields,
+                      "sources": [{"source_id": s.id, "url": s.url, "title": s.title,
+                                   "published_on": str(s.published_on or ""), "page_text": s.text[:10000]} for s in pages]}
+            result = exp.structured("targeted", "record_events", Claims, packet, EXTRACT + PRODUCT_EXTRACTION +
+                "\n只输出 focus 对应的活动。仅原文明确指示的入口可填 entrance，普通地址不是指定入口。"
+                "引文逐字复制，短而完整。保留原始活动名称。不得将临时展览的特殊安排替换为场馆日常营业时间。", reason=reason)
+            if isinstance(result, Claims):
+                exp.claims.extend(c for c in result.events if event_key(c.name) == event_key(name))
+            else:
+                row["issue"] = result.get("reason")
+        exp.now = utcnow()
+        after, pending = reconcile(exp.claims, exp.sources, exp.base, exp.now)
+        row["verified"] = any(event_key(e.name) == event_key(name) for e in after)
+        row["after"] = [field for gap in pending if gap.get("event") == name
+                        for field in gap.get("details") or [gap["reason"]]]
+        history.append(row)
+        exp.save_progress()

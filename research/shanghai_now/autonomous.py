@@ -40,7 +40,7 @@ SEASON_PROMPT = """只调用一次函数，observations 里填写至多两处近
 observed_on 是实际观赏状态的日期；同期实况报道可用同一篇的发布日期，必须是实况。能引用实际观测日期则填 observed_date。
 缺失证据的景观可作为候选，需要给精确 venue.name 以便下轮补查。venue 可用 point、area、segment。
 venue.name 只填正式地名，地址和植物位置放在独立字段或引文。园区/公园（scheduled）要有人行到达范围、确切开放时刻、周几、闭园例外和入园规则的小时/入场证据，
-优先从同一公园的官方游园指南补足。街道/人行步道仅当有正文证实是公开可走的开放空间时用 public_path，
+优先从同一公园的官方游园指南补足。仅明确免预约才用 not_required，否则免费且预约未注明填 check_availability。\n街道甲路（乙路—丙路）用 segment，name=甲路，junction=[]，segment_endpoints=[[甲路,乙路],[甲路,丙路]]。\n街道/人行步道仅当有正文证实是公开可走的开放空间时用 public_path，
 不推断24小时营业，不给公园中心冒充入口。街道路段起止交叉路口若没有现成证据，留空待补查。
 每个开放规则用 HH:MM 和中文星期（周一至周日），逐日例外填 schedule.overrides，闭园日用空数组。
 举证字段 observation 只用具体已实见的变化或花叶状态。venue 写原文的观赏范围，对应 open access；
@@ -244,8 +244,9 @@ class AutonomousExperiment(Experiment):
         if anchors:
             return anchors, []
         if case == "seasonal":
+            rejected = [item for item in rejected if not {"no_open_day_in_observation_window",
+                        "viewing_area_closed_or_season_ended"}.intersection(item["details"])]
             pending = min(rejected, key=lambda item: (
-                any(code in item["details"] for code in ("viewing_area_closed_or_season_ended", "no_open_day_in_observation_window")),
                 not item["venue"], len(item["details"])),
                           default=None)
             if pending:

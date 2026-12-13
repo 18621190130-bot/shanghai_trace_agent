@@ -255,3 +255,74 @@ def test_probe_report_escaped_and_replay_makes_no_provider_requests(monkeypatch)
     assert "&lt;script&gt;" in render(result) and "<script>" not in render(result)
     # JSON consumers can load datetimes and evidence without custom decoding.
     assert json.loads(json.dumps(result))["date_window"] == ["2026-12-28", "2027-01-10"]
+
+
+def test_optional_highlights_never_fill_a_critical_gap():
+    claim, source = records()
+    claim.citations.pop("features")
+    event = event_from(claim, source)
+    assert not event.features and "features" not in event.citations
+    for field in ("venue", "hours", "dates", "admission"):
+        partial = claim.model_copy(deep=True)
+        partial.citations.pop(field)
+        assert not reconcile([partial], {source.id: source}, BASE, NOW)[0]
+
+
+def test_wrapped_official_hours_and_no_media_default():
+    claim, source = records(hours="周二至周日\n11:00-18:00，17:00停止入场（周一闭馆）")
+    assert event_from(claim, source).schedule.for_day(BASE) == []
+    for url, allowed in [("https://wbmshanghai.com/test", True), ("https://www.shine.cn/test", False)]:
+        claim, source = records(url=url, hours="Opening Hours\n11:00-18:00 (last admission 17:00)")
+        from research.shanghai_now.events import WEEK
+        claim.schedule.weekly[0].weekdays = list(WEEK)
+        assert bool(reconcile([claim], {source.id: source}, BASE, NOW)[0]) == allowed
+
+
+def test_weekly_loop_replans_after_partial_repair(monkeypatch):
+    from research.shanghai_now.events import Claims
+    from src.shanghai_now_jobs import recover_candidates
+    import research.shanghai_now.events as facts
+    monkeypatch.setattr(facts, "utcnow", lambda: NOW)
+    exp = Experiment(BASE)
+    claim, source = records()
+    partial = claim.model_copy(deep=True)
+    partial.citations.pop("hours")
+    partial.citations.pop("admission")
+    exp.sources[source.id] = source
+    exp.claims.append(partial)
+    searches = []
+    def search(query, **kwargs):
+        searches.append(query)
+        return [dict(url="https://wbmshanghai.com/extra" + str(len(searches)), title=claim.name,
+                     channels=["deepseek_search"])]
+    def extract(*args, **kwargs):
+        new = claim.model_copy(deep=True)
+        if len(searches) == 1:
+            new.citations.pop("admission")
+        return Claims(events=[new])
+    monkeypatch.setattr(exp.web, "search", search)
+    monkeypatch.setattr(exp.web, "fetch", lambda lead, **kw: source.model_copy(update={"url": lead["url"]}))
+    monkeypatch.setattr(exp, "structured", extract)
+    recover_candidates(exp)
+    recover_candidates(exp)
+    first, second = exp.collection["repair_rounds"]
+    assert len(set(searches)) == 2
+    assert first["after"] == second["before"] == ["missing_admission_evidence"]
+    assert second["verified"] and not second["after"]
+
+
+def test_ongoing_requires_dated_official_section():
+    claim, source = records()
+    ref = claim.citations["dates"][0]
+    quote = "展期:即日起至2027年1月5日"
+    source.published_on = BASE
+    source.text = "2026-12-28\n" + source.text.replace(ref.quote, quote)
+    ref.quote = quote
+    claim.dates = None
+    event = event_from(claim, source)
+    assert event.ongoing and event.dates.starts == BASE and event.dates.ends == date(2027, 1, 5)
+    source.published_on = None
+    assert not reconcile([claim], {source.id: source}, BASE, NOW)[0]
+    source.published_on = BASE
+    source.text = source.text.replace(quote, "展期：其他展览\n" + quote)
+    assert not reconcile([claim], {source.id: source}, BASE, NOW)[0]

@@ -44,6 +44,7 @@ def test_iso_year_utc_catchup_once_and_restart(library, monkeypatch):
     assert calls == [("daily", "2027-01-04"), ("weekly", "2027-W01")]
     utc += timedelta(days=8)
     jobs.tick()
+    assert all(item["result"]["below_target"] and item["result"]["home_count"] == 0 for item in jobs.status())
     assert calls[-2:] == [("daily", "2027-01-12"), ("weekly", "2027-W02")]
 
 
@@ -267,3 +268,36 @@ def test_live_generated_walk_preview_without_new_provider_calls(tmp_path, monkey
         response = client.post("/api/mine/shanghai-now/" + bundle["id"], json={})
         assert response.status_code == 200, response.text[:180]
         assert response.json()["versions"][0]["validation"]["distance_m"] == 1349
+
+
+def test_hourly_signed_ticks_drive_due_work_once_across_restart(tmp_path, monkeypatch):
+    # Keep the HTTP handler, worker, lease, checkpoint and publication real.
+    # Only replace the clock and outbound research stages.
+    path = tmp_path / "hourly.db"
+    secret = "c" * 32
+    monkeypatch.setenv("SHANGHAI_NOW_ENABLED", "true")
+    monkeypatch.setenv("SHANGHAI_NOW_AUTO_PUBLISH", "true")
+    monkeypatch.setenv("SHANGHAI_NOW_CRON_SECRET", secret)
+    utc = datetime(2026, 12, 13, 17, tzinfo=timezone.utc)
+    monkeypatch.setattr(Schedule, "now", lambda _: utc.astimezone(SHANGHAI))
+    calls = []
+    for kind in ("daily", "weekly"):
+        monkeypatch.setattr(Run, kind, lambda run: calls.append((run.kind, run.period)))
+    # A prior period marks this as an established deployment.
+    db = Database(path)
+    Schedule(ShanghaiNow(db, seed=None)).execute("weekly", "2026-W50")
+    db.conn.close()
+    calls.clear()
+    for i in range(2):
+        app = create_app(db_path=path)
+        with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+            cron = app.state.now_cron
+            cron.worker.join()
+            for hour in (18, 19) if not i else (20,):
+                utc = utc.replace(hour=hour)
+                stamp, nonce = str(int(time())), f"{hour:032x}"
+                headers = {"x-time": stamp, "x-nonce": nonce, "x-signature": sign(secret, stamp, nonce)}
+                assert client.post(PATH, headers=headers).status_code == 202
+                cron.worker.join()
+                assert len(calls) == (1 if hour == 18 else 2)
+    assert calls == [("daily", "2026-12-14"), ("weekly", "2026-W51")]
