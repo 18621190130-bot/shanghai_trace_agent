@@ -130,7 +130,7 @@ export class MineController{
     const saved=JSON.parse(sessionStorage.getItem('tracemate-simulation-task')||'null');
     if(saved?.base!==base.id)return base;
     const sim=await this.request('/tasks/'+saved.id);
-    if(sim.simulation_of===base.id&&sim.mine_status==='walking')return sim;
+    if(sim.simulation_of===base.id&&['ready','walking'].includes(sim.mine_status))return sim;
     if(sim.simulation_of===base.id&&sim.mine_status==='ended')sessionStorage.removeItem('tracemate-simulation-task');
    }catch{/* A simulation must still belong to the active base walk. */}
    return base;
@@ -144,7 +144,7 @@ export class MineController{
   const node=s?.nodes[first?.node_id];
   const target=node?.spatial[first?.direction==='reverse'&&node?.kind==='segment'?'exit':'entry'];
   const fix=s?.position;
-  return !!(target&&fix?.accuracy<=50&&(!fix.at||Date.now()-Date.parse(fix.at)<=45000)&&
+  return !!(target&&fix?.accuracy<=50&&(s.simulation_of||!fix.at||Date.now()-Date.parse(fix.at)<=45000)&&
    meters([target.lng,target.lat],[fix.location.lng,fix.location.lat])<=100);
  }
  async loadWeather(){
@@ -290,9 +290,10 @@ export class MineController{
   if(phase&&this.task?.id){
    const key='tracemate-mate-'+this.task.id;
    if(!sessionStorage.getItem(key)){
-    sessionStorage.setItem(key,'seen');this.greetUntil=Date.now()+5000;
+    sessionStorage.setItem(key,'seen');const welcomeDuration=8000;
+    this.greetUntil=Date.now()+welcomeDuration;
     clearTimeout(this.welcomeTimer);
-    this.welcomeTimer=setTimeout(()=>root.querySelector('.mate-welcome')?.remove(),5000);
+    this.welcomeTimer=setTimeout(()=>root.querySelector('.mate-welcome')?.remove(),welcomeDuration);
    }
   }
  }
@@ -930,7 +931,7 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit'){this.pauseFoll
   this.debugOutput={taskId,text:output};
   const target=document.getElementById('mine-debug-output');if(target){target.textContent=output;target.closest('details').open=true;}return;
  }
-  if(action==='real'){this.sim.pause();this.stopGps();this.autoWatch=null;this.closeChatStream();this.pendingChat=null;this.chatOpen=false;this.task=await this.request('/tasks/'+this.task.simulation_of);if(typeof sessionStorage!=='undefined')sessionStorage.removeItem('tracemate-simulation-task');this.message='';this.persist();return this.refresh();}
+  if(action==='real'){this.clickMode=false;this.sim.pause();this.stopGps();this.autoWatch=null;this.closeChatStream();this.pendingChat=null;this.chatOpen=false;this.task=await this.request('/tasks/'+this.task.simulation_of);if(typeof sessionStorage!=='undefined')sessionStorage.removeItem('tracemate-simulation-task');this.message='';this.persist();return this.refresh();}
  if(action==='import')return this.importGuide();
  if(action==='match')return this.action('select_point',{node_id:id,poi_id:document.getElementById('mine-match-'+id).value,entry_confirmed:document.getElementById('mine-entry-'+id).checked});
  if(action==='confirm'){if(this.state.screen!=='route'&&this.prefEdit)await this.saveInterests();this.previewProposal=null;return this.action('confirm',{proposal_id:id}).catch(e=>{this.message=this.actionMessage(e.message);this.refresh();});}
@@ -975,6 +976,10 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit'){this.pauseFoll
  }
  if(action==='start_search')return this.action('start_search',{query:document.querySelector('#mine-origin').value.trim()});
  if(action==='start_place')return this.action('start_place',{poi_id:id});
+ if(action==='simulate-arrival'&&this.task?.mine_status==='ready'&&!this.task.simulation_of){
+  this.sim.pause();
+  return this.submitPriority('simulation',{operation:'smart_start'});
+ }
  if(action==='start-walking'&&this.importStartReady())return this.action('start');
  if(['branch','later','reject'].includes(action))return this.sendDiscoveryAction(action,id);
  if(action.startsWith('compare-'))return this.action('compare',{manual:true,mode:'hybrid',suite:'serendipity',cache_mode:action.endsWith('cold')?'cold':'warm'});
@@ -984,7 +989,7 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit'){this.pauseFoll
 
  return this.action(action);
  }
- simControls(root){const host=root.querySelector('#mine-simulator');if(!host||this.task?.clock?.mode!=='simulation')return;host.innerHTML=`<div class="mine-simulator"><p>${this.label('虚拟时间','Simulated time')} ${Math.round(this.sim.elapsed)}${this.label(' 秒 · ',' s · ')}${Math.round(this.sim.at)} / ${Math.round(this.sim.total||0)} m</p><progress aria-label="${this.label('模拟路线进度','Walk progress')}" max="${this.sim.total||1}" value="${this.sim.at}"></progress><button id="mine-play" class="button secondary">${this.sim.running?this.label('暂停','Pause'):this.label('播放／继续','Play / resume')}</button><button id="mine-reset" class="button secondary">${this.label('重置为新模拟会话','Reset simulation')}</button><label>${this.label('倍速','Playback speed')}<select id="mine-speed">${[1,5,10,20].map(x=>`<option ${x===this.sim.speed?'selected':''}>${x}</option>`).join('')}</select></label><label>${this.label('步速 km/h','Walking speed (km/h)')}<input id="mine-kmh" type="number" min=".5" max="8" step=".5" value="${this.sim.kmh}"></label><label>${this.label('漂移／偏离 米','GPS drift (m)')}<input id="mine-drift" type="number" min="0" max="300" value="${this.sim.drift}"></label><label>${this.label('GPS精度 米','GPS accuracy (m)')}<input id="mine-accuracy" type="number" min="1" max="200" value="${this.sim.accuracy}"></label><label><input id="mine-hold" type="checkbox" ${this.sim.hold?'checked':''}>${this.label('停留（虚拟时间继续）','Hold position')}</label></div>`;
+ simControls(root){const host=root.querySelector('#mine-simulator');if(!host||this.task?.clock?.mode!=='simulation'||this.task.mine_status!=='walking')return;host.innerHTML=`<div class="mine-simulator"><p>${this.label('虚拟时间','Simulated time')} ${Math.round(this.sim.elapsed)}${this.label(' 秒 · ',' s · ')}${Math.round(this.sim.at)} / ${Math.round(this.sim.total||0)} m</p><progress aria-label="${this.label('模拟路线进度','Walk progress')}" max="${this.sim.total||1}" value="${this.sim.at}"></progress><button id="mine-play" class="button secondary">${this.sim.running?this.label('暂停','Pause'):this.label('播放／继续','Play / resume')}</button><button id="mine-reset" class="button secondary">${this.label('重置为新模拟会话','Reset simulation')}</button><label>${this.label('倍速','Playback speed')}<select id="mine-speed">${[1,5,10,20].map(x=>`<option ${x===this.sim.speed?'selected':''}>${x}</option>`).join('')}</select></label><label>${this.label('步速 km/h','Walking speed (km/h)')}<input id="mine-kmh" type="number" min=".5" max="8" step=".5" value="${this.sim.kmh}"></label><label>${this.label('漂移／偏离 米','GPS drift (m)')}<input id="mine-drift" type="number" min="0" max="300" value="${this.sim.drift}"></label><label>${this.label('GPS精度 米','GPS accuracy (m)')}<input id="mine-accuracy" type="number" min="1" max="200" value="${this.sim.accuracy}"></label><label><input id="mine-hold" type="checkbox" ${this.sim.hold?'checked':''}>${this.label('停留（虚拟时间继续）','Hold position')}</label></div>`;
   this.syncSimulatorPath();
  root.querySelector('#mine-play').onclick=()=>{this.sim.running?this.sim.pause():this.sim.play();this.refresh();};root.querySelector('#mine-reset').onclick=()=>this.click('simulation').catch(e=>this.showError(e));root.querySelector('#mine-speed').onchange=e=>this.sim.speed=Number(e.target.value);for(const key of ['kmh','drift','accuracy'])root.querySelector('#mine-'+key).onchange=e=>{const limits={kmh:[.5,8],drift:[0,300],accuracy:[1,200]}[key];this.sim[key]=Math.max(limits[0],Math.min(limits[1],Number(e.target.value)||limits[0]));};root.querySelector('#mine-hold').onchange=e=>this.sim.hold=e.target.checked;
  }

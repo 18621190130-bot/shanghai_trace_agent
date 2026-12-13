@@ -293,7 +293,7 @@ def mount_mine(app,lab=None):
                     raise ValueError('classic_trip_action_required')
             if action=='simulation':
                 if s['revision']!=revision or tid in svc.busy:raise ValueError('stale_task_revision')
-                result=await run_in_threadpool(svc.fork_simulation,s,owner)
+                result=await run_in_threadpool(svc.fork_simulation,s,owner,data['operation'])
                 return ctx.send(200,public_task(result),cookie=token)
             if action in ('prepare_walk','discard_preview') or (action=='preferences' and not data.get('text') and s['mine_status']!='walking'):
                 # These commands only persist local preview/discovery state. No

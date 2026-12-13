@@ -25,6 +25,18 @@ class WalkTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.lab=MineLab(Store(Path(self.tmp.name)/'tasks.db'),World(),importer=Importer(Path(self.tmp.name)/'imports'));self.s=seed(self.lab)
     def tearDown(self):self.lab.shutdown();self.tmp.cleanup()
+    def test_simulated_smart_start_keeps_real_walk_ready(self):
+        before = deepcopy(self.s)
+        sim = self.lab.fork_simulation(self.s, 'test', 'smart_start')
+        self.assertEqual(sim['mine_status'], 'ready')
+        self.assertEqual(sim['position']['mode'], 'simulation')
+        self.assertEqual(sim['progress'], [])
+        self.lab.dispatch(sim, 'start', {})
+        self.assertEqual(sim['mine_status'], 'walking')
+        self.assertEqual(sim['progress'], [sim['original'][0]['node_id']])
+        self.assertEqual(before, self.s)
+        self.assertEqual(self.lab.store.get(self.s['id'])['mine_status'], 'ready')
+
     def test_simulation_fork_isolation(self):
         before=deepcopy(self.s);sim=self.lab.fork_simulation(self.s,'test');self.assertNotEqual(sim['id'],self.s['id']);self.assertEqual(self.s,before)
         self.assertTrue(all(n['task_id']==sim['id'] for n in sim['nodes'].values()));self.assertEqual(sim['clock']['mode'],'simulation')

@@ -208,3 +208,39 @@
  .journal-cover .story-down { width:44px; height:44px }
  .walk-nav .map-controls { display:grid; grid-template-columns:44px 44px }
 }
+
+.tools-trigger { display:none }
+@media(max-width:760px),(max-width:1024px) and (pointer:coarse) {
+ .mine-debug,.before-walk:has(.mine-sim-badge) .smart-start :is(.smart-origin-actions,a) { display:none }
+ .site-header .header-right { display:flex; align-items:center; gap:0 }
+ .tools-trigger,.mobile-tools header button {
+  display:grid; place-items:center; width:44px; height:44px; flex:none;
+  background:none; color:#65447a; border:0; border-radius:50%; font-size:26px
+ }
+ .walk-nav .tools-trigger {
+  position:absolute; z-index:15; top:calc(10px + env(safe-area-inset-top)); right:98px;
+  background:var(--surface); box-shadow:0 2px 10px #27163624
+ }
+ .mobile-tools[open] {
+  position:fixed; inset:auto 0 0; margin:auto; display:flex; flex-direction:column;
+  width:100%; max-width:680px; max-height:85dvh; padding:0; border:0;
+  background:var(--surface); color:var(--ink); border-radius:22px 22px 0 0
+ }
+ .mobile-tools::backdrop { background:#231b2b60 }
+ body:has(.mobile-tools[open]) { overflow:hidden }
+ .mobile-tools header { display:flex; align-items:center; justify-content:space-between; padding:12px 12px 8px 20px }
+ .mobile-tools h2 { margin:0; font-size:22px }
+ .tools-body { overflow:auto; overscroll-behavior:contain; padding:0 18px calc(20px + env(safe-area-inset-bottom)); font-size:16px }
+ .tools-body details { border-top:1px solid var(--line); padding:6px 0 }
+ .tools-body summary { padding:12px 0; min-height:48px; font-weight:650; color:#67447c }
+ .tools-body :is(.button,label,a) { display:flex; align-items:center; gap:8px; min-height:44px; width:100%; margin:6px 0; font-size:16px }
+ .tools-body .mine-simulator { display:block; padding:0 }
+ .tools-body .mine-simulator label { justify-content:space-between }
+ .tools-body :is(select,input:not([type=checkbox])) { max-width:46%; min-height:44px; font-size:16px }
+ .tools-body progress { width:100%; accent-color:#79518e }
+ .tools-body pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px }
+}
+@media(max-width:360px) {
+ .site-header .wordmark { font-size:19px; gap:4px }
+ .site-header .language-switch { padding-inline:3px }
+}

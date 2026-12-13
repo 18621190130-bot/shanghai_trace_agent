@@ -45,7 +45,7 @@ class WalkPosition(Position):
         if self.simulation_step and self.mode!='simulation':raise ValueError('simulation_step_requires_simulation')
         return self
 class Simulate(Command):
-    operation:Literal['fork','reset']='fork'
+    operation:Literal['fork','reset','smart_start']='fork'
 class WalkChat(Command):
     language:Literal['en','zh']='zh'
     request_id:str|None=Field(default=None,pattern=r'^[a-zA-Z0-9_-]{1,80}$')
@@ -358,12 +358,15 @@ class MineLab(Lab):
             s['start_destination']=dest;s['branch']={'kind':'start_access','origin':origin,'destination':dest,'segments':[path],'availability':'AVAILABLE','phase':'outbound'};return
         if action=='start':
             if s['mine_status']!='ready':raise ValueError('route_not_ready')
-            r=self.validator.validate(s,active_stops(s))
-            if not r['passed']:raise ValueError('路线已变化，请重新核验')
+            # Classic simulations can replay the same offline estimates as fork_simulation.
+            classic_sim = s.get('simulation_of') and s.get('classic_trip_id')
+            if not classic_sim:
+                r = self.validator.validate(s,active_stops(s))
+                if not r['passed']:raise ValueError('路线已变化，请重新核验')
             stop=active_stops(s)[0];node=s['nodes'][stop['node_id']]
             first=node['spatial']['exit' if node['kind']=='segment' and stop.get('direction')=='reverse' else 'entry']
             if not usable_fix(s) or distance(s['position']['location'],first)>100:raise ValueError('startNeedsLocation')
-            if s.get('published_walk') and self.published_walk_check:
+            if not classic_sim and s.get('published_walk') and self.published_walk_check:
                 self.published_walk_check(s,active_stops(s),r,immediate=True)
             s.update(mine_status='walking',walk_started_at=business_time(s),branch=None)
             update_progress(s)
@@ -564,7 +567,10 @@ class MineLab(Lab):
             finally:
                 for m in s['chat'][start:]:m['request_id']=request_id
         return super().dispatch(s,action,a)
-    def fork_simulation(self,s,owner):
+    def fork_simulation(self,s,owner,operation='fork'):
+        smart_start = operation == 'smart_start'
+        if smart_start and (s.get('mine_status') != 'ready' or s.get('simulation_of')):
+            raise ValueError('route_not_ready')
         if not active_stops(s) or (not s.get('classic_trip_id') and not self.validator.validate(s,active_stops(s))['passed']):
             raise ValueError('route_not_ready')
         out=self.owned_new(owner);identity={k:out[k] for k in ('id','revision')};out=deepcopy(s);out.update(identity)
@@ -580,7 +586,18 @@ class MineLab(Lab):
                      'segment_progress','metric_anchor','walk_metrics','last_discovery_event_at','gps_conversion_anchor',
                      'route_completion','arrival_confirmation','summary','settlement','assistant_details'):out.pop(key,None)
         sync_route_progress(out)
-        out['walk_started_at']=out['clock']['now'];out['mine_status']='walking';self.store.save(out,out['revision']);return out
+        if smart_start:
+            out.pop('walk_started_at', None)
+            first = active_stops(out)[0]
+            node = out['nodes'][first['node_id']]
+            reverse = node['kind'] == 'segment' and first.get('direction') == 'reverse'
+            origin = node['spatial']['exit' if reverse else 'entry']
+            self.dispatch(out, 'position', dict(location=origin, mode='simulation', accuracy=5, elapsed=0))
+        else:
+            out['walk_started_at'] = out['clock']['now']
+            out['mine_status'] = 'walking'
+        self.store.save(out,out['revision'])
+        return out
 
 def public_task(s,debug=False):
     out=deepcopy(s)
