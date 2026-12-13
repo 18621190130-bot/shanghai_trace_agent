@@ -5,10 +5,10 @@ import {project,unproject,escapeHTML as e,poiName} from './lib.js';
 import {icon} from './components.js';
 import {routeFitPoints,fitRouteViewport} from './map-fit.js';
 export class MapController {
- constructor(host,{stops=[],legs=[],nearby=[],catalogue=[],lang='en',t,live=false,jsKey='',userLocation=null,entrance=null,selected=null,onSelect,onHover,onLocate,viewport=null,guidance=null,discoveryPreview=[],pickPoint=false,onPoint,heading=null,routePreview=false}) {
-  if(jsKey)return new SDKMapController(host,{stops,legs,nearby,catalogue,lang,t,live,jsKey,userLocation,entrance,selected,onSelect,onHover,onLocate,viewport,guidance,discoveryPreview,pickPoint,onPoint,heading,routePreview});
+ constructor(host,{stops=[],legs=[],nearby=[],catalogue=[],lang='en',t,live=false,jsKey='',userLocation=null,entrance=null,selected=null,onSelect,onHover,onLocate,viewport=null,guidance=null,discoveryPreview=[],pickPoint=false,onPoint,heading=null,mobileWalk=false,walkingMap=false,routePreview=false}) {
+  if(jsKey)return new SDKMapController(host,{stops,legs,nearby,catalogue,lang,t,live,jsKey,userLocation,entrance,selected,onSelect,onHover,onLocate,viewport,guidance,discoveryPreview,pickPoint,onPoint,heading,mobileWalk,walkingMap,routePreview});
   if(lang==='en')live=false;
-  Object.assign(this,{host,stops,legs,nearby,catalogue,lang,t,live,userLocation,entrance,selected,onSelect,onHover,onLocate,guidance,discoveryPreview,pickPoint,onPoint,heading,routePreview});
+  Object.assign(this,{host,stops,legs,nearby,catalogue,lang,t,live,userLocation,entrance,selected,onSelect,onHover,onLocate,guidance,discoveryPreview,pickPoint,onPoint,heading,mobileWalk,walkingMap,routePreview});
   this.center=viewport?.center||[121.47,31.23];this.zoom=viewport?.zoom||13;this.failed=viewport?.failed||false;
   this.host.innerHTML=`<div class="map-surface" tabindex="0" role="region" aria-label="${e(t('map'))}"><img class="basemap" alt="" hidden><svg class="map-lines" aria-hidden="true"></svg><div class="map-markers"></div><div class="map-state" role="status"></div></div>
   <div class="map-top-label"><span class="map-dot"></span>${e(t('location'))}</div><div class="map-controls">${[['plus','zoomIn'],['minus','zoomOut'],['fit','fitRoute'],...(!routePreview?[['location','locate']]:[])].map(([ico,label])=>`<button aria-label="${e(t(label))}" title="${e(t(label))}" data-map="${ico}">${icon(ico)}</button>`).join('')}</div><div class="map-legend"><span></span>${e(t(legs.some(l=>l.status==='AVAILABLE')?'mapReal':'mapEstimate'))}</div><small class="map-attribution">${e(t('mapAttribution'))}</small>`;
@@ -28,7 +28,7 @@ export class MapController {
  points(){return this.stops.map((s,i)=>{const p=this.catalogue.find(p=>p.id===s.poi_id);const coords=s.estimated_coordinates||p?.coordinates;return coords?{id:s.poi_id,coords:[coords[1],coords[0]],number:i+1,name:poiName(p||s,this.lang)}:null;}).filter(Boolean);}
  followPoint(point,initial){
   if(this.drag||!this.width)return false;
-  this.center=point;if(initial)this.zoom=17;
+  this.center=point;if(initial)this.zoom=18;
   // Reproject the cached static image. GPS ticks must not request paid static maps.
   if(this.baseView){
    const [x,y]=this.pos(this.baseView.center);

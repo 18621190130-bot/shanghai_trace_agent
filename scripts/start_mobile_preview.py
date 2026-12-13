@@ -34,7 +34,8 @@ def main():
     parser.add_argument('--demo', action='store_true')
     args = parser.parse_args()
     ensure_port_available(args.port)
-    runtime = ROOT / '.runtime/mobile-preview'
+    # Concurrent previews must never overwrite each other's allowed hostname.
+    runtime = ROOT / '.runtime' / ('mobile-preview' if args.port == 8788 else f'mobile-preview-{args.port}')
     runtime.mkdir(parents=True, exist_ok=True)
     binary = shutil.which('cloudflared') or str(ROOT / '.runtime/tools/cloudflared.exe')
     if not Path(binary).is_file():

@@ -133,8 +133,8 @@ assert.ok(await page.locator('.account-task .account-current-copy').evaluate(el=
 await page.screenshot({path:'.runtime/mobile-my-no-photo.png'});
 await page.locator('[data-action=account-open-current]').click();
 await page.locator('.smart-start').waitFor();
-const mobileLauncher=await mapShell.locator('.mine-chat-launcher').boundingBox(),mobileControls=await mapShell.locator('.map-controls').boundingBox();
-assert.ok(mobileLauncher.y+mobileLauncher.height<=mobileControls.y);
+await mapShell.locator('.mine-chat-launcher').waitFor({timeout:4000});
+assert.equal(await mapShell.locator('.map-controls').isVisible(),false);
 assert.equal(await mapShell.locator('.walk-arrival-overlay,.map-arrival-history,.arrived-history').count(),0);
 
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -215,7 +215,7 @@ await card.waitFor();assert.equal(await card.locator('[data-discovery-member]').
 await page.locator('.discovery-peek').waitFor();
 await page.screenshot({path:'.runtime/mobile-discovery.png'});
 await page.locator('.discovery-peek').click();
-await page.locator('.panel-discover .discovery-heading').waitFor();
+await page.locator('.panel-discover .discovery-bundle').waitFor();
 await page.locator('[data-mine=panel-close]').click();
 await page.setViewportSize({width:1440,height:1000});
 await card.locator('[data-mine=discovery-next]').click();

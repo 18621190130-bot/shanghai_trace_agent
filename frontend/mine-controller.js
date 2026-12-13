@@ -9,7 +9,7 @@ import {HeadingTracker} from './location-heading.js';
 import {WalkSimulator,samplePath,meters} from './walk-simulator.js';
 import {discoveryResearchReport} from './discovery-research.js';
 import {previewVersion,previewMode,bindPreviewTimeline,previewDepartureNotice} from './route-preview.js';
-const independentActions=new Set(['focus','fit','chat-toggle','chat-tab','panel-list','panel-more','panel-discover','panel-close','leave-map','expand-map','hide-welcome','collapse-card','expand-discovery','discovery-prev','discovery-next','discovery-history','history-place','history-explore','branch','reject','later','simulation','end','dismiss-completion','end-from-completion']);
+const independentActions=new Set(['focus','fit','chat-toggle','chat-tab','panel-list','panel-more','toggle-discovery','panel-discover','panel-close','leave-map','expand-map','hide-welcome','collapse-card','expand-discovery','discovery-prev','discovery-next','discovery-history','history-place','history-explore','branch','reject','later','simulation','end','dismiss-completion','end-from-completion']);
 function markerCategory(n){
  const code=String(n.attributes.typecode?.value||'');
  if(/^0611/.test(code)&&!code.includes('|'))return 'FASHION';
@@ -262,7 +262,7 @@ export class MineController{
   this.message=!['position','chat'].includes(action)&&['running','queued'].includes(task.job?.status)?this.label('正在处理…','Working…'):'';
   }finally{this.sending=false;}if(!['position','preferences'].includes(action))this.refresh();return result;}
  stopGps(){if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();}
- suspend(){this.visible=false;this.greetUntil=0;this.walkPanel=null;this.chatViewportCleanup?.();this.syncDiscoveryPause();this.autoWatch=null;this.discoveryCard.bind(null,this.discoveryCard.id);this.sim.pause();if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();this.map?.host.remove();this.timelineCleanup?.();this.timelineCleanup=null;this.previewTimeNote=null;}
+ suspend(){document.querySelector('.discovery-toast')?.remove();this.visible=false;this.greetUntil=0;this.walkPanel=null;this.chatViewportCleanup?.();this.syncDiscoveryPause();this.autoWatch=null;this.discoveryCard.bind(null,this.discoveryCard.id);this.sim.pause();if(this.watch!==null){navigator.geolocation.clearWatch(this.watch);this.watch=null;}this.headingTracker.stop();this.map?.host.remove();this.timelineCleanup?.();this.timelineCleanup=null;this.previewTimeNote=null;}
   mount(root,header,modes){this.visible=true;this.screen=this.state.screen;let saved=this.map?.host;const scroll=root.querySelector('.itinerary-panel')?.scrollTop||0;const sameSurface=this.lastSurface===this.screen;this.lastSurface=this.screen;const focused=document.activeElement;const focus=focused?.id,selection=focused?.selectionStart;const drafts={};root.querySelectorAll('.workspace textarea,.workspace input:not([type=file]),.workspace select,.mine-page textarea,.mine-page input:not([type=file]),.mine-page select').forEach(el=>{if(el.id)drafts[el.id]={value:el.value,checked:el.checked};});
   const surfaceId=this.task?.id;
   const sameTask=this.chatTaskId===surfaceId;
@@ -287,8 +287,8 @@ export class MineController{
  if(!sameTask||!sameSurface||phase!==this.walkPhase||!saved){
   this.walkPanel=null;this.walkPhase=phase;this.following=phase==='walking';
   this.lastFollow=null;this.followZoomSet=false;this.greetUntil=0;
-  if(phase&&this.task?.id){
-   const key='tracemate-mate-'+this.task.id;
+  if(phase==='walking'&&this.task?.id){
+   const key='tracemate-mate-walking-'+this.task.id;
    if(!sessionStorage.getItem(key)){
     sessionStorage.setItem(key,'seen');const welcomeDuration=8000;
     this.greetUntil=Date.now()+welcomeDuration;
@@ -431,6 +431,7 @@ export class MineController{
   async pickSimulationPoint(location){
    this.sim.pause();
    try{
+    if(smallScreen()&&!this.clickMode)this.following=true;
     await this.submitPriority('position',{location,accuracy:this.sim.accuracy,mode:'simulation',elapsed:0},true);
     if(this.task.projection?.gap<=60)this.sim.at=Math.min(this.sim.total,this.task.projection.along);
     this.positionFrame();
@@ -479,7 +480,7 @@ export class MineController{
   const selectedDiscovery=this.discoveryPresentation?.items?.find(x=>x.node_id===this.discoveryCard?.memberId);
   const discoveryPreview=!s.branch&&!preview&&!previewLine&&!this.chatOpen&&this.discoveryCard?.expanded!==false&&!selectedDiscovery?.off_route?
    (selectedDiscovery?.detour?.legs||[]).filter(x=>x.polyline?.length):[];
-  return {stops,catalogue,legs,walkingMap:!planning&&s.mine_status==='walking'&&smallScreen(),discoveryPreview:planning?[]:discoveryPreview,routePreview:planning,
+  return {stops,catalogue,legs,mobileWalk:!planning&&smallScreen(),walkingMap:!planning&&s.mine_status==='walking'&&smallScreen(),discoveryPreview:planning?[]:discoveryPreview,routePreview:planning,
    nearby:extras,lang:this.state.lang,t:this.t,live:this.state.data?.capabilities.live_world,jsKey:this.state.data?.capabilities.map_js_key,
    userLocation:planning?null:classicPlan?.userLocation||(s.position?{...s.position.location,accuracy:s.position.accuracy}:null),
    heading:planning?null:classicPlan?.heading??this.heading,
@@ -501,10 +502,12 @@ export class MineController{
   }
   this.map.walkingMap=smallScreen()&&this.task?.mine_status==='walking';
   this.map.onDrag=()=>this.pauseFollow();
+  this.map.onReady=()=>{this.lastFollow=null;this.syncFollow();};
   this.syncFollow();
  }
  pauseFollow(){
   this.following=false;
+  if(this.map?.host)this.map.host.classList.add('browsing-map');
   this.map?.host?.querySelector('[data-map=location]')?.setAttribute('aria-pressed','false');
  }
  resumeFollow(){
@@ -516,6 +519,7 @@ export class MineController{
   if(!this.visible||this.screen!=='route'||this.task?.mine_status!=='walking'||!this.map)return;
   const mobile=smallScreen(),fix=this.task.position;
   this.map.walkingMap=mobile;
+  this.map.host.classList.toggle('browsing-map',mobile&&!this.following);
   const stale=fix&&this.task.clock?.mode!=='simulation'&&Date.now()-Date.parse(fix.at)>45000;
   const trusted=Number.isFinite(fix?.location?.lng)&&Number.isFinite(fix?.location?.lat)&&Number.isFinite(fix.accuracy)&&fix.accuracy<=50&&!stale;
   const host=this.map.host;
@@ -529,7 +533,7 @@ export class MineController{
   }else notice?.remove();
   if(!trusted||!this.following||!mobile)return;
   const {lng,lat}=fix.location,key=lng+','+lat;
-  if(key===this.lastFollow)return;
+  if(key===this.lastFollow&&this.map.isCentered?.([lng,lat])!==false)return;
   if(this.map.followPoint([lng,lat],!this.followZoomSet)){this.lastFollow=key;this.followZoomSet=true;}
  }
  focusPlace(id){
@@ -669,7 +673,7 @@ export class MineController{
   }
  }
 
- decorateMap(){if(!this.map||!this.task||!this.visible)return;const mobile=smallScreen();if(this.map.host.dataset.mapReady==='true'&&this.lastMapMobile!==mobile){this.lastMapMobile=mobile;this.lastFollow=null;this.map.fit();}this.syncFollow();const roles=new Map((this.task.roles||[]).map(r=>[r.node_id,r.role]));for(const d of this.task.recommendations||[])roles.set(d.node_id,'discovery');this.map.host.querySelectorAll('[data-marker]').forEach(x=>{x.classList.toggle('mine-optional-marker',roles.get(x.dataset.marker)==='optional_experience');x.classList.toggle('mine-discovery-marker',roles.get(x.dataset.marker)==='discovery');});
+ decorateMap(){if(!this.map||!this.task||!this.visible)return;const mobile=smallScreen();if(this.map.host.dataset.mapReady==='true'&&this.lastMapMobile!==mobile){this.lastMapMobile=mobile;this.lastFollow=null;if(!mobile||this.task.mine_status!=='walking')this.map.fit();}this.syncFollow();const roles=new Map((this.task.roles||[]).map(r=>[r.node_id,r.role]));for(const d of this.task.recommendations||[])roles.set(d.node_id,'discovery');this.map.host.querySelectorAll('[data-marker]').forEach(x=>{x.classList.toggle('mine-optional-marker',roles.get(x.dataset.marker)==='optional_experience');x.classList.toggle('mine-discovery-marker',roles.get(x.dataset.marker)==='discovery');});
  const full=this.path(),path=[];let length=0;for(let i=0;i<full.length;i++){if(i)length+=meters(full[i-1],full[i]);if(length>(this.task.spine_progress_m||0)){const end=samplePath(full,this.task.spine_progress_m||0);if(end)path.push(end);break;}path.push(full[i]);}const sdk=this.map;if(sdk.layers&&sdk.AMap)sdk.layers.replace('mine-progress',JSON.stringify(path),()=>path.length>1?[new sdk.AMap.Polyline({path:path.map(p=>[...p]),strokeColor:'#A99CAE',strokeWeight:7,zIndex:47})]:[]);
  const fallback=this.map.fallback||this.map;if(fallback.lines&&fallback.pos){fallback.lines.querySelector('[data-mine-progress]')?.remove();if(path.length>1){const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');line.dataset.mineProgress='true';line.setAttribute('points',path.map(p=>fallback.pos(p).join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#A99CAE');line.setAttribute('stroke-width','6');fallback.lines.append(line);}}
  }
@@ -860,6 +864,7 @@ export class MineController{
   this.greetUntil=0;document.querySelector('.mate-welcome')?.remove();
   if(action==='hide-welcome')return;
  }
+ if(action==='recenter')return this.resumeFollow();
  if(action==='leave-map'){this.chatOpen=false;return this.navigate('home');}
  if(action==='collapse-card'){
   this.discoveryCard.expanded=false;this.discoveryCard.sync();this.discoveryCard.record();return this.positionFrame();
@@ -983,7 +988,25 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit'){this.pauseFoll
  if(action==='start-walking'&&this.importStartReady())return this.action('start');
  if(['branch','later','reject'].includes(action))return this.sendDiscoveryAction(action,id);
  if(action.startsWith('compare-'))return this.action('compare',{manual:true,mode:'hybrid',suite:'serendipity',cache_mode:action.endsWith('cold')?'cold':'warm'});
- if(action==='toggle-discovery')return this.action('state',{state:this.task.visit_state,enabled:!this.task.active_discovery});
+ if(action==='toggle-discovery'){
+  if(this.switchingDiscovery)return;
+  const {id,visit_state:state,active_discovery}=this.task;
+  this.switchingDiscovery=true;
+  try{
+   await this.submitPriority('state',{state,enabled:!active_discovery},true);
+   if(!this.visible||this.task?.id!==id||this.task.active_discovery===active_discovery)return;
+   document.querySelector('.discovery-toast')?.remove();
+   const toast=document.createElement('div');
+   toast.className='discovery-toast';
+   toast.role='status';
+   toast.textContent=this.task.active_discovery?this.label('您已开启沿途探索','Discovery is on'):this.label('您已关闭沿途探索','Discovery is off');
+   const hint=document.createElement('small');
+   hint.textContent=this.label('在小迹中查看发现记录','View discovery history in Mate');
+   toast.append(hint);
+   document.body.append(toast);
+   setTimeout(()=>toast.remove(),2800);
+  }finally{this.switchingDiscovery=false;}
+ }
  if(action==='discover')return this.action('discover',{manual:true,mode:'hybrid'});if(action==='simulation'){this.sim.pause();await this.submitPriority('simulation',{operation:'fork'});return;}
   if(action==='end')return this.endWalk(false);
 
@@ -991,6 +1014,6 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit'){this.pauseFoll
  }
  simControls(root){const host=root.querySelector('#mine-simulator');if(!host||this.task?.clock?.mode!=='simulation'||this.task.mine_status!=='walking')return;host.innerHTML=`<div class="mine-simulator"><p>${this.label('虚拟时间','Simulated time')} ${Math.round(this.sim.elapsed)}${this.label(' 秒 · ',' s · ')}${Math.round(this.sim.at)} / ${Math.round(this.sim.total||0)} m</p><progress aria-label="${this.label('模拟路线进度','Walk progress')}" max="${this.sim.total||1}" value="${this.sim.at}"></progress><button id="mine-play" class="button secondary">${this.sim.running?this.label('暂停','Pause'):this.label('播放／继续','Play / resume')}</button><button id="mine-reset" class="button secondary">${this.label('重置为新模拟会话','Reset simulation')}</button><label>${this.label('倍速','Playback speed')}<select id="mine-speed">${[1,5,10,20].map(x=>`<option ${x===this.sim.speed?'selected':''}>${x}</option>`).join('')}</select></label><label>${this.label('步速 km/h','Walking speed (km/h)')}<input id="mine-kmh" type="number" min=".5" max="8" step=".5" value="${this.sim.kmh}"></label><label>${this.label('漂移／偏离 米','GPS drift (m)')}<input id="mine-drift" type="number" min="0" max="300" value="${this.sim.drift}"></label><label>${this.label('GPS精度 米','GPS accuracy (m)')}<input id="mine-accuracy" type="number" min="1" max="200" value="${this.sim.accuracy}"></label><label><input id="mine-hold" type="checkbox" ${this.sim.hold?'checked':''}>${this.label('停留（虚拟时间继续）','Hold position')}</label></div>`;
   this.syncSimulatorPath();
- root.querySelector('#mine-play').onclick=()=>{this.sim.running?this.sim.pause():this.sim.play();this.refresh();};root.querySelector('#mine-reset').onclick=()=>this.click('simulation').catch(e=>this.showError(e));root.querySelector('#mine-speed').onchange=e=>this.sim.speed=Number(e.target.value);for(const key of ['kmh','drift','accuracy'])root.querySelector('#mine-'+key).onchange=e=>{const limits={kmh:[.5,8],drift:[0,300],accuracy:[1,200]}[key];this.sim[key]=Math.max(limits[0],Math.min(limits[1],Number(e.target.value)||limits[0]));};root.querySelector('#mine-hold').onchange=e=>this.sim.hold=e.target.checked;
+ root.querySelector('#mine-play').onclick=()=>{if(this.sim.running)this.sim.pause();else{if(smallScreen())this.resumeFollow();this.sim.play();}this.refresh();};root.querySelector('#mine-reset').onclick=()=>this.click('simulation').catch(e=>this.showError(e));root.querySelector('#mine-speed').onchange=e=>this.sim.speed=Number(e.target.value);for(const key of ['kmh','drift','accuracy'])root.querySelector('#mine-'+key).onchange=e=>{const limits={kmh:[.5,8],drift:[0,300],accuracy:[1,200]}[key];this.sim[key]=Math.max(limits[0],Math.min(limits[1],Number(e.target.value)||limits[0]));};root.querySelector('#mine-hold').onchange=e=>this.sim.hold=e.target.checked;
  }
 }

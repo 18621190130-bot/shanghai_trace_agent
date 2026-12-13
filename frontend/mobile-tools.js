@@ -73,7 +73,7 @@ export function bindDeveloperTools(root, state, mine) {
             button.textContent = (index+1)+' · '+node.name;
             button.disabled = !point || node.status!=='verified';
             button.onclick = () => {
-              dialog.close();
+              close();
               mine.pickSimulationPoint(point);
             };
             return button;

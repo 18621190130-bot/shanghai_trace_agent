@@ -37,9 +37,9 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const clearNavigation=async()=>assert.ok(await p.evaluate(()=>document.querySelector('.itinerary-panel').getBoundingClientRect().bottom<=document.querySelector('.site-header nav').getBoundingClientRect().top+1),'bottom navigation must not cover itinerary');
  await clearNavigation();
  assert.ok(await p.locator('.smart-start').isVisible());
- assert.ok(await p.locator('.mate-welcome').isVisible());
+ assert.equal(await p.locator('.mate-welcome').count(),0);
  await p.screenshot({path:'.runtime/mobile-before.png'});
- await p.locator('[data-mine=hide-welcome]').click();
+
  await p.locator('[data-action=nav-search-toggle]').click();await p.locator('#origin-query').fill('Test origin');
  await p.evaluate(()=>emitGps(31.3,121.5));await p.waitForFunction(()=>document.querySelector('.smart-start a')?.href.includes('from='));
  assert.equal(await p.locator('#origin-query').inputValue(),'Test origin');assert.equal(await p.evaluate(()=>document.activeElement.id),'origin-query');
@@ -66,15 +66,24 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.evaluate(([lat,lng])=>emitGps(lat,lng),point);
  await p.waitForFunction(()=>document.querySelector('.itinerary-stop.past'));
  assert.ok(!await p.locator('.site-header nav').isVisible());
- await p.waitForFunction(()=>window.testMap.follow?.zoom===17);
- await p.locator('[data-map=minus]').click();
+ await p.waitForFunction(()=>window.testMap.follow?.zoom===18);
+ assert.ok(await p.locator('.mate-welcome').isVisible());
+ await p.locator('[data-mine=hide-welcome]').click();
+ assert.equal(await p.locator('.map-controls:visible').count(),0);
+ await p.evaluate(()=>testMap.setZoom(16));
  await p.evaluate(()=>testMap.events.dragstart());
  assert.equal(await p.locator('[data-map=location]').getAttribute('aria-pressed'),'false');
- await p.locator('[data-map=location]').click();
+ await p.locator('.resume-map').click();
  assert.equal(await p.locator('[data-map=location]').getAttribute('aria-pressed'),'true');
  assert.equal(await p.evaluate(()=>testMap.follow.zoom),16);
- await p.locator('[data-mine=panel-discover]').click();await p.locator('.mine-findings').waitFor();
- await p.locator('[data-mine=panel-close]').click();
+ const button=p.locator('.walk-tools .discovery-switch');
+ const initial=await button.getAttribute('aria-pressed');
+ for(const expected of [String(initial!=='true'),initial]){
+  await button.click();
+  await p.waitForFunction(value=>document.querySelector('.walk-tools .discovery-switch')?.getAttribute('aria-pressed')===value,expected,{timeout:6000});
+  await p.locator('.discovery-toast').filter({hasText:expected==='true'?'Discovery is on':'Discovery is off'}).waitFor({timeout:4000});
+  assert.equal(await p.locator('.panel-discover').count(),0);
+ }
  assert.equal(await p.locator('.arrival-card,[data-action=nav-demo],[data-mine=complete-classic]').count(),0);
  await p.screenshot({path:'.runtime/mobile-arrival.png'});
  await p.locator('[data-mine=panel-more]').click();
@@ -86,6 +95,22 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.locator('a[href="#route"]').click();
  await p.locator('.on-foot').waitFor();
  assert.equal(await p.locator('.mate-welcome').count(),0);
+ assert.ok(await p.evaluate(()=>testMap.options.rotateEnable && testMap.options.touchZoom && testMap.options.dragEnable));
+ await p.locator('.tools-trigger').click();
+ await p.locator('.mobile-tools [data-mine=simulation]').click();
+ await p.locator('.mine-sim-badge').waitFor();
+ await p.locator('.tools-trigger').click();
+ await p.locator('.mobile-tools summary').filter({hasText:'Jump to stop'}).click();
+ await p.locator('.mobile-tools details').nth(1).locator('button').nth(1).click();
+ await p.waitForFunction(()=>testMap.follow?.zoom===18);
+ const center=await p.evaluate(()=>testMap.follow.center);
+ await p.locator('.tools-trigger').click();
+ await p.locator('.mobile-tools summary').filter({hasText:'Jump to stop'}).click();
+ await p.locator('.mobile-tools details').nth(1).locator('button').nth(2).click();
+ await p.waitForFunction(old=>testMap.follow.center.some((v,i)=>v!==old[i]),center);
+ await p.locator('.tools-trigger').click();
+ await p.locator('.mobile-tools [data-mine=real]').click();
+ await p.locator('.mine-sim-badge').waitFor({state:'detached'});
  const after=await p.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()));assert.equal(after.trip.visited_poi_ids.length,1);
  await p.reload();await p.waitForSelector('#mine-map');assert.equal(await p.locator('.itinerary-stop.past').count(),1,'refresh keeps progress');
  await p.setViewportSize({width:1440,height:1000});assert.ok(await p.locator('.map-panel').isVisible());assert.ok(await p.locator('.itinerary-panel').isVisible());assert.equal(await p.locator('.sheet-handle').isVisible(),false);await p.screenshot({path:'.runtime/mobile-desktop-regression.png'});

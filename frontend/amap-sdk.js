@@ -25,13 +25,13 @@ export class SDKMapController {
   host.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{const a=b.dataset.map;if(a==='location')return this.onLocate?.();if(!this.map)return;if(a==='fit')this.fit();else this.map.setZoom(this.map.getZoom()+(a==='plus'?1:-1));});this.init();
  }
  async init(){const epoch=++this.initEpoch;clearTimeout(this.readyTimer);this.readyTimer=setTimeout(()=>this.useFallback(epoch),15000);try{this.AMap=await loadSDK(this.jsKey);if(this.destroyed||epoch!==this.initEpoch)return;
-  this.map=new this.AMap.Map(this.host.querySelector('.sdk-map'),{viewMode:'2D',lang:this.lang==='en'?'en':'zh_cn',zoom:this.viewport?.zoom||14,center:this.viewport?.center||[121.47,31.23],resizeEnable:true,showLabel:true,keyboardEnable:true});
+  this.map=new this.AMap.Map(this.host.querySelector('.sdk-map'),{viewMode:this.mobileWalk?'3D':'2D',...(this.mobileWalk?{rotateEnable:true,pitchEnable:false,dragEnable:true,touchZoom:true,zoomEnable:true,showBuildingBlock:false}:{}),lang:this.lang==='en'?'en':'zh_cn',zoom:this.viewport?.zoom||14,center:this.viewport?.center||[121.47,31.23],resizeEnable:true,showLabel:true,keyboardEnable:true});
   this.resizeObserver=new ResizeObserver(()=>{if(this.host.isConnected){this.map?.resize?.();window.dispatchEvent(new Event('resize'));
     const size=this.host.clientWidth+':'+this.host.clientHeight;if(this.routePreview&&this.previewSize!==size){this.previewSize=size;this.fit();}
   }});this.resizeObserver.observe(this.host);
   this.layers=new MapLayers(this.map);this.map.on('click',event=>{if(this.pickPoint)this.onPoint?.({lat:event.lnglat.getLat(),lng:event.lnglat.getLng(),coordinate_system:'GCJ02'});});
   this.map.on('dragstart',()=>this.onDrag?.());
-  this.map.on('complete',()=>{if(!this.destroyed&&epoch===this.initEpoch){clearTimeout(this.readyTimer);const first=!this.ready;this.ready=true;this.host.querySelector('.map-state').textContent='';this.host.dataset.mapReady='true';this.localizeCredits();if(first){this.update(this);if(!this.viewport||this.pendingFit)this.fit();if(this.pendingFocus)this.focus(this.pendingFocus);if(this.pendingPoints)this.fitPoints(this.pendingPoints);}}});
+  this.map.on('complete',()=>{if(!this.destroyed&&epoch===this.initEpoch){clearTimeout(this.readyTimer);const first=!this.ready;this.ready=true;this.host.querySelector('.map-state').textContent='';this.host.dataset.mapReady='true';this.localizeCredits();if(first){this.update(this);if(!this.viewport||this.pendingFit)this.fit();if(this.pendingFocus)this.focus(this.pendingFocus);if(this.pendingPoints)this.fitPoints(this.pendingPoints);this.onReady?.();}}});
   // Overlay updates wait for the SDK's first complete event.
  }catch{this.useFallback(epoch);}}
  async useFallback(epoch){
@@ -39,7 +39,7 @@ export class SDKMapController {
   const viewport=this.getViewport();this.resizeObserver?.disconnect();this.layers?.destroy();this.map?.destroy();this.map=null;if(!window.AMap)sdkPromise=null;
   try{const {MapController}=await import('./map-controller.js');if(this.destroyed)return;
    const widgets=[...this.host.querySelectorAll('.map-overlay-stack,.map-location-tools')];
-   this.fallback=new MapController(this.host,{...this,jsKey:'',live:false,viewport:this.routePreview?null:viewport});this.fallback.unavailable=()=>{this.host.querySelector('.map-state').textContent=this.t('mapFallback');};this.host.append(...widgets);this.host.dataset.mapReady='fallback';
+   this.fallback=new MapController(this.host,{...this,jsKey:'',live:false,viewport:this.routePreview?null:viewport});this.fallback.unavailable=()=>{this.host.querySelector('.map-state').textContent=this.t('mapFallback');};this.host.append(...widgets);this.host.dataset.mapReady='fallback';this.onReady?.();
    const retry=document.createElement('button');retry.className='sdk-retry';retry.textContent=this.t('retryMap');retry.onclick=()=>{const widgets=[...this.host.querySelectorAll('.map-overlay-stack,.map-location-tools')];this.viewport=this.fallback.getViewport();this.fallback.destroy();this.fallback=null;this.mount();this.host.append(...widgets);};this.host.append(retry);
   }catch{if(!this.destroyed)this.host.querySelector('.map-state').textContent=this.t('mapUnavailable');}
  }
@@ -79,10 +79,17 @@ export class SDKMapController {
  }
  marker(p){const b=document.createElement('button');b.className=`route-marker ${p.service?'service-marker':''} ${p.entrance?'entrance-marker':''} ${p.user?'user-marker':''} ${p.end?'end-marker':''}`;b.dataset.marker=p.id;b.setAttribute('aria-label',`${p.label} ${p.name}`);b.innerHTML=(p.user?userSymbol():`<span>${p.service?serviceIcon(p.category):e(p.label)}</span>`)+`<span class="marker-label">${e(p.name)}</span>`;if(p.user)updateUserSymbol(b,this.heading);b.onclick=event=>{event.stopPropagation();if(!p.user)this.onSelect?.(p.id);};b.onmouseenter=b.onfocus=()=>this.onHover?.(p.id);b.onmouseleave=b.onblur=()=>this.onHover?.(null);const marker=new this.AMap.Marker({position:p.position,content:b,anchor:'center',zIndex:p.user?150:p.service?115:120});this.markers.set(p.id,{marker,b});return marker;}
  localizeCredits(){if(this.lang!=='en')return;const logo=this.host.querySelector('.amap-logo');if(logo){logo.textContent='AMap';logo.setAttribute('aria-label','AMap');logo.title='AMap';}const code=this.host.querySelector('.amap-mcode');if(code)code.textContent=code.textContent.replace('号','');}
+ isCentered([lng,lat]){
+  if(!this.map||!this.ready)return true;
+  const center=this.map.getCenter();
+  return Math.abs(center.lng-lng)<0.00003&&Math.abs(center.lat-lat)<0.00003;
+ }
  followPoint(point,initial){
   if(this.fallback)return this.fallback.followPoint(point,initial);
   if(!this.ready||!this.map)return false;
-  this.map.setZoomAndCenter(initial?17:this.map.getZoom(),point,false,350);
+  if(initial)this.map.setZoomAndCenter(18,point,true);
+  else if(this.map.setCenter)this.map.setCenter(point,false,250);
+  else this.map.setZoomAndCenter(this.map.getZoom(),point,false,250);
   return true;
  }
  fit(){if(this.fallback)return this.fallback.fit();if(!this.map||!this.ready){this.pendingFit=true;return;}
