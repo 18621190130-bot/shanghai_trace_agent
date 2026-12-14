@@ -262,3 +262,38 @@
  .site-header .wordmark { font-size:19px; gap:4px }
  .site-header .language-switch { padding-inline:3px }
 }
+
+/* Highlight the guide importer independently of the chosen mode. */
+.setup-page .mode-option[data-value="make_it_mine"] {
+  border-color:#a77bb9;
+  background:linear-gradient(112deg,#f8f3fc,#eee3f4);
+  color:#492b58;
+}
+.mode-option[data-value="make_it_mine"] strong {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+  padding-right:15px;
+}
+.mode-featured {
+  display:inline-flex;
+  border-radius:20px;
+  background:#73488b;
+  color:white;
+  padding:3px 8px;
+  font:600 12px/1.25 var(--font);
+  letter-spacing:normal;
+}
+.setup-page .mode-option[data-value="make_it_mine"].selected {
+  background:#623d79;
+  color:white;
+  border-color:#623d79;
+}
+.setup-page .mode-option[data-value="make_it_mine"].selected small,
+.setup-page .mode-option[data-value="make_it_mine"].selected .mode-check { color:#fff; }
+.mode-option.selected .mode-featured { background:#f9efff; color:#59316e; }
+@media (max-width:760px) {
+  .journal-cover .journal-heading { padding-top:clamp(6px,1.6dvh,16px); }
+  .mode-option[data-value="make_it_mine"] strong { padding-right:0; }
+}

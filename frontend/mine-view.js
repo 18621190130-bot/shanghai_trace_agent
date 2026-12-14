@@ -230,7 +230,7 @@ export function mineView(c){
    [[formatDistance(checks?.distance_m),t('walking')],[minutes(checks?.total_minutes??checks?.walking_minutes,t),t('totalTime')],[stops.length,t('stops')]];
   const heading=walkHeading({eyebrow:detour?L('探索支线','Detour'):atEnd?L('主路线已完成','Route reached'):walk?L('下一站','Next stop')+'  ·  '+progress:t('routeLabel'),
    title:walk?(destination||L('已到达终点','At the end of your route')):[name(anchor),name(s.nodes[stops.at(-1)?.node_id])].filter(Boolean).join(' → '),
-   description:walk?'':t('routeDescription'),metrics,weather:c.walkWeather?.()||'',
+   metrics,weather:c.walkWeather?.()||'',
    titleAction:walk&&stopId&&!detour?`<button class="button secondary show-walk-stop" data-mine="focus" data-id="${e(stopId)}" aria-label="${L('在地图上查看','Show on map')}">${icon('compass')}<span>${L('在地图上查看','Show on map')}</span></button>`:'',
    metricAction:favoriteButton(c.state,s.classic_trip_id?'trip':'mine',s.classic_trip_id||s.simulation_of||s.id,{compact:true}),
    extra:!walk&&checks?.passed?`<span class="route-data-status">✓ ${e(t('liveWalking'))}</span>`:''});

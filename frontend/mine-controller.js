@@ -305,7 +305,7 @@ export class MineController{
   }
  }
  const view=mineView(this);
- root.innerHTML=header+(plan&&!this.importingGuide?`<div class="setup-page"><div class="setup-heading"><span class="eyebrow">${this.t('setupEyebrow')}</span><h1>${this.t('setupTitle')}</h1></div>${modes}${view}</div>`:view);
+ root.innerHTML=header+(plan&&!this.importingGuide?`<div class="setup-page"><div class="setup-heading"><h1>${this.t('setupTitle')}</h1></div>${modes}${view}</div>`:view);
  root.querySelectorAll('.mine-page details,.walk-workspace details').forEach(x=>{if(open.includes(x.querySelector('summary')?.textContent))x.open=true;});
  this.previewTimeNote=root.querySelector('[data-preview-time-note]');
  this.updatePreviewTiming();this.revealChange();

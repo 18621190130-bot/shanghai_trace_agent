@@ -42,12 +42,28 @@ const assert=require('node:assert/strict');
    await p.waitForSelector('#shanghai-now .story-card');
    assert.equal(await p.locator('html').getAttribute('lang'),'en');
    assert.match(await p.title(),/Shanghai/);
+   await check('home-en');
+   await p.goto(base+'/#plan');
+   await p.waitForSelector('.mode-featured');
+   await check('plan-en');
+   await p.goto(base+'/#home');
    await p.locator('[data-action=language]').click();
    await p.waitForSelector('html[lang="zh-CN"] .story-card');
    await p.waitForFunction(()=>[...document.querySelectorAll('.journal-photo img,.orbit-card img')].slice(0,2).every(img=>img.naturalWidth&&img.fetchPriority==='high'));
    assert.equal(await p.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('/assets/hero/')&&r.name.endsWith('.jpg'))),false);
    assert.match(await p.title(),/上海/);
    await check('home');
+   const nav=p.locator('.site-header nav a:visible span:visible');
+   assert.deepEqual(await nav.allTextContents(),['探索','规划','路线','我的']);
+   const headline=p.locator('.hero h1:visible,.journal-heading h1:visible');
+   assert.equal(await headline.textContent(),'上海，不止一种走法');
+   assert.equal(await p.locator('.journal-kicker,.hero-copy .eyebrow').count(),0);
+   await p.goto(base+'/#explore');
+   await p.waitForSelector('.gallery-heading h1');
+   assert.equal(await p.locator('.gallery-heading').innerText(),'节点图鉴');
+   await check('explore');
+   await p.goto(base+'/#home');
+   await p.waitForSelector('#shanghai-now .story-card');
    if(width<761)assert.ok(await p.evaluate(()=>document.querySelector('.journal-cover .story-down').getBoundingClientRect().bottom<=document.querySelector('.site-header nav').getBoundingClientRect().top+1));
    const cards=p.locator('.story-card');
    assert.equal(await cards.count(),11);
@@ -70,6 +86,8 @@ const assert=require('node:assert/strict');
     }
    }
    await p.goto(base+'/#plan');
+   await p.waitForSelector('.mode-featured');
+   assert.equal(await p.locator('.setup-heading').innerText(),'规划你的漫游路线');
    assert.match(await p.locator('.mode-option[data-value=make_it_mine]').innerText(),/跟着攻略走/);
    for(const mode of ['plan_for_me','places_in_mind','make_it_mine']){
     await p.locator('.mode-option[data-value='+mode+']').click();

@@ -153,7 +153,7 @@ function card(walk,kind,state,t,distance,index,today){
  const info=now?homeWalkStatus(walk,today):null;
  const zone=now?null:state.data?.zones?.find(item=>item.id===walk.zone_id);
  const zoneName=zone?.[lang==='zh'?'name_zh':'name_en']||'';
- const label=now?bilingual(lang,'Explore this walk','查看路线'):bilingual(lang,'Discover the story','读读这段故事');
+ const label=now?bilingual(lang,'Explore this walk','查看路线'):bilingual(lang,'Discover the story','查看路线');
  const stats=metrics(walk,kind,t,distance,lang);
  return `<article class="story-card" data-story-id="${e(walk.id)}" data-story-key="${e(kind+':'+walk.id)}" ${now?`data-theme="${e(walk.theme)}"`:''} ${now&&!info?'hidden':''}>
  <div class="story-card-frame">
