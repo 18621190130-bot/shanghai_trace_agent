@@ -1,3 +1,4 @@
+import {atlasImages} from './atlas-images.js';
 import {safeAsset,poiName} from './lib.js';
 export function safePoiImageUrl(value,source){
  const local=safeAsset(value);if(local)return local;
@@ -15,6 +16,30 @@ export function resolvePoiImage(poiId,{manifest,curated={},poi,lang='en'}={}){
  if(src&&row.status==='AVAILABLE'&&(row.source==='CURATED'||row.reviewed===true))return {...fallback,src,source:row.source,status:'AVAILABLE'};
  return fallback;
 }
+export function atlasPhoto(slot){
+ const thumb=atlasImages[slot.src];
+ return thumb?{...slot,src:thumb,original:slot.src}:slot;
+}
+
+let atlasObserver;
+export function bindAtlasImages(root){
+ atlasObserver?.disconnect();
+ const pending=root.querySelectorAll('.gallery-image img[data-atlas-src]');
+ if(!pending.length)return;
+ const load=img=>{img.src=img.dataset.atlasSrc;delete img.dataset.atlasSrc;};
+ if(!globalThis.IntersectionObserver){pending.forEach(load);return;}
+ atlasObserver=new IntersectionObserver((entries,observer)=>{
+  for(const entry of entries)if(entry.isIntersecting&&entry.target.isConnected&&entry.target.dataset.atlasSrc){
+   observer.unobserve(entry.target);
+   load(entry.target);
+  }
+ },{rootMargin:'320px 0px'});
+ pending.forEach(img=>atlasObserver.observe(img));
+}
+
 export function bindImageFallbacks(root){
- root.addEventListener('error',event=>{const img=event.target;if(img.tagName==='IMG'&&img.closest('.image-slot')){img.parentElement.dataset.imageState='FALLBACK';img.remove();}},true);
+ root.addEventListener('error',event=>{const img=event.target;if(img.tagName==='IMG'&&img.closest('.image-slot')){
+  const original=safeAsset(img.dataset.original);
+  if(original){delete img.dataset.original;img.src=original;return;}
+  img.parentElement.dataset.imageState='FALLBACK';img.remove();}},true);
 }
