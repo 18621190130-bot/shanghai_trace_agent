@@ -9,7 +9,7 @@ export function amapDirections(origin,destination,label,mode){
  return url.href;
 }
 export function smartStart({location,search,expanded,form,link,status,arrival,lang,ready=false}){
- return `<section class="smart-start ${ready?'start-ready':''}"><div class="section-heading"><h2>Smart Start</h2></div>
+ return `<section class="smart-start ${ready?'start-ready':''}"><div class="section-heading"><h2>${lang==='zh'?'前往起点':'Smart Start'}</h2></div>
  <div class="smart-origin-actions">${location}${search}</div>${expanded?form:''}${status||''}
  ${link?`<a class="button secondary" href="${e(link)}" target="_blank" rel="noopener noreferrer">${lang==='zh'?'用高德导航到首站':'Directions to first stop in Amap'}</a>`:''}
  <div class="smart-arrival-actions">${arrival}</div></section>`;

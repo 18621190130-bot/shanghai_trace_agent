@@ -57,7 +57,7 @@ export function bindDeveloperTools(root, state, mine) {
           arrive.textContent = zh ? '模拟到达起点' : 'Simulate arrival at start';
           arrive.dataset.mine = 'simulate-arrival';
           mine.bindAction(arrive);
-          group('start','Smart Start',[arrive]);
+          group('start',zh?'前往起点':'Smart Start',[arrive]);
         }
         group('walk', zh?'漫游模拟':'Walk simulation',[
           action('simulation'), walking && debug.querySelector('#mine-simulator'),
@@ -80,7 +80,7 @@ export function bindDeveloperTools(root, state, mine) {
           });
           group('jump',zh?'模拟定位到节点':'Jump to stop',jumps);
         }
-        if (walking) group('discover',zh?'沿途探索':'Discovery',[
+        if (walking) group('discover',zh?'沿途发现':'Discovery',[
           action('compare-warm'),action('compare-cold'),action('discovery-debug')
         ]);
       }

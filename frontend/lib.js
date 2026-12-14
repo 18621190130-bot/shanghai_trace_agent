@@ -1,7 +1,10 @@
 export const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const poiName = (poi,lang) => poi?.[lang==='zh'?'name_zh':'name_en'] || poi?.name || '';
 export const minutes = (value,t) => Number.isFinite(value) ? `${Math.round(value)} ${t('min')}` : '—';
-export const distance = value => !Number.isFinite(value)?'—':`${(value/1000).toFixed(value<1000?2:1)} km`;
+export const distance = value => !Number.isFinite(value)?'—':
+  globalThis.document?.documentElement?.lang==='zh-CN'
+    ? (value<1000?`${Math.round(value)}米`:`${(value/1000).toFixed(1)}公里`)
+    :`${(value/1000).toFixed(value<1000?2:1)} km`;
 export function walkingMetrics(route) {
   const live=route.walking_data_status==='AVAILABLE';
   return {live,metres:live?route.walking_distance_m:(route.planning_distance_m??route.total_estimated_distance_km*1000),

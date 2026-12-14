@@ -29,6 +29,7 @@ const assert=require('node:assert/strict');
    const page=await ctx.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    const base=process.env.CURATED_URL;
+   await page.addInitScript(()=>{if(!localStorage.getItem('tracemate-language'))localStorage.setItem('tracemate-language','en');});
    await page.goto(base);
    await page.waitForSelector('#shanghai-now .story-card');
    assert.equal(await page.locator('#shanghai-now .story-card').count(),5);

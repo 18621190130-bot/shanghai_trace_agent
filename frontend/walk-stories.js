@@ -6,8 +6,8 @@ import {homeWalkStatus,shanghaiToday} from './home-availability.js';
 import {bindDetailGallery,detailGallery,detailPhoto} from './walk-gallery.js';
 
 const THEMES={festival:['Festival Walks','节庆漫游'],seasonal:['Seasonal Walks','时令漫游'],whats_on:["What's On",'近期活动']};
-const STATUS={ended:['Event ended','活动已结束'],unverified:['Verification expired','核验已失效'],cancelled:['Cancelled','已取消'],
- paused:['Paused','暂停推荐'],archived:['Archived','已归档'],draft:['Unavailable','待核验'],unavailable:['No verified departure','暂无已核验的出发时段']};
+const STATUS={ended:['Event ended','活动已结束'],unverified:['Verification expired','活动信息待更新'],cancelled:['Cancelled','已取消'],
+ paused:['Paused','暂停推荐'],archived:['Archived','已归档'],draft:['Unavailable','待核验'],unavailable:['No verified departure','暂时没有合适的出发时间']};
 const WEEK={'周一':'Mon','周二':'Tue','周三':'Wed','周四':'Thu','周五':'Fri','周六':'Sat','周日':'Sun'};
 const MEDIA_HOSTS=new Set(['sghimages.shobserver.cn','imgpai.thepaper.cn','obj.shine.cn',
  'westbundmuseum-storage.event-lightning.com','img1.xinmin.cn','ep.shxwcb.com','upload.wikimedia.org']);
@@ -62,7 +62,7 @@ function metrics(walk,kind,t,distance,lang){
   return `<ul class="story-metrics"><li>${e(distance(m.metres))}</li>
    ${duration?`<li>${e(bilingual(lang,`About ${duration} walking`,`步行约 ${duration}`))}</li>`:''}</ul>`;
  }
- const duration=now?`${experienceLength(m.totalMinutes,lang,true)} ${bilingual(lang,'experience','体验')}`:`${minutes(m.walkingMinutes,t)} ${bilingual(lang,'walking','步行')}`;
+ const duration=lang==='zh'?(now?'全程约'+experienceLength(m.totalMinutes,lang,true):'步行约'+minutes(m.walkingMinutes,t)):now?`${experienceLength(m.totalMinutes,lang,true)} ${bilingual(lang,'experience','体验')}`:`${minutes(m.walkingMinutes,t)} ${bilingual(lang,'walking','步行')}`;
  return `<ul class="story-metrics"><li>${distance(m.metres)}</li><li>${e(duration)}</li>
   ${now?'':`<li>${walk.stops.length} ${e(t('stops'))}</li>`}</ul>`;
 }
@@ -75,6 +75,7 @@ function dates(from,through,lang,{compactRange=false}={}){
  const first=new Date(from+'T12:00:00+08:00');
  if(from===through)return format.format(first);
  const last=new Date(through+'T12:00:00+08:00');
+ if(lang==='zh')return format.format(first)+'—'+format.format(last);
  return compactRange?format.formatRange(first,last):`${format.format(first)} – ${format.format(last)}`;
 }
 
@@ -83,12 +84,12 @@ const textPair=(pair,lang)=>pair?.[lang==='zh'?1:0]||'';
 const NOW_BADGES={
  happening:['Happening now','正在开放'],season:['In season','正值观赏期'],weekend:['This weekend','本周末'],
  ending:['Ending soon','即将结束'],coming:['Coming soon','即将开始'],later:['Later today','今日稍后开放'],
- session:['Timed session','指定场次'],scheduled:['On the calendar','按日开放'],
+ session:['Timed session','指定场次'],scheduled:['On the calendar','按日期开放'],
 };
 const SEASON_MARKS={
  bloom:{icon:'flower',title:['Blossoms in view','花开可赏']},
  greenery:{icon:'leaf',title:['A walk in the green','一程绿意']},
- foliage:{icon:'fallenLeaf',title:['A short window of autumn colour','一段短暂的彩叶观赏期']},
+ foliage:{icon:'fallenLeaf',title:['A short window of autumn colour','趁叶色正浓']},
  snow:{icon:'snowflake',title:['A glimpse of snow','此刻雪景']},
 };
 
@@ -115,8 +116,8 @@ function openingNote(info,lang,emphasize=false){
  switch(info.opening){
   case 'open':return info.badge==='happening'&&!emphasize?'':bilingual(lang,'Open now','现在开放');
   case 'later':return info.badge==='later'&&!emphasize?'':bilingual(lang,'Opens later today','今日稍后开放');
-  case 'closed_now':return next?bilingual(lang,`Closed now · Next open ${next}`,`当前休场 · ${next}再开放`):bilingual(lang,'Closed now','当前休场');
-  case 'closed_today':return next?bilingual(lang,`Closed today · Next open ${next}`,`今日休场 · ${next}再开放`):bilingual(lang,'Closed today','今日休场');
+  case 'closed_now':return next?bilingual(lang,`Closed now · Next open ${next}`,`暂未开放 · ${next}再开放`):bilingual(lang,'Closed now','暂未开放');
+  case 'closed_today':return next?bilingual(lang,`Closed today · Next open ${next}`,`今天不开放 · ${next}再开放`):bilingual(lang,'Closed today','今天不开放');
   case 'daylight':return bilingual(lang,'Daylight viewing','建议白天观赏');
   case 'not_started':return next?bilingual(lang,`First opening ${next}`,`首次开放 ${next}`):'';
   default:return '';
@@ -130,7 +131,7 @@ function homeDates(walk,info,lang){
  const range=from&&through&&from<=through?dates(from,through,lang,{compactRange:seasonal}):'';
  const opening=seasonal&&info.opening==='open'?'':openingNote(info,lang,walk.theme==='whats_on');
  const openingRow=opening?`<div class="story-card-opening" data-opening="${info.opening}">${e(opening)}</div>`:'';
- if(seasonal)return `${range?`<div class="story-viewing-window">${bilingual(lang,'Suggested viewing window','建议观赏窗口')} <strong>${e(range)}</strong></div>`:''}${openingRow}`;
+ if(seasonal)return `${range?`<div class="story-viewing-window">${bilingual(lang,'Suggested viewing window','建议观赏期')} <strong>${e(range)}</strong></div>`:''}${openingRow}`;
 
  const startDate=dates(startsOn,startsOn,lang),endDate=dates(through,through,lang);
  const period=startDate?bilingual(lang,`Starts ${startDate}`,`${startDate}开始`):range||
@@ -147,12 +148,12 @@ function card(walk,kind,state,t,distance,index,today){
  const lang=state.lang,now=kind==='now',rows=photos(walk,kind,state),theme=textPair(THEMES[walk.theme],lang);
  const copy=state.content?.home_walks?.[walk.id];
  const storedTitle=text(walk.title,lang);
- const title=now?(text(copy?.title,lang)||storedTitle.split(/\s*[:：]\s*/u)[0]):storedTitle;
+ const title=lang==='zh'&&copy?.title?.zh?copy.title.zh:now?(text(copy?.title,lang)||storedTitle.split(/\s*[:：]\s*/u)[0]):storedTitle;
  const introduction=text(copy?.introduction,lang)||compact(text(walk.introduction,lang));
  const info=now?homeWalkStatus(walk,today):null;
  const zone=now?null:state.data?.zones?.find(item=>item.id===walk.zone_id);
  const zoneName=zone?.[lang==='zh'?'name_zh':'name_en']||'';
- const label=now?bilingual(lang,'Explore this walk','探索这条路线'):bilingual(lang,'Discover the story','阅读路线故事');
+ const label=now?bilingual(lang,'Explore this walk','查看路线'):bilingual(lang,'Discover the story','读读这段故事');
  const stats=metrics(walk,kind,t,distance,lang);
  return `<article class="story-card" data-story-id="${e(walk.id)}" data-story-key="${e(kind+':'+walk.id)}" ${now?`data-theme="${e(walk.theme)}"`:''} ${now&&!info?'hidden':''}>
  <div class="story-card-frame">
@@ -185,12 +186,12 @@ export function homeWalkRail(walks,kind,state,t,distance,today){
  return `<section class="home-walks home-walks--${kind}" id="${id}" aria-labelledby="${id}-title">
   <header class="home-walks-heading">
    <div class="story-section-kicker">
-    ${now?`<span class="story-live-dot" aria-hidden="true"></span><span>${bilingual(lang,'THE CITY RIGHT NOW','此刻的城市')}</span><span data-home-week class="story-week">${e(week)}</span>`:
-    `<span>${bilingual(lang,'THE TRACEMATE COLLECTION','TraceMate 精选集')}</span>`}
+    ${now?`<span class="story-live-dot" aria-hidden="true"></span><span>${bilingual(lang,'THE CITY RIGHT NOW','THE CITY RIGHT NOW')}</span><span data-home-week class="story-week">${e(week)}</span>`:
+    `<span>${bilingual(lang,'THE TRACEMATE COLLECTION','THE TRACEMATE COLLECTION')}</span>`}
    </div>
    <h2 id="${id}-title">${title}</h2>
-   <p>${now?bilingual(lang,'The city never stands still.<br>Find your next reason to step outside.','城市从不停歇。<br>给自己一个走出去的新理由。'):
-    bilingual(lang,'Six timeless journeys. Discover Shanghai, one story at a time.','六段值得一走再走的路线。跟着故事，一次走进一片上海。')}</p>
+   <p>${now?bilingual(lang,'The city never stands still.<br>Find your next reason to step outside.','城市每天都有新鲜事。<br>趁着好时节，出去走走。'):
+    bilingual(lang,'Six timeless journeys. Discover Shanghai, one story at a time.','六条经典路线，六种认识上海的方式。')}</p>
   </header>
   ${walks.length?`<div class="story-carousel"><div id="${id}-rail" class="story-rail" data-story-rail>
     ${walks.map((walk,index)=>card(walk,kind,state,t,distance,index,today)).join('')}</div>${controls}</div>
@@ -336,7 +337,7 @@ function activity(walk,lang,editorial,anchor,timing){
   ${seasonal?`${seasonFeature(highlight,lang)}${observed?`<p class="story-observed">${bilingual(lang,'Observed','实况日期')} · ${e(observed)}</p>`:''}`:
    features.length?`<ul class="story-feature-list">${features.map(feature=>`<li>${e(feature)}</li>`).join('')}</ul>`:''}
   <dl class="story-event-facts">
-   ${when?`<div><dt>${seasonal?bilingual(lang,'Suggested viewing window','建议观赏窗口'):bilingual(lang,'Event dates','活动日期')}</dt><dd>${e(when)}</dd></div>`:''}
+   ${when?`<div><dt>${seasonal?bilingual(lang,'Suggested viewing window','建议观赏期'):bilingual(lang,'Event dates','活动日期')}</dt><dd>${e(when)}</dd></div>`:''}
    ${venue?`<div><dt>${bilingual(lang,'Where','地点')}</dt><dd>${e(venue)}${address?` · ${e(address)}`:''}</dd></div>`:''}
    <div data-detail-opening-row ${timing.opening?'':'hidden'}><dt>${bilingual(lang,'Today','今日开放状态')}</dt><dd data-detail-opening>${e(timing.opening)}</dd></div>
    ${!daylight&&hours.length?`<div><dt>${bilingual(lang,'Opening hours','开放安排')}</dt><dd><ul>${hours.join('')}</ul></dd></div>`:''}
@@ -350,24 +351,24 @@ function detailStats(walk,now,distance,lang){
  const m=now?{metres:walk.walking_distance_m,totalMinutes:walk.experience_minutes,live:true}:walkingMetrics(walk.route);
  const stats=[
   [m.live?bilingual(lang,'Distance','步行距离'):bilingual(lang,'Estimated distance','预计步行距离'),distance(m.metres)],
-  [bilingual(lang,'Estimated experience','预计总体验时长'),Number.isFinite(m.totalMinutes)?experienceLength(m.totalMinutes,lang,true):'—'],
-  [bilingual(lang,'Stops','路线节点'),now?walk.stop_count:walk.stops.length],
+  [bilingual(lang,'Estimated experience','预计总时长'),Number.isFinite(m.totalMinutes)?experienceLength(m.totalMinutes,lang,true):'—'],
+  [bilingual(lang,'Stops','沿途站点'),now?walk.stop_count:walk.stops.length],
  ];
  return `<dl class="story-detail-stats">${stats.map(([label,value])=>`<div><dt>${label}</dt><dd>${e(value)}</dd></div>`).join('')}</dl>`;
 }
 
 function walkButton(walk,kind,lang,enabled){
  return `<button type="button" class="button primary story-start" data-action="${kind==='now'?'now-start':'curated-start'}" data-value="${e(walk.id)}" data-detail-start ${enabled?'':'hidden'}>
-  ${bilingual(lang,'Walk this route','走这条路线')} ${icon('arrow')}</button>`;
+  ${bilingual(lang,'Walk this route','预览路线')} ${icon('arrow')}</button>`;
 }
 
 export function walkDetails({kind,walk,state,distance,photoIndex,error,today}){
  const lang=state.lang,now=kind==='now';
- const back=bilingual(lang,'Back to walks','返回路线推荐');
+ const back=bilingual(lang,'Back to walks',kind==='now'?'返回此刻上海':'返回精选漫游');
  const backLink=`<a class="button secondary story-back" href="#${walkSection(kind)}">${icon('back')}<span>${back}</span></a>`;
  if(!walk)return `<main id="main" class="story-details">${backLink}
   <p role="status">${error?bilingual(lang,'This walk could not be loaded.','暂时无法读取这条路线。'):bilingual(lang,'Loading walk…','正在读取路线…')}</p></main>`;
- const name=text(walk.title,lang),editorial=state.content?.walk_details?.[walk.id];
+ const name=(lang==='zh'&&state.content?.home_walks?.[walk.id]?.title?.zh)||text(walk.title,lang),editorial=state.content?.walk_details?.[walk.id];
  const {stops,photos}=detailImages(walk,kind,state);
  const timing=now?detailTiming(walk,today,lang):null;
  const paragraphs=editorial?.overview?.[lang]||[text(now?walk.description:walk.introduction,lang)];
@@ -391,7 +392,7 @@ export function walkDetails({kind,walk,state,distance,photoIndex,error,today}){
     ${highlights.length?`<ul class="story-highlights">${highlights.map(item=>`<li>${icon(item.icon)}${e(text(item.label,lang))}</li>`).join('')}</ul>`:''}
    </section>
    ${now?activity(walk,lang,editorial,stops.find(item=>item.stop.role?.endsWith('_anchor'))?.place,timing):''}
-   <section class="story-section"><h2>${bilingual(lang,'Along the way','沿途节点')}</h2>
+   <section class="story-section"><h2>${bilingual(lang,'Along the way','沿途各站')}</h2>
     <ol class="story-timeline">${stops.map(({stop,label,photo},index)=>{
      const anchor=stop.role==='seasonal_anchor'?bilingual(lang,'Seasonal highlight','时令看点'):stop.role==='event_anchor'?bilingual(lang,'Main event','核心活动'):'';
      const intro=editorial?.stops?.[stop.place_id||stop.poi_id]?.[lang]||text(stop.description,lang)||(now?stop.experience:'');
@@ -401,7 +402,7 @@ export function walkDetails({kind,walk,state,distance,photoIndex,error,today}){
        <p>${e(intro)}</p></div></li>`;
     }).join('')}</ol>
    </section>
-   <div class="story-close">${start}${now?`<p data-detail-unavailable ${timing.canStart?'hidden':''}>${bilingual(lang,'There is no currently verified departure for this walk.', '这条路线当前没有通过核验的出发时段。')}</p>`:''}</div>
+   <div class="story-close">${start}${now?`<p data-detail-unavailable ${timing.canStart?'hidden':''}>${bilingual(lang,'There is no currently verified departure for this walk.', '暂时无法确认合适的出发时间。')}</p>`:''}</div>
   </div>
  </main>`;
 }

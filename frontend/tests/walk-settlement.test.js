@@ -32,7 +32,7 @@ test('the historical three-card settlement layout is shared and keeps actual sta
  // Simulated visits never pollute the original browser's Core POI count.
  assert.match(html,/<section><strong>1<\/strong><span>Core POIs explored in total/);
  const real=settlementPage({record:record('classic'),t:translator('zh'),lang:'zh',explored:['p4']});
- assert.match(real,/把这段漫步，留作回忆。/);assert.match(real,/<section><strong>2<\/strong>/);
+ assert.match(real,/把这段漫游，留作回忆。/);assert.match(real,/<section><strong>2<\/strong>/);
 });
 
 test('unknown walking measurements do not masquerade as planned or measured zero',()=>{

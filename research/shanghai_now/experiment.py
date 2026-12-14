@@ -479,7 +479,7 @@ class Experiment:
         if self.product:
             instruction = instruction.replace("以高德实际步行约 2–5 公里和总体验 120–180 分钟为目标。",
                                               "按叙事和步行连贯性确定长度。节点体验只估计必要停留，短路线不为凑距离加点。")
-            instruction += "\n标题简短有主题感。介绍用一至两句串联活动亮点与沿途体验，节点文案自然具体。只提交一条最优草案，使用3至5站。每站 role 只可用 setting、transition、closing 或唯一的活动角色。preferred_start 要用两位小时和两位分钟。T W A E 各为含 value 和 basis 的对象。每站英文控制在160字符以内。anchor_separation_m 仅为筛选参考，优先同岸、步行紧凑的街区组合。若此前实测绕行过长必须更换远端节点。小心江河阻隔。同时提供 description_en 和每一站的 experience_en，英文包含同一站的可执行体验。"
+            instruction += "\n中文标题像上海本地城市杂志的小标题，简短好记，点出街区或主题。中文简介用一至两句写清去哪里、看什么、为什么此刻值得去。每站写具体可体验的细节，像本地朋友介绍街巷，不逐站布置观察任务。避免直译、重复句式、宣传套话和内部核验术语。仅写已有证据支持的内容，不虚构活动、开放条件或历史。只提交一条最优草案，使用3至5站。每站 role 只可用 setting、transition、closing 或唯一的活动角色。preferred_start 要用两位小时和两位分钟。T W A E 各为含 value 和 basis 的对象。每站英文控制在160字符以内。anchor_separation_m 仅为筛选参考，优先同岸、步行紧凑的街区组合。若此前实测绕行过长必须更换远端节点。小心江河阻隔。同时提供 description_en 和每一站的 experience_en，英文包含同一站的可执行体验。"
         if self.product and anchor_role == "event_anchor" and not event.features:
             instruction += "缺少特色细节。只使用已核实的活动名称、类别、地点与沿途节点，不补写节目、展品或现场内容。"
         if anchor_role == "seasonal_anchor":

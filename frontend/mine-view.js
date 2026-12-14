@@ -24,7 +24,7 @@ export function placeName(node,lang,catalogue=[]){
  return facts.name?.value||node?.name||'';
 }
 export const discoveryStatus={
- disabled:['主动发现已关闭','Discovery is off'],upcoming:['正在留意前方值得探索的地点','Looking ahead for discoveries'],prefetching:['正在搜索前方的街巷','Searching the streets ahead'],collapsed:['本次发现已收起','Discoveries collapsed'],interaction_paused:['当前操作期间暂停推荐','Paused while you interact'],api_budget_exhausted:['本次漫游的预取额度已用完','Discovery prefetch budget reached'],route_finished:['已到达原路线终点，可继续查找新的去处','At your route end · discover more places'],
+ disabled:['沿途发现已关闭','Discovery is off'],upcoming:['正在留意前方值得探索的地点','Looking ahead for discoveries'],prefetching:['正在搜索前方的街巷','Searching the streets ahead'],collapsed:['本次发现已收起','Discoveries collapsed'],interaction_paused:['操作完成后再继续推荐','Paused while you interact'],api_budget_exhausted:['本次漫游的提前查询次数已用完','Discovery prefetch budget reached'],route_finished:['已到达原路线终点，可继续查找新的去处','At your route end · discover more places'],
  stationary:['停留期间暂停主动发现','Automatic discoveries pause while you are stationary'],
  motion_uncertain:['继续步行后会自动寻找前方地点','Discoveries resume once you are moving'],
  gps_accuracy_low:['等待更准确的定位','Waiting for a more accurate location'],location_required:['等待当前位置','Waiting for your location'],activity_paused:['当前活动期间暂停推荐','Suggestions paused during this activity'],rejection_cooldown:['稍后再为你推荐','Suggestions will resume later'],no_suitable_candidates:['附近暂时没有合适的推荐','No suitable matches nearby'],branch_active:['返回主线后继续发现','Discoveries resume on the main walk'],service_error:['附近搜索暂不可用','Nearby search is temporarily unavailable']
@@ -68,13 +68,13 @@ function assistantPanel(c,s,{L,name,btn,t}){
   ${proposal?.validation.passed?`<article class="assistant-result"><strong>${L('新的步行路线','Proposed walk')}</strong>
     <small>${e(formatDistance(proposal.validation.remaining_distance_m??proposal.validation.distance_m))} · ${e(minutes(proposal.validation.remaining_walking_minutes??proposal.validation.walking_minutes,t))}</small>
     ${btn('地图上预览','Preview on map','route-preview',proposal.id)}
-    ${removedAnchor?`<p class="published-walk-note">${L('移除锚点后，路线将失去原来的主题体验。','Removing the anchor takes this walk away from its original theme.')}</p>`:''}
-    ${btn(removedAnchor?'确认移除主题锚点':'确认调整',removedAnchor?'Confirm anchor removal':'Confirm change','confirm',proposal.id,true)}</article>`:''}
+    ${removedAnchor?`<p class="published-walk-note">${L('去掉这一站，路线就不再包含原来的主题体验。','Removing the anchor takes this walk away from its original theme.')}</p>`:''}
+    ${btn(removedAnchor?'确认移除这一站':'确认调整',removedAnchor?'Confirm anchor removal':'Confirm change','confirm',proposal.id,true)}</article>`:''}
   ${s.branch_preview&&!s.branch_preview.preview_only?btn('开始支线','Start detour','branch',s.branch_preview.node_id,true):''}`:'';
  const error=c.failedChat?`<p class="mine-chat-progress">${e(L('刚才没连上，再试一次？','That didn’t go through. Try again?'))}
   ${btn('重试','Retry','retry-chat')}</p>`:'';
  return chatWindow({lang:c.state.lang,close:btn('关闭','Close','chat-toggle'),
-  body:`<div class="mine-chat-tabs" role="tablist" aria-label="${L('漫游助手','Walk assistant')}">
+  body:`<div class="mine-chat-tabs" role="tablist" aria-label="${L('小迹','Walk assistant')}">
    <button type="button" role="tab" id="mine-tab-chat" aria-controls="mine-chat-pane" aria-selected="${tab==='chat'}" data-mine="chat-tab" data-id="chat">${L('聊天','Chat')}</button>
    <button type="button" role="tab" id="mine-tab-discoveries" aria-controls="mine-discoveries-pane" aria-selected="${tab==='discoveries'}" data-mine="chat-tab" data-id="discoveries">${L('发现记录','Discoveries')} <span>${count}</span></button>
   </div>
@@ -106,7 +106,7 @@ export function mineView(c){
  return `<article class="mine-node">${photo?`<img class="mine-photo" loading="lazy" src="${e(photo)}" alt="" referrerpolicy="no-referrer">`:localPhoto||(discovery?`<span class="mine-photo discovery-photo-missing">${L('暂无图片','No photo')}</span>`:'')}<div><small>${({segment:L('街段','Street'),area:L('区域入口','Area entrance'),point:L('地点','Place')})[n.kind]}</small><button class="mine-name" data-mine="focus" data-id="${e(id)}">${e(name(n))}</button><p>${e(en?(n.attributes.address_en?.value||(/[\u3400-\u9fff]/u.test(n.attributes.address?.value||'')?'':n.attributes.address?.value)||''):(n.attributes.address?.value||''))}</p></div></article>`;}
  function resolve(n){
   if(n.kind==='segment')return `<details><summary>${e(name(n))} · ${L('街段暂未连通','Street connection unavailable')}</summary>${btn('重新检查街段','Retry street connection','verify')}</details>`;
-  return `<details><summary>${L('选择攻略对应的地点','Choose the place in the guide')} · ${e(n.name)}</summary><select id="mine-match-${n.node_id}">${(n.candidates||[]).map(r=>`<option value="${e(r.poi_id)}">${e(r.name)} · ${e(r.address||'')}</option>`).join('')}</select><label><input type="checkbox" id="mine-entry-${n.node_id}">${L('分店和入口正确','This branch and entrance match')}</label>${btn('使用此地点','Use this place','match',n.node_id)}</details>`;
+  return `<details><summary>${L('选择攻略对应的地点','Choose the place in the guide')} · ${e(n.name)}</summary><select id="mine-match-${n.node_id}">${(n.candidates||[]).map(r=>`<option value="${e(r.poi_id)}">${e(r.name)} · ${e(r.address||'')}</option>`).join('')}</select><label><input type="checkbox" id="mine-entry-${n.node_id}">${L('确认分店和入口','This branch and entrance match')}</label>${btn('使用此地点','Use this place','match',n.node_id)}</details>`;
  }
 
  const presentation=c.discoveryPresentation;
@@ -116,10 +116,10 @@ export function mineView(c){
  function discoveryMember(x,i){
   const category=L(...(interests[x.category]||['附近体验','Nearby experience']));
   const features=[...new Set((x.feature_evidence||[]).filter(v=>v.strength!=='weak').map(v=>v.quote).filter(Boolean))].slice(0,2);
-  const reason=x.recommendation_reason?.[c.state.lang]||(features.length?L('地图资料中的特色：','Map-listed features: ')+features.join(L('、',', ')):
-   x.brand?.category==='local_featured'?L('本地特色品牌，值得结合你的兴趣考虑','A local featured brand worth considering'):
+  const reason=x.recommendation_reason?.[c.state.lang]||(features.length?L('这里的特色：','Map-listed features: ')+features.join(L('、',', ')):
+   x.brand?.category==='local_featured'?L('附近的本地品牌','A local featured brand worth considering'):
    x.row?.rating>=4.5?L('高德评分较高，符合你的探索兴趣','Well rated on Amap and relevant to your interests'):
-   s.preferences.include.includes(x.category)?L('符合你选择的兴趣','Matches an interest you selected'):L('附近可能值得探索的体验','A nearby experience worth considering'));
+   s.preferences.include.includes(x.category)?L('符合你选择的兴趣','Matches an interest you selected'):L('附近值得一逛','A nearby experience worth considering'));
   const linkedPlace=x.poi_id?`<a href="https://uri.amap.com/poidetail?poiid=${encodeURIComponent(x.poi_id)}&amp;src=TraceMate&amp;callnative=1" target="_blank" rel="noopener noreferrer">${L('地点详情与评价','Place details and reviews')}</a>`:'';
   const off=x.off_route,extra=off?off.extra_minutes:x.detour?.extra_minutes;
   const closed=off?.reason==='known_closed_at_arrival'||x.time_context?.open_at_arrival==='closed';
@@ -144,7 +144,7 @@ export function mineView(c){
     ${members.length>1?`<div class="discovery-pagination"><button type="button" class="discovery-arrow" data-mine="discovery-prev" aria-label="${L('上一个','Previous')}">‹</button><span data-discovery-index aria-live="polite">${activeIndex+1} / ${members.length}</span><button type="button" class="discovery-arrow" data-mine="discovery-next" aria-label="${L('下一个','Next')}">›</button></div>`:''}</div>
     <div class="discovery-rail" data-discovery-rail tabindex="0" aria-label="${L('左右滑动选择地点','Swipe to choose a place')}">${members.map(discoveryMember).join('')}</div>
    </section>`):'';
- const toggle=walk?`<button type="button" class="button discovery-switch" data-mine="toggle-discovery" aria-pressed="${!!s.active_discovery}">✦ ${L('沿途探索','Discover')}</button>`:'';
+ const toggle=walk?`<button type="button" class="button discovery-switch" data-mine="toggle-discovery" aria-pressed="${!!s.active_discovery}">✦ ${L('沿途发现','Discover')}</button>`:'';
  const discovery=walk?`<div class="mine-findings ${members.length?'has-discovery':''}">
   <div class="discovery-shortcuts">${toggle}<button class="text-link" type="button" data-mine="discovery-history">${L('在小迹中查看发现记录','View discovery history in Mate')} →</button></div>
   ${recommendation}
@@ -163,7 +163,7 @@ export function mineView(c){
   if(['running','queued'].includes(s.job?.status))return loading('make_it_mine');
   return `<main id="main" class="mine-page route-preview-page"><header class="mine-heading"><h1>${L('路线预览','Route Preview')}</h1></header><p role="alert">${L('未能提取并核验攻略，请重新尝试导入链接、正文或截图。','Could not extract and verify your guide. Try importing a link, text or screenshots again.')}</p>${btn('导入新攻略','Import a new guide','new')}</main>`;
  }
- const distance=m=>Number.isFinite(m)?(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m'):'—';
+ const distance=m=>Number.isFinite(m)?(m>=1000?(m/1000).toFixed(1)+L('公里',' km'):Math.round(m)+L('米',' m')):'—';
  const summary=s.summary;
  if(inWalk&&s.mine_status==='ended'&&summary){
   const arrived=new Set((s.arrival_records||[]).map(x=>x.node_id));
@@ -178,7 +178,7 @@ export function mineView(c){
   return settlementPage({record,t,lang:c.state.lang,explored:c.exploredIds?.()||[]});
  }
  const walkingTime=Number.isFinite(checks?.walking_minutes)?`${Math.round(checks.walking_minutes)} ${L('分钟','min')}`:'—';
- const stats=`<div class="mine-metrics"><span><b>${distance(checks?.distance_m)}</b>${L('步行总距离','Walking distance')}</span><span><b>${walkingTime}</b>${L('预计步行','Walking time')}</span><span><b>${stops.length}</b>${L('主线节点','Stops')}</span></div>`;
+ const stats=`<div class="mine-metrics"><span><b>${distance(checks?.distance_m)}</b>${L('步行总距离','Walking distance')}</span><span><b>${walkingTime}</b>${L('预计步行','Walking time')}</span><span><b>${stops.length}</b>${L('原路线上的站点','Stops')}</span></div>`;
  const child=r=>s.nodes[r.node_id].status==='verified'?node(r.node_id):resolve(s.nodes[r.node_id]);
  const topIds=new Set(stops.map(x=>x.node_id)),extra=optional.filter(r=>!topIds.has(r.node_id)),loose=extra.filter(r=>!topIds.has(r.anchor_id));
  const routeStops=stops.map(x=>({id:x.node_id,kind:s.nodes[x.node_id].kind}));
@@ -195,7 +195,7 @@ export function mineView(c){
    link:amapDirections(s.start_origin||s.position?.location,endpoint,name(anchor),'walking'),
    status:`<p class="start-location-note" role="status">${e(c.message||t(startReady?'startLocationReady':'startNeedsLocation'))}</p>`, ready:startReady,
    arrival:`<button type="button" class="button primary" data-mine="start-walking" ${startReady?'':'disabled'}>${e(t('startWalk'))}</button>`})):'';
- const debug=`<details class="mine-debug"><summary>${L('开发者工具','Developer tools')}</summary>${inWalk&&!s.simulation_of?btn('模拟漫游','Simulate walk','simulation'):''}${s.simulation_of?btn('返回真实漫游','Return to real walk','real'):''}<div id="mine-simulator"></div>${s.simulation_of?`<label><input type="checkbox" id="mine-click-mode" ${c.clickMode?'checked':''}>${L('点击地图模拟位置','Pick simulated location')}</label>`:''}${btn('新旧推荐 · 热缓存','Old vs new · warm cache','compare-warm')}${btn('新旧推荐 · 冷缓存','Old vs new · cold cache','compare-cold')}${btn('沿途探索评估','Discovery evaluation','discovery-debug')}${btn('证据与日志','Evidence and logs','debug')}${!classic?btn('重新匹配','Refresh matches','verify'):''}<pre id="mine-debug-output">${e(c.debugOutput&&c.debugOutput.taskId===s.id?c.debugOutput.text:'')}</pre></details>`;
+ const debug=`<details class="mine-debug"><summary>${L('开发者工具','Developer tools')}</summary>${inWalk&&!s.simulation_of?btn('模拟漫游','Simulate walk','simulation'):''}${s.simulation_of?btn('返回真实漫游','Return to real walk','real'):''}<div id="mine-simulator"></div>${s.simulation_of?`<label><input type="checkbox" id="mine-click-mode" ${c.clickMode?'checked':''}>${L('点击地图模拟位置','Pick simulated location')}</label>`:''}${btn('新旧推荐 · 热缓存','Old vs new · warm cache','compare-warm')}${btn('新旧推荐 · 冷缓存','Old vs new · cold cache','compare-cold')}${btn('沿途发现评估','Discovery evaluation','discovery-debug')}${btn('证据与日志','Evidence and logs','debug')}${!classic?btn('重新匹配','Refresh matches','verify'):''}<pre id="mine-debug-output">${e(c.debugOutput&&c.debugOutput.taskId===s.id?c.debugOutput.text:'')}</pre></details>`;
  const notice=pending&&!pending.validation.passed?`<p>${L('部分地点尚未匹配','Some stops still need a match')}</p>`:'';
  const message=`<p class="mine-message" role="status">${e(c.message||'')}</p>`;
  const map='<div id="mine-map"></div>';
@@ -212,7 +212,7 @@ export function mineView(c){
   const index=stops.findIndex(x=>x.node_id===stopId);
   const progress=(index<0?stops.length:index+1)+' / '+stops.length;
   const sheet=`<div class="walk-tools">
-    ${walk?'':`<div class="access-title"><small>Smart Start</small><strong>${e(nextName)}</strong>${accessInfo}</div>`}
+    ${walk?'':`<div class="access-title"><small>${L('前往起点','Smart Start')}</small><strong>${e(nextName)}</strong>${accessInfo}</div>`}
     ${btn('行程','Itinerary','panel-list')}
     ${walk?toggle+btn('更多','More','panel-more'):''}
    </div><div class="walk-panel-bar"><strong>${e(({list:t('itinerary'),discover:L('沿途发现','Discover'),more:L('更多','More')})[c.walkPanel]||'')}</strong>${btn('关闭','Close','panel-close')}</div>`;
@@ -240,7 +240,7 @@ export function mineView(c){
    <div class="dialog-top"><button class="icon-button" type="button" data-mine="dismiss-completion" aria-label="${L('关闭','Close')}">${icon('close')}</button></div>
    <h2 id="mine-end-title">${L('已到达漫游终点','You’ve reached your destination')}</h2>
    <p>${e(name(s.nodes[s.route_completion.node_id]))} · ${(s.arrival_records||[]).length} / ${stops.length} ${L('处已到访','stops visited')}</p>
-   <p>${L('是否结束本次漫游并查看记录？你也可以继续漫游，和 小迹一起添加新的去处。','End this walk and view your record, or keep walking and add more places with Mate.')}</p>
+   <p>${L('是否结束本次漫游并查看记录？你也可以继续漫游，和小迹一起添加新的去处。','End this walk and view your record, or keep walking and add more places with Mate.')}</p>
    <div class="dialog-actions">${btn('继续漫游','Keep walking','dismiss-completion')}${btn('结束并查看记录','End & view record','end-from-completion','',true)}</div></dialog>`:'';
   return walkWorkspace({t,sheet,heading,navigation:`walk-nav ${walk?'on-foot':'before-walk'} panel-${c.walkPanel||'base'}${c.chatOpen?' chatting':''}`,sidebar:smart+discovery+branch+(walk?message:'')+(notice?`<div class="walk-section">${notice}</div>`:''),
    itinerary:walkItinerary({stops:rows,t,trailing}),

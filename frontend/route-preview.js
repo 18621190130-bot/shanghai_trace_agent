@@ -1,7 +1,7 @@
 import {escapeHTML as e,minutes} from './lib.js';
 import {shanghaiToday,timeOfDayMinutes} from './home-availability.js';
 
-const modes={plan_for_me:['为我规划','Plan for me'],places_in_mind:['心有所往','Places in mind'],make_it_mine:['我的攻略','Make it mine']};
+const modes={plan_for_me:['按兴趣规划','Plan for me'],places_in_mind:['选地点规划','Places in mind'],make_it_mine:['跟着攻略走','Make it mine']};
 
 export function previewMode(s){return s?.planning_mode||(!s?.classic_trip_id?'make_it_mine':'plan_for_me');}
 export function previewProposal(s){
@@ -19,7 +19,7 @@ export function previewDepartureNotice(story,now,L){
  const today=shanghaiToday(now),seasonal=story.theme==='seasonal';
  if(availability.status==='cancelled')return L('这场活动已取消。','The event has been cancelled.');
  if(availability.reason==='activity_ended'||today.date>availability.activity_through){
-  return seasonal?L('建议观赏窗口已结束。','The suggested viewing window has ended.'):L('这场活动已结束。','The event has ended.');
+  return seasonal?L('建议观赏期已结束。','The suggested viewing window has ended.'):L('这场活动已结束。','The event has ended.');
  }
  if(availability.reason==='evidence_expired'||today.timestamp>=Date.parse(availability.evidence_expires_at)){
   return L('开放安排需要复核，出发前请确认现场信息。','Check the latest opening hours before heading out.');
@@ -54,17 +54,17 @@ export function previewDepartureNotice(story,now,L){
  const advise=message=>suggestion?message+' '+suggestion:message;
 
  if(today.date<availability.activity_from){
-  return advise(seasonal?L('建议观赏窗口还没开始。','The suggested viewing window hasn’t started yet.'):
+  return advise(seasonal?L('建议观赏期还没开始。','The suggested viewing window hasn’t started yet.'):
    L('活动还未开始。','The event hasn’t started yet.'));
  }
  if(next?.date===today.date){
   if(!seasonal&&next.event_opens&&today.minute<timeOfDayMinutes(next.event_opens)){
    return advise(L('活动将在 '+next.event_opens+' 开放。','The event opens at '+next.event_opens+'.'));
   }
-  return advise(L('现在出发早于可体验的时段。','Leaving now would be too early for this experience.'));
+  return advise(L('现在出发有点早。','Leaving now would be too early for this experience.'));
  }
  const hours=story.home_calendar?.days?.[today.date];
- if(hours?.length===0)return advise(L('看点今天不开放。','The main stop is closed today.'));
+ if(hours?.length===0)return advise(L('今天暂不开放。','The main stop is closed today.'));
  if(hours?.length){
   const closing=hours.find(([opens,closes])=>{
    const remaining=timeOfDayMinutes(closes)-today.minute;
@@ -74,7 +74,7 @@ export function previewDepartureNotice(story,now,L){
    return advise(L('活动 '+closing+' 闭场，现在出发来不及体验。','The event closes at '+closing+'. Leaving now won’t give you enough time.'));
   }
   return advise(seasonal?L('今天已没有合适的出发时段。','There’s no suitable departure for today’s viewing window.'):
-   L('现在出发，预计赶不上今天的活动体验时段。','Leaving now would likely miss today’s event window.'));
+   L('现在出发，可能赶不上今天的活动。','Leaving now would likely miss today’s event window.'));
  }
  if(next||story.slots?.length||availability.reason==='no_verified_dates'){
   return advise(L('当前没有合适的出发时段。','There’s no suitable departure right now.'));
@@ -91,7 +91,7 @@ function nodeIcon(kind){
 }
 
 export function routeTimeline({s,stops,L,name,selected}){
- return `<div class="preview-timeline-wrap"><ol class="preview-timeline" data-preview-timeline tabindex="0" aria-label="${L('路线节点，可横向滚动','Route stops, scroll horizontally')}">${stops.map((x,i)=>{
+ return `<div class="preview-timeline-wrap"><ol class="preview-timeline" data-preview-timeline tabindex="0" aria-label="${L('沿途站点，可横向滚动','Route stops, scroll horizontally')}">${stops.map((x,i)=>{
   const n=s.nodes[x.node_id],first=i===0,last=i===stops.length-1,label=first&&last?L('起点 / 终点','Start / finish'):first?L('起点','Start'):last?L('终点','Finish'):String(i+1).padStart(2,'0');
   const kind=({point:L('地点','Point'),segment:L('街段','Segment'),area:L('区域','Area')})[n.kind]||L('地点','Point');
   return `<li class="preview-timeline-stop ${first?'is-first':''} ${last?'is-last':''}"><button type="button" class="preview-node ${n.status==='verified'?'':'unverified'}" data-mine="focus" data-id="${e(x.node_id)}" data-preview-stop="${e(x.node_id)}" aria-pressed="${selected===x.node_id}" aria-label="${e(`${label} · ${name(n)} · ${kind}`)}" title="${e(name(n))}"><span class="preview-node-marker">${nodeIcon(n.kind)}</span><span class="preview-node-title">${e(name(n))}</span><small>${e(label)} · ${e(kind)}${n.status==='verified'?'':` · ${L('待核验','Unverified')}`}</small></button></li>`;
@@ -100,25 +100,25 @@ export function routeTimeline({s,stops,L,name,selected}){
 
 export function explorationInterests({s,interests,L}){
  const suggested=s.planning_mode==='plan_for_me'&&(s.planning_interests||[]).length;
- return `<section class="preview-interests"><h2>${L('沿途想发现什么？（选填）','What would you like to discover? (optional)')}</h2><p class="small">${L('让 TraceMate 根据你的兴趣，沿途为你发现宝藏去处和有趣的地点，带来不期而遇的惊喜。','Let TraceMate surprise you with hidden gems and interesting places along your walk, tailored to your interests.')}</p><label class="preview-toggle preview-toggle-main"><input type="checkbox" id="mine-active" ${s.active_discovery?'checked':''}>${L('开启沿途发现','Suggest places along the way')}</label>${suggested?`<p class="small preview-interest-note">${L('已参考路线规划兴趣作为初始建议，可独立修改。','Your planning interests inform initial suggestions; change them independently.')}</p>`:''}<div class="mine-chips">${Object.entries(interests).map(([k,v])=>`<label><input type="checkbox" name="mine-interest" value="${e(k)}" ${(s.preferences.include||[]).includes(k)?'checked':''}>${L(...v)}</label>`).join('')}</div><label class="preview-toggle"><input type="checkbox" id="mine-willing" ${s.preferences.willing_detour||s.preferences.explicit_long_detour?'checked':''}>${L('愿意额外步行 25–30 分钟探索','Willing to walk 25–30 extra minutes to explore')}</label><p class="small">${L('关闭主动探索后，仍可请小迹查找地点。','You can still ask Mate to find places with suggestions turned off.')}</p></section>`;
+ return `<section class="preview-interests"><h2>${L('沿途想发现什么？（选填）','What would you like to discover? (optional)')}</h2><p class="small">${L('选几样你喜欢的。路过合适的地方，小迹会提醒你。','Let TraceMate surprise you with hidden gems and interesting places along your walk, tailored to your interests.')}</p><label class="preview-toggle preview-toggle-main"><input type="checkbox" id="mine-active" ${s.active_discovery?'checked':''}>${L('开启沿途发现','Suggest places along the way')}</label>${suggested?`<p class="small preview-interest-note">${L('已选中规划时的兴趣，可以在这里单独调整。','Your planning interests inform initial suggestions; change them independently.')}</p>`:''}<div class="mine-chips">${Object.entries(interests).map(([k,v])=>`<label><input type="checkbox" name="mine-interest" value="${e(k)}" ${(s.preferences.include||[]).includes(k)?'checked':''}>${L(...v)}</label>`).join('')}</div><label class="preview-toggle"><input type="checkbox" id="mine-willing" ${s.preferences.willing_detour||s.preferences.explicit_long_detour?'checked':''}>${L('愿意额外步行 25–30 分钟探索','Willing to walk 25–30 extra minutes to explore')}</label><p class="small">${L('关闭推荐后，仍可让小迹帮你找地方。','You can still ask Mate to find places with suggestions turned off.')}</p></section>`;
 }
 
 function adjustment({c,s,L,name,btn,t}){
  const latest=(s.chat||[]).filter(x=>x.role==='assistant').at(-1);
  const response=latest?.text;
- return `<details id="route-preview-adjust" class="preview-adjust"><summary><span><strong>${L('想怎样调整这条路线？','How would you change this route?')}</strong><small>${L('（选填） · 使用 AI 调整漫游路线','(Optional) · Adjust your route with AI')}</small></span></summary><p class="small">${L('满意当前路线，可以直接确认；只有确认后的调整才会应用。','Happy with this route? Continue as it is. Changes apply only after you confirm them.')}</p><label class="sr-only" for="mine-adjust">${L('AI 路线调整要求','AI route adjustment request')}</label><textarea id="mine-adjust" maxlength="1500" placeholder="${L('例如，去掉最后一站，或在武康路附近加一家咖啡馆','For example, remove the last stop or add a café near the route')}"></textarea>${btn('让助手预览调整','Preview changes with AI','improve')}${response?`<p class="preview-ai-reply" role="status">${e(response)}</p>`:''}${(s.assistant_choices||[]).map(x=>`<article class="preview-ai-place"><strong>${e(name(s.nodes[x.node_id])||x.name)}</strong>${btn('地图上看','On map','focus',x.node_id)}${btn('选这里','Choose this place','choose-preview-place',x.node_id)}</article>`).join('')}${(s.assistant_places||[]).filter(x=>!s.assistant_choices?.some(y=>y.node_id===x.node_id)).map(x=>`<article class="preview-ai-place"><strong>${e(name(s.nodes[x.node_id])||x.name)}</strong><small>${e(x.anchor_name||'')} ${e(minutes(x.walk_minutes,t))}</small>${btn('地图上看','On map','focus',x.node_id)}${btn('加入路线','Add to route','choose-preview-place',x.node_id)}</article>`).join('')}</details>`;
+ return `<details id="route-preview-adjust" class="preview-adjust"><summary><span><strong>${L('想怎样调整这条路线？','How would you change this route?')}</strong><small>${L('（选填） · 使用 AI 调整漫游路线','(Optional) · Adjust your route with AI')}</small></span></summary><p class="small">${L('满意当前路线，可以直接确认；只有确认后的调整才会应用。','Happy with this route? Continue as it is. Changes apply only after you confirm them.')}</p><label class="sr-only" for="mine-adjust">${L('AI 路线调整要求','AI route adjustment request')}</label><textarea id="mine-adjust" maxlength="1500" placeholder="${L('例如，去掉最后一站，或在武康路附近加一家咖啡馆','For example, remove the last stop or add a café near the route')}"></textarea>${btn('让小迹试着调整','Preview changes with AI','improve')}${response?`<p class="preview-ai-reply" role="status">${e(response)}</p>`:''}${(s.assistant_choices||[]).map(x=>`<article class="preview-ai-place"><strong>${e(name(s.nodes[x.node_id])||x.name)}</strong>${btn('地图上看','On map','focus',x.node_id)}${btn('选这里','Choose this place','choose-preview-place',x.node_id)}</article>`).join('')}${(s.assistant_places||[]).filter(x=>!s.assistant_choices?.some(y=>y.node_id===x.node_id)).map(x=>`<article class="preview-ai-place"><strong>${e(name(s.nodes[x.node_id])||x.name)}</strong><small>${e(x.anchor_name||'')} ${e(minutes(x.walk_minutes,t))}</small>${btn('地图上看','On map','focus',x.node_id)}${btn('加入路线','Add to route','choose-preview-place',x.node_id)}</article>`).join('')}</details>`;
 }
 
 export function routePreview({c,s,L,name,btn,t,stops,pending,checks,stats,notice,resolve,previewDetails,interests,debug}){
  const mode=previewMode(s);
  const ai=!!pending&&(pending.origin==='walk_assistant_request'||!!s.active_version);
  const story=s.published_walk, anchorRemoved=story&&!story.theme_detached&&pending&&!pending.stops.some(stop=>stop.node_id===story.node_id);
- const modebar=`<div class="preview-source" aria-label="${L('路线来源','Route source')}">${story?`<span class="current">${L('此刻上海','Shanghai Now')}</span>`:s.curated_walk_id?`<span class="current">${L('精选路线','Curated walk')}</span>`:Object.entries(modes).map(([key,label])=>`<span class="${mode===key?'current':''}" ${mode===key?'aria-current="true"':''}>${L(...label)}</span>`).join('')}</div>`;
- const confirm=pending?.validation.passed?btn(anchorRemoved?'确认移除主题锚点':ai?'确认调整':'确认路线',anchorRemoved?'Confirm anchor removal':ai?'Confirm change':'Confirm route','confirm',pending.id,true):'';
+ const modebar=`<div class="preview-source" aria-label="${L('路线来源','Route source')}">${story?`<span class="current">${L('此刻上海','Shanghai Now')}</span>`:s.curated_walk_id?`<span class="current">${L('精选漫游','Curated walk')}</span>`:Object.entries(modes).map(([key,label])=>`<span class="${mode===key?'current':''}" ${mode===key?'aria-current="true"':''}>${L(...label)}</span>`).join('')}</div>`;
+ const confirm=pending?.validation.passed?btn(anchorRemoved?'确认移除这一站':ai?'确认调整':'确认路线',anchorRemoved?'Confirm anchor removal':ai?'Confirm change':'Confirm route','confirm',pending.id,true):'';
  const begin=s.mine_status==='ready'&&s.active_version&&!pending&&!s.extraction_review?btn('确认路线并继续','Confirm route & continue','start','',true):'';
  const back=story||s.curated_walk_id?btn('返回路线详情','Back to walk details','back-walk-details'):mode==='make_it_mine'?btn('导入新攻略','Import a new guide','new'):btn('返回规划','Back to planning','back-planning');
  const estimate=checks?.legs?.some(x=>x.status==='estimate');
- const storyNote=anchorRemoved||story?.theme_detached?L('移除锚点后，路线将失去原来的主题体验。','Removing the anchor takes this walk away from its original theme.'):'';
+ const storyNote=anchorRemoved||story?.theme_detached?L('去掉这一站，路线就不再包含原来的主题体验。','Removing the anchor takes this walk away from its original theme.'):'';
  const showTiming=story&&!story.theme_detached&&!pending;
  return `<main id="main" class="mine-page mine-has-route route-preview-page"><header class="mine-heading preview-heading"><div class="preview-back">${back}</div><h1>${L('路线预览','Route Preview')}</h1></header><section class="preview-summary" aria-label="${L('路线概览','Route overview')}">${modebar}${routeTimeline({s,stops,L,name,selected:c.selected})}</section>
  <p class="mine-message" role="status">${e(c.message||'')}</p>

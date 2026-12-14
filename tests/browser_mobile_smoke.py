@@ -19,6 +19,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.route('**/api/mine/tasks/*/position',r=>{const fix=r.request().postDataJSON();return r.continue({postData:JSON.stringify({...fix,location:{...fix.location,coordinate_system:'GCJ02'}})});});
  await p.route('**/api/nearby',r=>r.fulfill({json:{status:'AVAILABLE',results:[{service_poi_id:'amap:test',name:'Test Cafe',name_en:'Test Cafe',primary_category:'CAFE',distance_m:100,location:{lat:31.21,lng:121.455,coordinate_system:'GCJ02'}}]}}));
 
+ await p.addInitScript(()=>{if(!localStorage.getItem('tracemate-language'))localStorage.setItem('tracemate-language','en');});
  await p.goto('http://127.0.0.1:8825/#home');
  await p.locator('.journal-cover').waitFor();
  for(const width of [320,375,390,430,440]){
@@ -57,7 +58,6 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.setViewportSize({width:390,height:844});
  await p.locator('[data-action=language]').click();await p.waitForFunction(()=>document.documentElement.lang==='zh-CN');assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await p.screenshot({path:'.runtime/mobile-smart-start-zh.png'});
- await p.locator('[data-action=language]').click();
  const boot=await p.evaluate(()=>fetch('/api/bootstrap').then(r=>r.json()));const point=boot.trip.active_route.ordered_pois[0].estimated_coordinates;
 
  await p.evaluate(([lat,lng])=>emitGps(lat,lng),point);await p.waitForSelector('.start-ready');
@@ -68,6 +68,8 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert.ok(!await p.locator('.site-header nav').isVisible());
  await p.waitForFunction(()=>window.testMap.follow?.zoom===18);
  assert.ok(await p.locator('.mate-welcome').isVisible());
+ assert.match(await p.locator('.mate-welcome').innerText(),/小迹/);
+ await p.screenshot({path:'.runtime/mobile-mate-zh.png'});
  await p.locator('[data-mine=hide-welcome]').click();
  assert.equal(await p.locator('.map-controls:visible').count(),0);
  await p.evaluate(()=>testMap.setZoom(16));
@@ -81,7 +83,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  for(const expected of [String(initial!=='true'),initial]){
   await button.click();
   await p.waitForFunction(value=>document.querySelector('.walk-tools .discovery-switch')?.getAttribute('aria-pressed')===value,expected,{timeout:6000});
-  await p.locator('.discovery-toast').filter({hasText:expected==='true'?'Discovery is on':'Discovery is off'}).waitFor({timeout:4000});
+  await p.locator('.discovery-toast').filter({hasText:expected==='true'?'您已开启沿途发现':'您已关闭沿途发现'}).waitFor({timeout:4000});
   assert.equal(await p.locator('.panel-discover').count(),0);
  }
  assert.equal(await p.locator('.arrival-card,[data-action=nav-demo],[data-mine=complete-classic]').count(),0);
@@ -100,12 +102,12 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.locator('.mobile-tools [data-mine=simulation]').click();
  await p.locator('.mine-sim-badge').waitFor();
  await p.locator('.tools-trigger').click();
- await p.locator('.mobile-tools summary').filter({hasText:'Jump to stop'}).click();
+ await p.locator('.mobile-tools summary').filter({hasText:'模拟定位到节点'}).click();
  await p.locator('.mobile-tools details').nth(1).locator('button').nth(1).click();
  await p.waitForFunction(()=>testMap.follow?.zoom===18);
  const center=await p.evaluate(()=>testMap.follow.center);
  await p.locator('.tools-trigger').click();
- await p.locator('.mobile-tools summary').filter({hasText:'Jump to stop'}).click();
+ await p.locator('.mobile-tools summary').filter({hasText:'模拟定位到节点'}).click();
  await p.locator('.mobile-tools details').nth(1).locator('button').nth(2).click();
  await p.waitForFunction(old=>testMap.follow.center.some((v,i)=>v!==old[i]),center);
  await p.locator('.tools-trigger').click();
@@ -146,7 +148,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await tools.click();
  const sheet=fallbackPage.locator('.mobile-tools[open]');
  await sheet.locator('#mine-speed').selectOption('5');
- await sheet.locator('summary').filter({hasText:'Jump to stop'}).click();
+ await sheet.locator('summary').filter({hasText:'模拟定位到节点'}).click();
  await sheet.locator('details').nth(1).locator('button').nth(1).click();
  await sheet.waitFor({state:'hidden'});
  await tools.click();

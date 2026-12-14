@@ -233,14 +233,14 @@ export class MineController{
  else if(fresh.job?.status==='done')this.message='';
  if(fresh.job?.action==='position'&&this.visible){this.positionFrame();return;}this.refresh();}catch{/* Keep saved route visible offline. */}}
  actionMessage(code){
-  if(code==='shanghai_now_unavailable')return this.label('这条主题路线当前没有可核验的出发时段。','This themed walk has no currently verified departure.');
-  if(code==='shanghai_now_arrival_outside_window')return this.label('按现在出发的预计抵达时间，锚点无法在开放时段内体验。请按建议时段再出发。','Starting now would miss the anchor’s opening window. Try the suggested departure time.');
+  if(code==='shanghai_now_unavailable')return this.label('暂时无法确认这条路线的出发时间。','This themed walk has no currently verified departure.');
+  if(code==='shanghai_now_arrival_outside_window')return this.label('现在出发，预计赶不上开放时间。建议换个时间出发。','Starting now would miss the anchor’s opening window. Try the suggested departure time.');
   if(['guidanceUnavailable','gpsLowQuality','locationOutside','startNeedsLocation'].includes(code))return this.t(code);
   if(code==='walking_unavailable')return this.label('这段步行路线暂不可用。可以稍后再试。','A walking route isn’t available right now. Try again later.');
-  if(code==='detour_budget')return this.label('支线可能超出剩余时间。可以请助手调整时间。','This detour may exceed your remaining time. Ask the assistant to change the budget.');
-   if(code==='known_closed_at_arrival')return this.label('预计到达时已知不营业。','This place is expected to be closed on arrival.');
+  if(code==='detour_budget')return this.label('绕过去可能会超时，可以让小迹帮你调整。','This detour may exceed your remaining time. Ask the assistant to change the budget.');
+   if(code==='known_closed_at_arrival')return this.label('预计到达时已打烊。','This place is expected to be closed on arrival.');
    if(code==='place_revalidation_required')return this.label('暂时无法重新核验这个地点和入口。','This place or its entrance could not be rechecked.');
-   if(code==='location_needed')return this.label('请先获取可靠的当前位置。','A reliable current location is needed.');
+   if(code==='location_needed')return this.label('请先确认定位准确。','A reliable current location is needed.');
    if(code==='stale_simulation_route')return this.label('路线已更新，请沿新路线继续模拟。','The route has changed. Resume on the new route.');
   if(code==='stale_proposal_revalidate'||code==='stale_task_revision')return this.label('路线有了变化，请让助手重新预览。','Your walk has changed. Ask for a fresh preview.');
   if(code==='discovery_passed')return this.label('这处已走过，可以在助手的发现记录中查看。','You’ve passed this spot. It’s in your discovery history.');
@@ -682,7 +682,7 @@ export class MineController{
  const full=this.path(),path=[];let length=0;for(let i=0;i<full.length;i++){if(i)length+=meters(full[i-1],full[i]);if(length>(this.task.spine_progress_m||0)){const end=samplePath(full,this.task.spine_progress_m||0);if(end)path.push(end);break;}path.push(full[i]);}const sdk=this.map;if(sdk.layers&&sdk.AMap)sdk.layers.replace('mine-progress',JSON.stringify(path),()=>path.length>1?[new sdk.AMap.Polyline({path:path.map(p=>[...p]),strokeColor:'#A99CAE',strokeWeight:7,zIndex:47})]:[]);
  const fallback=this.map.fallback||this.map;if(fallback.lines&&fallback.pos){fallback.lines.querySelector('[data-mine-progress]')?.remove();if(path.length>1){const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');line.dataset.mineProgress='true';line.setAttribute('points',path.map(p=>fallback.pos(p).join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#A99CAE');line.setAttribute('stroke-width','6');fallback.lines.append(line);}}
  }
- async gps(){if(this.task?.clock?.mode==='simulation'){this.message=this.label('当前为模拟会话，请先返回真实会话。','Return to your real walk to use GPS.');return this.refresh();}if(!navigator.geolocation)throw Error(this.t('gpsUnavailable'));this.headingTracker.enable();if(this.watch!==null)navigator.geolocation.clearWatch(this.watch);let last=0;this.watch=navigator.geolocation.watchPosition(p=>{if(this.busy()||this.priorityPending||this.locating||Date.now()-last<8000)return;last=Date.now();this.action('position',{location:{lat:p.coords.latitude,lng:p.coords.longitude,coordinate_system:'WGS84'},accuracy:p.coords.accuracy,mode:'gps',elapsed:0}).catch(()=>{});},error=>{if(error.code===1)this.stopGps();this.message=this.t(error.code===1?'walkGpsDenied':error.code===3?'walkGpsTimeout':'walkGpsUnavailable');this.refresh();},{enableHighAccuracy:true,timeout:15000,maximumAge:10000});}
+ async gps(){if(this.task?.clock?.mode==='simulation'){this.message=this.label('正在模拟漫游，请先退出模拟。','Return to your real walk to use GPS.');return this.refresh();}if(!navigator.geolocation)throw Error(this.t('gpsUnavailable'));this.headingTracker.enable();if(this.watch!==null)navigator.geolocation.clearWatch(this.watch);let last=0;this.watch=navigator.geolocation.watchPosition(p=>{if(this.busy()||this.priorityPending||this.locating||Date.now()-last<8000)return;last=Date.now();this.action('position',{location:{lat:p.coords.latitude,lng:p.coords.longitude,coordinate_system:'WGS84'},accuracy:p.coords.accuracy,mode:'gps',elapsed:0}).catch(()=>{});},error=>{if(error.code===1)this.stopGps();this.message=this.t(error.code===1?'walkGpsDenied':error.code===3?'walkGpsTimeout':'walkGpsUnavailable');this.refresh();},{enableHighAccuracy:true,timeout:15000,maximumAge:10000});}
  async sendChat(text,retry=false){
   this.closeChatStream();this.previewProposal=null;
   if(!retry)this.chatRequest=crypto.randomUUID();
@@ -1004,7 +1004,7 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit'){this.pauseFoll
    const toast=document.createElement('div');
    toast.className='discovery-toast';
    toast.role='status';
-   toast.textContent=this.task.active_discovery?this.label('您已开启沿途探索','Discovery is on'):this.label('您已关闭沿途探索','Discovery is off');
+   toast.textContent=this.task.active_discovery?this.label('您已开启沿途发现','Discovery is on'):this.label('您已关闭沿途发现','Discovery is off');
    const hint=document.createElement('small');
    hint.textContent=this.label('在小迹中查看发现记录','View discovery history in Mate');
    toast.append(hint);

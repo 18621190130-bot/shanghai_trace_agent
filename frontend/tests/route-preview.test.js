@@ -36,7 +36,7 @@ test('all planning modes share source chips, localized timeline, collapsed AI an
    assert.match(html,new RegExp(`aria-current="true">${names[i]}`));assert.match(html,/Route Preview/);assert.match(html,/preview-node-title">Wukang Road</);
    assert.match(html,/Let TraceMate surprise you with hidden gems and interesting places along your walk, tailored to your interests\./);
    assert.match(html,/Start · Point/);assert.match(html,/Finish · Area/);
-  }else{assert.match(html,/路线预览/);assert.match(html,/preview-node-title">武康路</);assert.match(html,/让 TraceMate 根据你的兴趣，沿途为你发现宝藏去处和有趣的地点/);assert.match(html,/起点 · 地点/);}
+  }else{assert.match(html,/路线预览/);assert.match(html,/preview-node-title">武康路</);assert.match(html,/选几样你喜欢的。路过合适的地方，小迹会提醒你。/);assert.match(html,/起点 · 地点/);}
  }
 });
 
@@ -88,7 +88,7 @@ test('Shanghai Now advisories leave route confirmation available and skip detach
  s.assistant_proposal='p';
  s.proposals.p={id:'p',stops:[s.original[0]],validation:{passed:true,legs:[]}};
  assert.doesNotMatch(mineView(c),/data-preview-time-note/);
- assert.match(mineView(c),/移除锚点后/);
+ assert.match(mineView(c),/去掉这一站，路线就不再包含原来的主题体验/);
  s.published_walk.theme_detached=true;
  s.assistant_proposal=null;
  s.proposals={};

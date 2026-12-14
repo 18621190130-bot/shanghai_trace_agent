@@ -1,42 +1,48 @@
 {
   "home_walks": {
     "bund-christmas-2026": {
-      "title": {"en": "Christmas by the Bund", "zh": "外滩灯火"},
-      "introduction": {"en": "Follow Suzhou Creek to the wooden stalls of the Bund Origin Christmas market, then end by the Huangpu.", "zh": "沿苏州河走到外滩源圣诞集市，逛过点灯的木屋摊位，再到黄浦江畔看夜色。"}
+      "title": {"en": "Christmas by the Bund", "zh": "外滩源的圣诞夜色"},
+      "introduction": {"en": "Follow Suzhou Creek to the wooden stalls of the Bund Origin Christmas market, then end by the Huangpu.", "zh": "从苏州河畔走进外滩源圣诞集市，捧杯热饮，去江边看两岸亮灯。"}
     },
     "hongkou-melody-market-2026": {
-      "title": {"en": "A Winter Score", "zh": "冬日有乐"},
-      "introduction": {"en": "Pass Hongkou’s old bridges and brick façades on the way to Music Valley’s winter market and street performances.", "zh": "穿过虹口的老桥与街巷，在音乐谷「旋外之音」冬日街市看灯、逛摊，遇见街头演出。"}
+      "title": {"en": "A Winter Score", "zh": "听见虹口的冬天"},
+      "introduction": {"en": "Pass Hongkou’s old bridges and brick façades on the way to Music Valley’s winter market and street performances.", "zh": "过小桥、逛老街，赶一场上海音乐谷的冬日街市。"}
     },
     "west-bund-computer-worlds-2026": {
-      "title": {"en": "Pixels by the River", "zh": "江岸像素"},
-      "introduction": {"en": "See Computer Worlds at the West Bund Museum, then look for echoes of its shapes in the riverfront’s towers and cranes.", "zh": "在西岸美术馆看「计算万千世界」，再沿徐汇滨江，从海事塔和码头塔吊里找展览图形的回响。"}
+      "title": {"en": "Pixels by the River", "zh": "西岸，从屏幕到江岸"},
+      "introduction": {"en": "See Computer Worlds at the West Bund Museum, then look for echoes of its shapes in the riverfront’s towers and cranes.", "zh": "看完西岸美术馆《计算万千世界》，再去江边找找塔吊和旧跑道的线条。"}
     },
     "suzhou-creek-soil-exhibition-2026": {
-      "title": {"en": "Beneath the City", "zh": "城市之下"},
-      "introduction": {"en": "Walk the Suzhou Creek waterfront to the Natural History Museum, where an exhibition brings the soil beneath the city into view.", "zh": "从苏州河岸走进上海自然博物馆的「土生土长」特展，看看上海脚下藏着什么。"}
+      "title": {"en": "Beneath the City", "zh": "苏州河边，脚下的上海"},
+      "introduction": {"en": "Walk the Suzhou Creek waterfront to the Natural History Museum, where an exhibition brings the soil beneath the city into view.", "zh": "沿苏州河看桥和仓库，再到上海自然博物馆的土壤特展，看看路面之下有什么。"}
     },
     "guilin-park-autumn-colour-2026": {
-      "title": {"en": "Streets Turning Gold", "zh": "秋色穿街"},
-      "introduction": {"en": "Follow Caohejing’s streets into Guilin Park for its ginkgo, pistache and maple colours, then finish at the university gates.", "zh": "从漕河泾街巷走进桂林公园，看银杏、黄连木和鸡爪槭，再沿桂林路走到上师大校门外。"}
+      "title": {"en": "Streets Turning Gold", "zh": "桂林公园的晚秋"},
+      "introduction": {"en": "Follow Caohejing’s streets into Guilin Park for its ginkgo, pistache and maple colours, then finish at the university gates.", "zh": "从康健路的街坊小店走到桂林公园，看银杏和鸡爪槭把白墙映得斑斓。"}
     },
     "city-keeps-stories": {
-      "introduction": {"en": "From the ship-shaped Wukang Mansion, follow quiet lanes to the former homes of Soong Ching-ling and Zhang Leping.", "zh": "从船形的武康大楼出发，沿安静街巷走向宋庆龄和张乐平的旧居。"}
+      "title": {"zh": "武康路，街角与家门"},
+      "introduction": {"en": "From the ship-shaped Wukang Mansion, follow quiet lanes to the former homes of Soong Ching-ling and Zhang Leping.", "zh": "从武康大楼的船形街角出发，沿花园里弄寻访宋庆龄和张乐平的旧居。"}
     },
     "pages-and-spires": {
-      "introduction": {"en": "A reading room, twin cathedral spires and a city park reveal three sides of Xujiahui.", "zh": "书院、教堂双塔与城市公园，串起徐家汇的三种日常。"}
+      "title": {"zh": "徐家汇的书页与双塔"},
+      "introduction": {"en": "A reading room, twin cathedral spires and a city park reveal three sides of Xujiahui.", "zh": "从徐家汇书院走到教堂前，再穿过繁忙的商圈，到公园里坐一会儿。"}
     },
     "stone-gates": {
-      "introduction": {"en": "Walk through garden residences, a neighbourhood park and Xintiandi’s shikumen lanes.", "zh": "从花园住宅和街区公园，走进新天地的石库门街巷。"}
+      "title": {"zh": "从思南路到石库门"},
+      "introduction": {"en": "Walk through garden residences, a neighbourhood park and Xintiandi’s shikumen lanes.", "zh": "逛过思南公馆和复兴公园，沿石库门街巷走到太平桥的水边。"}
     },
     "lanes-to-river": {
-      "introduction": {"en": "Leave the busy lanes around Yu Garden, cross Gucheng Park and meet the river at the Bund.", "zh": "从豫园一带的热闹街巷出发，穿过古城公园，在外滩遇见黄浦江。"}
+      "title": {"zh": "从豫园走到外滩"},
+      "introduction": {"en": "Leave the busy lanes around Yu Garden, cross Gucheng Park and meet the river at the Bund.", "zh": "逛逛城隍庙和豫园外的街巷，穿过古城公园，到黄浦江边吹吹风。"}
     },
     "footsteps-of-words": {
-      "introduction": {"en": "Follow Lu Xun’s neighbourhood through a park, literary landmarks and the lanes that connect them.", "zh": "从鲁迅公园沿虹口街巷寻访旧居、书店与文学遗迹。"}
+      "title": {"zh": "鲁迅在虹口的日子"},
+      "introduction": {"en": "Follow Lu Xun’s neighbourhood through a park, literary landmarks and the lanes that connect them.", "zh": "从鲁迅公园走进山阴路的弄堂，循着故居、书局和左联旧址，读一段虹口往事。"}
     },
     "industry-and-river": {
-      "introduction": {"en": "Follow the West Bund from workshops and oil tanks to art spaces and the old industrial waterfront.", "zh": "沿西岸看旧厂房、油罐与艺术空间，读一段滨江工业史。"}
+      "title": {"zh": "西岸，沿江看旧厂房"},
+      "introduction": {"en": "Follow the West Bund from workshops and oil tanks to art spaces and the old industrial waterfront.", "zh": "沿黄浦江走过厂房、油罐和穹顶，看老工业区怎样变成今天的艺术街区。"}
     }
   },
   "walk_details": {
@@ -45,55 +51,55 @@
       "address": {"en": "99 East Beijing Road", "zh": "北京东路99号"},
       "overview": {
         "en": ["The brick façades along Suzhou Creek set the scene for a winter evening in Bund Origin. When the Christmas market opens, the light from its wooden stalls spills into the old streets. There is time to browse the handmade gifts or get a hot drink before heading back out.", "Dianchi Road offers a quieter stretch before the Huangpu comes into view. From the signal tower, you can look back along the illuminated riverfront and see how different the Bund feels from the intimacy of the market streets."],
-        "zh": ["苏州河畔的红砖建筑，是走进外滩源冬夜的序章。圣诞集市开场后，木屋摊位的暖光映进老街。不妨在手作摊前多逛一会儿，或端一杯热饮再出发。", "从较安静的滇池路走向黄浦江，视野忽然开阔。到了信号台，回望沿江展开的灯光，市集小街的热闹与外滩夜景恰好映成一晚的两种节奏。"]
+        "zh": ["冬天的傍晚，苏州河边天色暗得早。沿着红砖墙拐进圆明园路，木屋一间挨着一间，摊上的小物件在暖灯下格外好看。喜欢热闹的话，时间尽管留给集市。", "离开人群，顺着滇池路往东走。街口露出一线江面，走上外滩，才看见灯光沿着黄浦江铺了多远。"]
       },
       "highlights": [
-        {"icon": "sparkles", "label": {"en": "Christmas market", "zh": "圣诞市集"}},
-        {"icon": "history", "label": {"en": "Heritage streets", "zh": "历史街巷"}},
-        {"icon": "sun", "label": {"en": "Bund night view", "zh": "外滩夜景"}}
+        {"icon": "sparkles", "label": {"en": "Christmas market", "zh": "圣诞木屋"}},
+        {"icon": "history", "label": {"en": "Heritage streets", "zh": "外滩源老街"}},
+        {"icon": "sun", "label": {"en": "Bund night view", "zh": "浦江夜景"}}
       ],
       "stops": {
-        "amap:B00155F9RW": {"en": "The Postal Museum’s broad riverfront façade is an imposing sight from the public pavement.", "zh": "在苏州河边的人行道上，邮政博物馆宽阔的临水立面格外醒目。"},
-        "amap:B00155QPRT": {"en": "The red brick of the YWCA building brings the smaller streets around Bund Origin into focus.", "zh": "女青年会大楼的红砖立面，让外滩源的街巷有了更亲切的尺度。"},
-        "amap:B0FFHPKEVA": {"en": "Warm drinks, wooden stalls and festive lights bring the old pedestrian street to life.", "zh": "热饮、木屋摊位和节日灯光，让这条老步行街热闹起来。"},
-        "amap:B0FFJJ7RSS": {"en": "This short historic street makes for a quiet transition from the market to the river.", "zh": "这段老街接住市集的热闹，也让去江边的脚步慢下来。"},
-        "amap:B0FFFR6GDS": {"en": "The promenade opens onto the Huangpu, with both banks visible from the water’s edge.", "zh": "观景平台临水开阔，黄浦江两岸的光影从这里一并展开。"},
-        "amap:B0FFGEQZXS": {"en": "The signal tower is a natural place to end the walk and take in the length of the Bund.", "zh": "走到信号台便可停下来，回望整段外滩沿江铺开的夜色。"}
+        "amap:B00155F9RW": {"en": "The Postal Museum’s broad riverfront façade is an imposing sight from the public pavement.", "zh": "隔着河看过去，邮政博物馆临水的长立面几乎铺满了视野。"},
+        "amap:B00155QPRT": {"en": "The red brick of the YWCA building brings the smaller streets around Bund Origin into focus.", "zh": "走近女青年会大楼，窗沿和墙角的红砖纹路比远看更清楚。"},
+        "amap:B0FFHPKEVA": {"en": "Warm drinks, wooden stalls and festive lights bring the old pedestrian street to life.", "zh": "沿着亮灯的木屋慢慢逛，挑件手作小礼物，或买杯热饮暖暖手。"},
+        "amap:B0FFJJ7RSS": {"en": "This short historic street makes for a quiet transition from the market to the river.", "zh": "从集市出来，滇池路静了许多。沿街的老建筑一路通向江边。"},
+        "amap:B0FFFR6GDS": {"en": "The promenade opens onto the Huangpu, with both banks visible from the water’s edge.", "zh": "站到临江一侧，隔江的高楼和身后的外滩建筑正好可以看个对照。"},
+        "amap:B0FFGEQZXS": {"en": "The signal tower is a natural place to end the walk and take in the length of the Bund.", "zh": "在信号台旁回头看，刚刚走过的江岸弯出一道灯火。"}
       }
     },
     "hongkou-melody-market-2026": {
       "subject": {"en": "Melody.Market at Shanghai Music Valley", "zh": "上海音乐谷「旋外之音」冬日街市"},
       "overview": {
         "en": ["Hongkou’s canals are a good way into this neighbourhood. Around the old bridge, fire brigade and former residence, the street still feels built to the scale of people going about their day.", "Music Valley brings a seasonal change of pace. The winter market adds lit wooden stalls and a programme that changes with the day, so the walk can end over a snack or with a street performance when one is scheduled."],
-        "zh": ["从老桥望向河道，容易读出虹口街区的走向。沿路的救火会旧址与景林庐藏在日常街面里，步行时才会留意到它们各自的尺度和细节。", "到了音乐谷，冬日街市让整段漫游换了节奏。点亮的木屋里有手作与小食，若遇上当天排定的街头演出，便可以在这里多留一会儿。"]
+        "zh": ["虹口这段路，适合从桥上开始。水道在脚下转弯，旧救火会和老住宅藏在沿岸的街巷里。走到四川北路公园，找个地方歇歇脚。", "把胃口留给音乐谷。冬日街市里有亮着灯的小木屋，挑点小吃，赶上演出就多听一会儿。当天有哪些节目，以现场安排为准。"]
       },
       "highlights": [
-        {"icon": "compass", "label": {"en": "Hongkou canals", "zh": "虹口老河道"}},
-        {"icon": "sparkles", "label": {"en": "Winter street market", "zh": "冬日街市"}}
+        {"icon": "compass", "label": {"en": "Hongkou canals", "zh": "虹口河畔"}},
+        {"icon": "sparkles", "label": {"en": "Winter street market", "zh": "音乐谷冬日街市"}}
       ],
       "stops": {
-        "amap:B0FFGQ9K65": {"en": "Harbin Road No. 2 Bridge gives the walk an open view of the old waterways.", "zh": "哈尔滨路二号桥上视野开阔，可以从水面读出街区的走向。"},
-        "amap:B0FFL0DTCV": {"en": "The former fire brigade’s exterior preserves a piece of Hongkou’s civic history at street level.", "zh": "从街面就能欣赏旧救火会外观，它留住了虹口公共生活的一段记忆。"},
-        "amap:B0FFG0GZYE": {"en": "The former Jinglinlu Residence brings a more domestic scale to the neighbourhood’s architecture.", "zh": "景林庐旧址带出更接近日常居住的尺度，与沿路的公共建筑相映。"},
-        "core:pz_0b545bb1cf2a": {"en": "The public edge of Sichuan North Road Park makes room for a quieter stretch before the market.", "zh": "四川北路公园的公共绿地给市集前留了一段舒缓的步行。"},
-        "amap:B0FFG4F6H2": {"en": "End among the winter market’s lights, snacks and wooden stalls. Performances follow the day’s programme.", "zh": "在音乐谷的木屋、小食与灯光间收尾。现场演出以当天节目为准。"}
+        "amap:B0FFGQ9K65": {"en": "Harbin Road No. 2 Bridge gives the walk an open view of the old waterways.", "zh": "从桥中央向两边望，河岸的弧度和沿水而建的街巷一目了然。"},
+        "amap:B0FFL0DTCV": {"en": "The former fire brigade’s exterior preserves a piece of Hongkou’s civic history at street level.", "zh": "站在人行道上，就能看清这座老消防站临街的一面。"},
+        "amap:B0FFG0GZYE": {"en": "The former Jinglinlu Residence brings a more domestic scale to the neighbourhood’s architecture.", "zh": "景林庐的门窗离街面很近，和刚才的救火会大楼颇有不同。"},
+        "core:pz_0b545bb1cf2a": {"en": "The public edge of Sichuan North Road Park makes room for a quieter stretch before the market.", "zh": "在树下稍坐片刻，再去逛热闹的街市。"},
+        "amap:B0FFG4F6H2": {"en": "End among the winter market’s lights, snacks and wooden stalls. Performances follow the day’s programme.", "zh": "沿小木屋一路挑小吃，遇上喜欢的现场演出，不妨多留一会儿。"}
       }
     },
     "west-bund-computer-worlds-2026": {
       "address": {"en": "2600 Longteng Avenue", "zh": "龙腾大道2600号"},
       "overview": {
         "en": ["The former runway gives this stretch of the West Bund a long, clear line. At the museum, Computer Worlds brings a different kind of line into view, with early digital works built from rules, patterns and repetition.", "The exhibition can change what catches your eye back outside. Along the river, the shapes of the maritime tower plaza and the old wharf cranes give those same ideas a physical scale."],
-        "zh": ["跑道公园保留了机场跑道的直线感。走进西岸美术馆，「计算万千世界」展示了从规则、图形与重复中长出的早期数字作品。", "出馆后沿江走，展厅里看到的形式还会在户外出现。海事塔广场的重复结构和旧码头塔吊的骨架，让图形变成有体量的城市景观。"]
+        "zh": ["一条笔直的旧跑道，几乎把视线带到了路的尽头。到了西岸美术馆，直线和曲线又有了新玩法。展览《计算万千世界》里，早期数字艺术家用计算让图形动了起来。", "再回到户外，海事塔的构件、码头塔吊的斜臂，都像是从画面里伸出来的线条。江风一吹，才想起自己已走到了码头边。"]
       },
       "highlights": [
         {"icon": "sparkles", "label": {"en": "Digital art", "zh": "数字艺术"}},
-        {"icon": "route", "label": {"en": "Runway and wharf", "zh": "跑道与旧码头"}}
+        {"icon": "route", "label": {"en": "Runway and wharf", "zh": "滨江工业遗迹"}}
       ],
       "stops": {
-        "core:p39": {"en": "The former runway leaves an unusually long, straight trace through the riverside park.", "zh": "旧跑道在滨江绿地中留下少见的长直线。"},
-        "core:p28": {"en": "Inside Computer Worlds, early digital works turn mathematical patterns into images and movement.", "zh": "「计算万千世界」展出的早期数字作品，让数学图形有了影像与动感。"},
-        "core:p42": {"en": "The repeating forms around the maritime tower carry a hint of the exhibition out into the open.", "zh": "海事塔广场的重复构件，把展厅里的图形带回开阔的江岸。"},
-        "core:p43": {"en": "The surviving wharf cranes punctuate the skyline and recall the river’s working past.", "zh": "北票码头的旧塔吊高耸在江边，也留住了这段岸线曾经的工作场景。"}
+        "core:p39": {"en": "The former runway leaves an unusually long, straight trace through the riverside park.", "zh": "沿着旧跑道走上一段，绿地里还留着长长的直线。"},
+        "core:p28": {"en": "Inside Computer Worlds, early digital works turn mathematical patterns into images and movement.", "zh": "在《计算万千世界》里，停下来多看一轮影像，图案的变化常在细微处。"},
+        "core:p42": {"en": "The repeating forms around the maritime tower carry a hint of the exhibition out into the open.", "zh": "从广场一侧望向海事塔，重复的构件在天空下格外分明。"},
+        "core:p43": {"en": "The surviving wharf cranes punctuate the skyline and recall the river’s working past.", "zh": "北票码头的塔吊仍高高立在江边，吊臂下曾是装卸货物的地方。"}
       }
     },
     "suzhou-creek-soil-exhibition-2026": {
@@ -101,90 +107,129 @@
       "address": {"en": "510 West Beijing Road", "zh": "北京西路510号"},
       "overview": {
         "en": ["Along Suzhou Creek, brick walls, riverbanks and planted ground are close enough to experience on the same walk. The warehouse and the sculpture park make the street surface itself part of the visit.", "The soil exhibition at Shanghai Natural History Museum takes that curiosity underground. Specimens and interactive displays reveal how soil forms and what lives in it, putting the ordinary ground outside in a new light."],
-        "zh": ["苏州河边，水岸、砖墙与绿地在步行间接连出现。四行仓库的老墙和雕塑公园的草地，也让脚下与身边的城市地表成为这段漫游的一部分。", "到了自然博物馆，「土生土长」把这份好奇带到地下。标本和互动展项讲述土壤怎样形成、里面住着什么，回到街面时，路边一方普通的泥土也变得可看。"]
+        "zh": ["站在浙江路桥上，最先看见的是水和两岸的楼。到了四行仓库，视线落到砖墙上。再往前，雕塑公园的小径把人带到草木和泥土旁。", "等走进土壤特展，刚才一路踩过的地面也有了故事。顺着剖面从上往下看，土壤的颜色和质地一层层变了。"]
       },
       "highlights": [
-        {"icon": "route", "label": {"en": "Suzhou Creek", "zh": "苏州河岸"}},
-        {"icon": "leaf", "label": {"en": "Soil and underground life", "zh": "土壤与地下生物"}}
+        {"icon": "route", "label": {"en": "Suzhou Creek", "zh": "苏州河老仓库"}},
+        {"icon": "leaf", "label": {"en": "Soil and underground life", "zh": "土壤特展"}}
       ],
       "stops": {
-        "amap:B0FFH4K395": {"en": "Both banks of Suzhou Creek are in view from Zhejiang Road Bridge.", "zh": "站在浙江路桥上，苏州河两岸的城市肌理同时入眼。"},
-        "amap:B0GKOS77AU": {"en": "The warehouse’s weathered exterior carries traces of its industrial and wartime history.", "zh": "四行仓库风化的外墙承载着工业与战时留下的痕迹。"},
-        "amap:B00155KKCG": {"en": "Planting, sculpture and paved paths come together in the park’s open public space.", "zh": "雕塑公园把植物、作品与铺装小径放在同一片开阔的公共空间里。"},
-        "amap:B00156NVZG": {"en": "Soil profiles, specimens and interactive displays bring the world beneath the street into view.", "zh": "在土壤剖面、标本与互动展项里，看看日常街面下另一个丰富的世界。"}
+        "amap:B0FFH4K395": {"en": "Both banks of Suzhou Creek are in view from Zhejiang Road Bridge.", "zh": "桥上两侧都能望见河岸，换个方向，沿河楼房的轮廓也跟着变。"},
+        "amap:B0GKOS77AU": {"en": "The warehouse’s weathered exterior carries traces of its industrial and wartime history.", "zh": "仓库外墙上留着岁月和战火的痕迹，沿街便能看到。"},
+        "amap:B00155KKCG": {"en": "Planting, sculpture and paved paths come together in the park’s open public space.", "zh": "沿小径走进树影里，雕塑时而被枝叶挡住，时而又露出来。"},
+        "amap:B00156NVZG": {"en": "Soil profiles, specimens and interactive displays bring the world beneath the street into view.", "zh": "从土壤剖面看到标本，再动手试试互动展项，看看脚下的土里藏着什么。"}
       }
     },
     "guilin-park-autumn-colour-2026": {
       "subject": {"en": "Autumn Colour at Guilin Park", "zh": "桂林公园的彩叶"},
       "overview": {
         "en": ["A walk through Caohejing puts Guilin Park’s autumn colour in context. Shopfronts and a neighbourhood cultural centre give way to a classical garden, where the recent observation found gold ginkgo, warm-red Chinese pistache and Japanese maple in changing colour.", "The garden is the reason to take this walk within the suggested window. The streets on either side are worth the time too, from the everyday frontage of Guanshengyuan Road to the university gates on Guilin Road."],
-        "zh": ["漕河泾的日常街巷，为桂林公园的彩叶铺出一段过渡。从店面与社区文化活动中心走进古典园林，近期实况记录的银杏金黄、黄连木暖红和鸡爪槭渐变色，在园中各有层次。", "想看彩叶，可以挑建议观赏窗口内出发。园外同样值得慢走，冠生园路的街坊生活和桂林路的大学校门，让这段时令漫游有了更完整的城市背景。"]
+        "zh": ["桂林公园的秋色，隔着白墙看和进园看，是两种趣味。去时不妨绕一段冠生园路，沿街的店铺渐渐让位给树荫，园子的黛瓦也近了。", "进园后，银杏的黄、鸡爪槭和黄连木深浅不一的叶色，在白墙前格外清楚。风雨会改变叶色，出发前记得看看最近的实况。"]
       },
       "highlights": [
-        {"icon": "fallenLeaf", "label": {"en": "Seasonal foliage", "zh": "时令彩叶"}},
-        {"icon": "walk", "label": {"en": "Caohejing streets", "zh": "漕河泾街巷"}}
+        {"icon": "fallenLeaf", "label": {"en": "Seasonal foliage", "zh": "园林色叶"}},
+        {"icon": "walk", "label": {"en": "Caohejing streets", "zh": "冠生园路街景"}}
       ],
       "stops": {
-        "amap:B00155CIV2": {"en": "The Kangjian Road frontage starts the walk among the neighbourhood’s everyday gathering places.", "zh": "从康健路的社区文化活动中心外出发，先感受街坊日常相聚的空间。"},
-        "amap:B00155PU9S:liuzhou-guilin": {"en": "On the way west from Liuzhou Road, Guanshengyuan Road shifts from local shopfronts towards Guilin Road’s trees.", "zh": "从柳州路向西，冠生园路从沿街店面过渡到桂林路的林荫。"},
-        "amap:B00155L0UC": {"en": "The garden’s white walls and dark roofs frame the ginkgo, Chinese pistache and Japanese maple in seasonal colour.", "zh": "白墙黛瓦衬着银杏、黄连木与鸡爪槭，是这段路最值得慢慢停留的地方。"},
-        "amap:B00155MMFN": {"en": "The university gates bring the walk back out to the wider, everyday rhythm of Guilin Road.", "zh": "在大学校门外收尾，步伐重新回到桂林路宽阔的日常街景中。"}
+        "amap:B00155CIV2": {"en": "The Kangjian Road frontage starts the walk among the neighbourhood’s everyday gathering places.", "zh": "从社区文化活动中心门前出发，康健路上的街坊来来往往。"},
+        "amap:B00155PU9S:liuzhou-guilin": {"en": "On the way west from Liuzhou Road, Guanshengyuan Road shifts from local shopfronts towards Guilin Road’s trees.", "zh": "从柳州路往西走，沿途看看小店，快到桂林路时树荫渐密。"},
+        "amap:B00155L0UC": {"en": "The garden’s white walls and dark roofs frame the ginkgo, Chinese pistache and Japanese maple in seasonal colour.", "zh": "白墙边最容易分辨几种树叶的颜色。抬头看枝梢，也别错过脚边的落叶。"},
+        "amap:B00155MMFN": {"en": "The university gates bring the walk back out to the wider, everyday rhythm of Guilin Road.", "zh": "走到大学校门外，视线从园里的小径回到了宽阔的桂林路。"}
       }
     },
     "city-keeps-stories": {
+      "stops": {
+        "p13": {"zh": "从路口斜对面看，楼身像船头一样伸向两条马路之间。"},
+        "p21": {"zh": "从沿街的院墙望向树丛，故居就藏在这片绿意里。参观请留意开放安排。"},
+        "pz_de47b0cf3e98": {"zh": "在弄口看看住宅和花园的布局就好，别打扰住户。"},
+        "pz_437ddd34f2c1": {"zh": "三毛的故事出自张乐平笔下。到了故居门前，不妨想想漫画里那些上海街景。"}
+      },
       "overview": {
         "en": ["Wukang Mansion fills its corner like the prow of a ship. Beyond it, the streets narrow to a human scale, with garden lanes, familiar doorways and the details of residential façades.", "The former homes of Soong Ching-ling and Zhang Leping give that everyday setting two very different connections to modern Shanghai. Public history feels close here. The lanes are still lived in, so keep the pace quiet and follow the access signs."],
-        "zh": ["武康大楼像船首一样占住街角。再往里走，上海变成更亲切的尺度，花园里弄、寻常门庭和住宅立面，都值得慢慢看。", "宋庆龄与张乐平的旧居，让这些寻常街道与近现代上海的两段故事相接。里弄依然是居民的生活空间，沿街安静欣赏，按现场提示通行。"]
+        "zh": ["武康大楼最上镜的一面在街角。离开路口，房子藏到了树后，院门和窗台上的细节反倒近了。", "从宋庆龄故居到张乐平故居，名人故事和寻常日子只隔着几扇门。弄堂里仍有人家，沿街轻声走过，留意门口的参观提示。"]
       },
       "highlights": [
-        {"icon": "history", "label": {"en": "Historic residences", "zh": "历史旧居"}},
+        {"icon": "history", "label": {"en": "Historic residences", "zh": "名人故居"}},
         {"icon": "walk", "label": {"en": "Garden lanes", "zh": "花园里弄"}}
       ]
     },
     "pages-and-spires": {
+      "stops": {
+        "p33": {"zh": "给书架间的闲逛留几分钟，随手翻一本平时不会特意去找的书。"},
+        "p32": {"zh": "从广场往后退几步，双塔和正面的窗饰就能一起收入眼底。"},
+        "p35": {"zh": "穿过人来人往的路口，回头还能看见老建筑与商场相邻的街景。"},
+        "pz_09b5938601ee": {"zh": "从热闹的商圈走进绿地，找个树荫下的位置休息。"}
+      },
       "overview": {
         "en": ["A reading room and a pair of cathedral spires suggest two very different ways to pause. In Xujiahui they sit close enough that the public rhythm of the library gives way almost immediately to the architecture of the cathedral.", "The shops and park bring those cultural landmarks back into the daily life of the neighbourhood. The walk works well at street level, with time inside the buildings depending on their opening arrangements."],
-        "zh": ["书院里的书页与广场上方的教堂双塔，是徐家汇两种很不一样的停留方式。它们相隔很近，从阅读空间走出来，视线就会被另一种建筑尺度吸引。", "商业街区和公园把这些地标接回市民日常。沿街走一遍就能体会这片街区的层次，入内参观可按各自开放安排。"]
+        "zh": ["在徐家汇，找书和看教堂只隔着几步路。刚从书架间抬起头，走到室外，教堂的两座尖塔就成了街头最醒目的路标。", "往商圈一拐，脚步声、车声一下子近了。走进公园，正好找张长椅，把刚才没读完的几页读完。室内参观请以现场开放安排为准。"]
       },
       "highlights": [
-        {"icon": "sparkles", "label": {"en": "Zikawei Library", "zh": "徐家汇书院"}},
+        {"icon": "sparkles", "label": {"en": "Zikawei Library", "zh": "书院阅读"}},
         {"icon": "history", "label": {"en": "Cathedral spires", "zh": "教堂双塔"}}
       ]
     },
     "stone-gates": {
+      "stops": {
+        "p23": {"zh": "从街边看几座花园住宅，院门、围墙和屋顶各有各的样子。"},
+        "pz_bd40d04c7f5d": {"zh": "公园里有人散步，也有人坐着聊天。顺着树荫走，听听周围的声音。"},
+        "p7": {"zh": "沿着北里的窄巷走，石门框里如今开着店铺，抬头还能看见老窗。"},
+        "p24": {"zh": "纪念馆就在这片石库门街区里。打算入馆，先确认开放和预约安排。"},
+        "pz_68957332b418": {"zh": "绕到水边，刚才近在眼前的建筑终于能看个全貌。"}
+      },
       "overview": {
         "en": ["Garden residences, park paths and stone-gate lanes give this part of Shanghai several different ways to enter a street. Around Sinan Mansions and Fuxing Park, the neighbourhood’s greenery softens the transition between houses and shared spaces.", "Xintiandi’s shikumen lanes show how an old housing form can frame contemporary shops and public memory. The First National Congress memorial adds another layer of history before the walk opens into the green space of Taipingqiao Park."],
-        "zh": ["花园住宅、公园小径和石库门，把上海几种不同的街道入口放在一条线上。思南公馆到复兴公园之间，绿意让住宅与公共空间的转换显得格外自然。", "到了新天地，石库门的老格局容纳了今天的店铺与街巷生活。中共一大会址纪念馆增添一层近代历史，最后用太平桥公园的开阔绿地收尾。"]
+        "zh": ["花园住宅的院墙和石库门的门框，都是上海人家与街道相接的地方。从思南公馆到新天地，门里的生活换了模样，门外依旧有人停下来聊天。", "走到中共一大纪念馆附近，这片街区又多了一层历史。最后去太平桥公园，沿水边散一会儿步。"]
       },
       "highlights": [
-        {"icon": "history", "label": {"en": "Shikumen lanes", "zh": "石库门街巷"}},
-        {"icon": "leaf", "label": {"en": "Neighbourhood parks", "zh": "街区公园"}}
+        {"icon": "history", "label": {"en": "Shikumen lanes", "zh": "花园住宅"}},
+        {"icon": "leaf", "label": {"en": "Neighbourhood parks", "zh": "石库门街巷"}}
       ]
     },
     "lanes-to-river": {
+      "stops": {
+        "p20": {"zh": "庙前香火和街边生意相邻，这一带至今留着老城厢的热闹。"},
+        "p15": {"zh": "沿园外的公共街巷看看檐角和店招，想进园需另购门票。"},
+        "pz_a74f9e58195a": {"zh": "沿园路离开商铺密集的街口，在树下缓一缓。"},
+        "p14": {"zh": "从陈毅广场走上观景平台，眼前就是开阔的黄浦江。"}
+      },
       "overview": {
         "en": ["The streets around the City God Temple and Yu Garden are dense with shopfronts and visitors. Their public lanes set the pace at first, while Gucheng Park gives the walk enough breathing room to notice the city changing around you.", "The Huangpu finally opens up a view wide enough to take in both the waterfront buildings and the river between the two banks. Set aside separate time and tickets if you also want to visit the garden interior."],
-        "zh": ["城隍庙与豫园周边的公共街巷店面紧密、人来人往。穿过古城公园以后，脚步放缓，也更容易感觉到街区逐渐向江面打开。", "到了外滩，视野从街巷一下延伸至黄浦江两岸，沿江建筑也有了完整的轮廓。若想另行入园，可为豫园内部参观预留时间并查看票务。"]
+        "zh": ["从城隍庙旁出发，沿街是店铺的招牌和攒动的人头。屋檐一重叠一重，走进豫园周边的巷子，常常要仰起头才看得清。", "穿过古城公园，街巷尽头换成了宽阔的江面。这一程只逛豫园周边的公共街巷，不含收费园林。"]
       },
       "highlights": [
         {"icon": "history", "label": {"en": "Old City lanes", "zh": "老城厢街巷"}},
-        {"icon": "compass", "label": {"en": "Huangpu waterfront", "zh": "黄浦江岸"}}
+        {"icon": "compass", "label": {"en": "Huangpu waterfront", "zh": "外滩江景"}}
       ]
     },
     "footsteps-of-words": {
+      "stops": {
+        "p16": {"zh": "从公园出发，先听听树下的谈笑声，再往山阴路走。"},
+        "pz_a446052910a0": {"zh": "在弄口停一停，看看一排排住宅怎样沿小路展开。这里仍有居民，请轻声通行。"},
+        "p4": {"zh": "鲁迅晚年曾住在这里。想进屋看看，记得先查参观时间。"},
+        "p25": {"zh": "在纪念书局翻翻书，了解鲁迅和内山完造的交往。"},
+        "p26": {"zh": "从一位作家的家走到一群作家相聚的地方，虹口的文学故事在这里接上了下一章。"}
+      },
       "overview": {
         "en": ["Literary Hongkou is closely tied to ordinary neighbourhood life. The paths of Lu Xun Park and the residential lanes near his former home give a sense of the everyday Shanghai in which his writing took shape.", "The memorial bookstore recalls Lu Xun and Uchiyama’s exchange through books. At the League of Left-Wing Writers’ founding site, that private world of reading opens onto the wider literary debates that once animated the district."],
-        "zh": ["虹口的文学记忆藏在街坊日常里。鲁迅公园的园路与故居周边的居住弄堂，保留了理解鲁迅在上海生活与写作的街区背景。", "纪念书店让人想起鲁迅与内山完造因书结下的交往。走到左联会址，又能看见个人的阅读与写作如何通向当时更广阔的文学讨论。"]
+        "zh": ["要找鲁迅在上海生活的痕迹，不妨先走一段山阴路。公园、弄口和家门，这几个日常去处，把书本里的人拉近了。", "走到纪念书局，故事从写书的人转到卖书的人。鲁迅与内山完造因书结缘，附近的左联旧址又把这段交往带回文学青年聚集的年代。"]
       },
       "highlights": [
-        {"icon": "history", "label": {"en": "Literary landmarks", "zh": "文学地标"}},
-        {"icon": "walk", "label": {"en": "Hongkou lanes", "zh": "虹口里弄"}}
+        {"icon": "history", "label": {"en": "Literary landmarks", "zh": "山阴路里弄"}},
+        {"icon": "walk", "label": {"en": "Hongkou lanes", "zh": "现代文学旧址"}}
       ]
     },
     "industry-and-river": {
+      "stops": {
+        "p36": {"zh": "从旧厂房外走过，门洞的高度让人想起厂房原来的用途。"},
+        "p28": {"zh": "从江边回望，美术馆简洁的轮廓和沿岸的工业建筑各有看头。"},
+        "p29": {"zh": "绕到油罐一侧，几座圆罐的轮廓时而重叠，时而分开。"},
+        "p37": {"zh": "站在北广场看穹顶，能看清屋顶弯曲的弧线。"},
+        "p30": {"zh": "在梦中心放慢脚步，沿江看看旧工业建筑如今的用处。"}
+      },
       "overview": {
         "en": ["The West Bund’s industrial past remains visible in its workshop volumes, tanks and structures on the water. Artists and new public spaces have inherited these unusually large forms, so the old working shore is still easy to read on foot.", "The pleasure of the route is moving between those big structures and the open river. Take in the architecture and grounds first, then choose any exhibition you want to add to the walk."],
-        "zh": ["从旧厂房的大跨度空间到油罐与临水工业构件，西岸过去的工作岸线依然可见。被改造成展览与公共空间以后，这些原有的体量也成了今天滨江漫游的特色。", "这段路线的乐趣，在于时而贴近庞大的建筑，时而重新回到开阔江面。可以沿户外与建筑外观慢慢走，再按兴趣另选展览。"]
+        "zh": ["油罐的圆弧、厂房的长墙、穹顶的轮廓，在江边比在街巷里更容易看清。沿西岸走一趟，光看建筑外形就有不少趣味。", "从艺术中心到梦中心，当年用来生产和储存的空间，如今有人看展、散步、约朋友见面。这条路线以户外为主，如想顺路看展，请另查开放时间和票价。"]
       },
       "highlights": [
         {"icon": "history", "label": {"en": "Industrial architecture", "zh": "工业建筑"}},

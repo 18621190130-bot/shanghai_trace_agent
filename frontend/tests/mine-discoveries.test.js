@@ -56,7 +56,7 @@ test('historical facts remain separate from a newly calculated exploration path'
  await c.previewHistory('a');
  assert.ok(c.expandedHistory.has('a'));assert.equal(c.focused,'a');
  const html=mineView(c);
- assert.match(html,/原额外步行/);assert.match(html,/上次主动核验/);
+ assert.match(html,/当时预计多走/);assert.match(html,/上次确认/);
  assert.match(html,/★ 4.8/);assert.match(html,/★ 4.3/);assert.match(html,/核验时人均/);
  assert.match(html,/data-mine="branch" data-id="a"/);
  assert.equal(task.discovery_log.a.snapshot.extra_minutes,6);

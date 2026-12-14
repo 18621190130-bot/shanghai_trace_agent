@@ -67,11 +67,11 @@ export function discoveryHistory(c,s,{L,name,btn,t,categoryName,readOnly=false})
       ${p.rating>0?`<dt>${L('高德评分','Amap rating')}</dt><dd>★ ${e(p.rating)} / 5</dd>`:''}
       ${p.cost>0?`<dt>${L('人均消费','Avg. per person')}</dt><dd>¥${e(p.cost)}</dd>`:''}
       ${p.opening_hours?`<dt>${L('营业时间','Opening hours')}</dt><dd>${e(p.opening_hours)}</dd>`:''}
-      ${snapshot.open_at_arrival?`<dt>${L('原预计到达状态','Original arrival forecast')}</dt><dd>${checkStatus(snapshot.open_at_arrival)}</dd>`:''}
-      ${Number.isFinite(snapshot.extra_minutes)?`<dt>${L('原额外步行','Original extra walking')}</dt><dd>${e(minutes(snapshot.extra_minutes,t))}</dd>`:''}
+      ${snapshot.open_at_arrival?`<dt>${L('当时预计到达时','Original arrival forecast')}</dt><dd>${checkStatus(snapshot.open_at_arrival)}</dd>`:''}
+      ${Number.isFinite(snapshot.extra_minutes)?`<dt>${L('当时预计多走','Original extra walking')}</dt><dd>${e(minutes(snapshot.extra_minutes,t))}</dd>`:''}
      </dl>
-     ${snapshot.legacy?`<small>${L('旧记录未保存完整推荐信息，仅展示仍有据可查的资料。','Older record; only retained information is shown.')}</small>`:''}
-    ${check?`<div class="discovery-history-recheck"><p class="discovery-history-label">${L('上次主动核验','Last requested check')} · ${e(discoveryTime(check.checked_at,lang))}</p>
+     ${snapshot.legacy?`<small>${L('这条记录较早，只保留了部分推荐信息。','Older record; only retained information is shown.')}</small>`:''}
+    ${check?`<div class="discovery-history-recheck"><p class="discovery-history-label">${L('上次确认','Last requested check')} · ${e(discoveryTime(check.checked_at,lang))}</p>
       ${Number.isFinite(check.outbound_minutes)||Number.isFinite(check.extra_minutes)?`<p>${Number.isFinite(check.outbound_minutes)?(check.anchor_name?L('从','From ')+e(check.anchor_name)+L('步行约',' · '):check.anchor_kind==='along_route'?L('从当时沿途接近点步行约','From the checked point along your walk: '):L('从当时当前位置步行约','From the location at that check: '))+e(minutes(check.outbound_minutes,t)):''}
       ${Number.isFinite(check.extra_minutes)?' · '+L('额外步行','extra ')+e(minutes(check.extra_minutes,t)):''}</p>`:''}
       <p>${checkStatus(check.open_at_arrival)}${check.details_status==='historical_only'?' · '+L('地点详情暂未更新','Details refresh unavailable'):''}</p>
