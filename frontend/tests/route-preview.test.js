@@ -217,3 +217,18 @@ test('a disconnected guide offers a single automatic retry, never manual entranc
   assert.doesNotMatch(html,/mine-entry-|mine-match-|data-mine="confirm"/);
  }
 });
+
+test('guide quota and link budget show different actions and preserve the paste',()=>{
+ const s=task('make_it_mine');
+ Object.assign(s,{mine_status:'importing',original:[],versions:[],active_version:null});
+ for(const lang of ['zh','en']){
+  const view=error=>{
+   s.job={action:'import',status:'partial',error};
+   return mineView({task:s,state:{screen:'preview',lang},importSource:{share:'existing guide'}});
+  };
+  const limit=view('guide_daily_limit');
+  assert.ok(limit.includes(lang==='zh'?'今天的 3 次机会':'all 3 guides'));
+  assert.ok(limit.includes('existing guide'));
+  assert.ok(view('import_budget_exceeded').includes(lang==='zh'?'新链接导入额度':'new link allowance'));
+ }
+});

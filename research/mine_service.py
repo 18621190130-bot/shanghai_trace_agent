@@ -7,7 +7,9 @@ from urllib.parse import urlsplit
 from .lab_service import Lab,Store
 from .lab_maps import Maps,distance
 from .lab_domain import Strict,ROUTE_LIMITS,evidence,active_stops,pool_node,now
-from .mine_verification import AutoVerifier,initialize_mine
+from .mine_verification import AutoVerifier
+from . import mine_imports
+from .lab_import import Importer, PRIVATE
 from .providers import ROOT
 from .mine_walk import (next_stop_distance,update_progress,update_motion,business_time,geometry,record_walking,next_stop,
                         usable_fix,project,sync_route_progress,reconcile_legacy_simulation)
@@ -82,6 +84,8 @@ class CachedMaps(Maps):
             with self.store.db() as c:c.execute('INSERT OR REPLACE INTO mine_map_cache VALUES(?,?,?)',(key,json.dumps(result,ensure_ascii=False),time.time()))
         return result
     def search(self,name):return self.cached('search_entrances_v2',name,lambda:super(CachedMaps,self).search(name))
+    def house_number(self, street, number):
+        return self.cached('house_number', [street, number], lambda: super(CachedMaps, self).house_number(street, number))
     def walk(self,a,b):return self.cached('walk',[a,b],lambda:super(CachedMaps,self).walk(a,b),1800)
     def detail(self,pid):return self.cached('detail_entrances_v2',pid,lambda:super(CachedMaps,self).detail(pid))
     def nearby(self,*args):return self.cached('nearby',args,lambda:super(CachedMaps,self).nearby(*args),300)
@@ -103,7 +107,13 @@ class CachedMaps(Maps):
 class MineLab(Lab):
     def __init__(self,store=None,maps=None,rolling_config=None,background_prefetch=True,**kw):
         store=store or Store(ROOT/'data/private/make_it_mine.sqlite3')
+        if kw.get('importer') is None:
+            # Keep the legacy local ledger. Render stores its daily budget beside
+            # make_it_mine.sqlite3 on the persistent disk, not in the source tree.
+            budget = None if store.path.parent == PRIVATE.parent.parent else store.path.with_name('guide_budget.sqlite3')
+            kw['importer'] = Importer(budget_path=budget)
         super().__init__(store,maps or CachedMaps(store),**kw)
+        mine_imports.setup(store)
         self.discovery=RollingWalkDiscovery(self.maps,self.ai,self.validator,rolling_config,policy=self.discovery.policy)
         self.background_prefetch=background_prefetch;self.discovery_jobs=DiscoveryJobs(self)
         self.chat_events={}
@@ -250,7 +260,7 @@ class MineLab(Lab):
             preserve_records(s)
             reconcile_legacy_simulation(s)
         if action=='import':
-            super().dispatch(s,action,a);initialize_mine(s,self.ai);AutoVerifier(self.maps).run(s);s['mine_status']='review';return
+            return mine_imports.import_guide(self, s, a, super().dispatch)
         if action=='verify':AutoVerifier(self.maps).run(s);return
         if action=='select_point':
             super().dispatch(s,action,a)

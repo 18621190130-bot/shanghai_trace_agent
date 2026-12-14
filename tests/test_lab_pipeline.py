@@ -72,13 +72,13 @@ class PipelineTests(unittest.TestCase):
     def test_reservation_no_retry_and_budget(self):
         with tempfile.TemporaryDirectory() as tmp:
             imp=Importer(tmp)
-            with imp.db() as c:c.execute("INSERT INTO calls VALUES('x','detail',100,'failed',NULL)")
+            with imp.db() as c:c.execute("INSERT INTO calls VALUES('x','detail',500,'failed',NULL,date('now','+8 hours'))")
             with self.assertRaisesRegex(ValueError,'budget'):imp.request('detail','test')
     def test_failed_attempt_not_retried(self):
         import hashlib
         with tempfile.TemporaryDirectory() as tmp:
             imp=Importer(tmp);key=hashlib.sha256(b'detailtest').hexdigest()
-            with imp.db() as c:c.execute('INSERT INTO calls VALUES(?,?,?,?,NULL)',(key,'detail',15,'failed'))
+            with imp.db() as c:c.execute("INSERT INTO calls VALUES(?,?,?,?,NULL,date('now','+8 hours'))",(key,'detail',15,'failed'))
             with self.assertRaisesRegex(ValueError,'not_retried'):imp.request('detail','test')
     def test_image_guard(self):
         with tempfile.TemporaryDirectory() as tmp:

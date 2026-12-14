@@ -147,7 +147,7 @@ export function mineView(c){
  </div>`:'';
  const optional=(s?.roles||[]).filter(r=>r.role==='optional_experience'&&!r.excluded).sort((a,b)=>(b.preference_score||0)-(a.preference_score||0));
  const input=c.importSource||{};
- const importForm=`<section class="setup-form mine-import"><label class="field-label">${L('攻略链接或正文','Guide link or text')}<textarea id="mine-share" placeholder="${L('粘贴小红书分享链接，或直接粘贴攻略正文','Paste a Xiaohongshu link or the guide itself')}">${e(input.share||'')}</textarea></label><details ${input.expanded||input.text||s?.job?.status==='partial'?'open':''}><summary>${L('输入攻略正文或上传截图','Add guide text or screenshots')}</summary><label>${L('攻略正文','Guide text')}<textarea id="mine-text" rows="4">${e(input.text||'')}</textarea></label><label>${L('选择截图（最多 9 张，共 12 MB）','Choose screenshots (up to 9, 12 MB total)')}<span class="mine-file-button button secondary">${L('选择文件','Choose files')}</span><span id="mine-file-count">${L('未选择文件','No files selected')}</span><input class="mine-file-input" id="mine-files" type="file" accept="image/png,image/jpeg,image/webp" multiple></label></details><div class="form-footer">${btn('导入攻略','Import guide','import','',true)}</div></section>`;
+ const importForm=`<section class="setup-form mine-import"><p class="small">${L('每天可用 3 篇攻略生成路线，上海时间零点重置。当天重复导入同一篇不占次数。','Up to 3 different guides per day. Repeats are free that day. Resets at midnight in Shanghai.')}</p><label class="field-label">${L('攻略链接或正文','Guide link or text')}<textarea id="mine-share" placeholder="${L('粘贴小红书分享链接，或直接粘贴攻略正文','Paste a Xiaohongshu link or the guide itself')}">${e(input.share||'')}</textarea></label><details ${input.expanded||input.text||s?.job?.status==='partial'?'open':''}><summary>${L('输入攻略正文或上传截图','Add guide text or screenshots')}</summary><label>${L('攻略正文','Guide text')}<textarea id="mine-text" rows="4">${e(input.text||'')}</textarea></label><label>${L('选择截图（最多 9 张，共 12 MB）','Choose screenshots (up to 9, 12 MB total)')}<span class="mine-file-button button secondary">${L('选择文件','Choose files')}</span><span id="mine-file-count">${L('未选择文件','No files selected')}</span><input class="mine-file-input" id="mine-files" type="file" accept="image/png,image/jpeg,image/webp" multiple></label></details><div class="form-footer">${btn('导入攻略','Import guide','import','',true)}</div></section>`;
  const chat=inWalk&&c.chatOpen&&s?assistantPanel(c,s,{L,name,btn,t}):'';
  if(!s&&c.state.screen==='preview'){
   if(!c.previewError)return loading(c.previewKind==='mine'?'make_it_mine':'plan_for_me');
@@ -157,9 +157,13 @@ export function mineView(c){
  if(!inWalk&&s.mine_status==='importing'&&!stops.length){
   if(['running','queued'].includes(s.job?.status))return loading('make_it_mine');
   const code=s.job?.error||'';
-  const reason=code==='guide_ocr_unavailable'
+  const reason=code==='guide_daily_limit'
+   ?L('今天的 3 次机会已用完。可以再次导入今天用过的攻略，或明天再试。','You’ve used all 3 guides today. Reopen one of today’s guides or try again tomorrow.')
+   :code==='import_budget_exceeded'
+   ?L('今天的新链接导入额度已用完。可以粘贴攻略正文、上传截图或明天再试。','Today’s new link allowance is used up. Paste text, upload screenshots or try tomorrow.')
+   :code==='guide_ocr_unavailable'
    ?L('暂时无法识别截图，请直接粘贴攻略正文。','Screenshot reading is unavailable. Paste the guide text instead.')
-   :code==='guide_link_unconfigured'||code==='import_budget_exceeded'
+   :code==='guide_link_unconfigured'
    ?L('链接导入暂不可用。请把小红书笔记正文粘贴到下方，保留原链接也可以。','Link import is unavailable. Paste the note below. You can keep the link.')
    :/link|provider|note_id|detail_identity|previous_attempt/.test(code)
     ?L('没能读取这篇笔记。请在小红书里复制正文，粘贴到下方后重新导入。','We couldn’t read this note. Copy the text from Xiaohongshu and paste it below.')

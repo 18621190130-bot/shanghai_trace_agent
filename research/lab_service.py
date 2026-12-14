@@ -77,14 +77,8 @@ class Lab:
     def dispatch(self,s,action,a):
         if action=='import':
             if s['original_sealed']:raise ValueError('original_is_immutable_create_new_task')
-            share=(a.get('share') or '').strip()
-            text=(a.get('text') or '').strip()
-            # Both paste targets accept an article. Explicit text takes priority over remote retrieval.
-            if share and not re.search(r'https?://',share.replace('\\',''),re.I):
-                text=(share+'\n'+text).strip()
-                share=''
-            if text and re.fullmatch(r'https?://\S+',text) and not share:
-                share,text=text,''
+            from .lab_import import guide_input
+            share, text = guide_input(a)
             if text:
                 evidence(s,text,'user_text','reported')
             elif share:
