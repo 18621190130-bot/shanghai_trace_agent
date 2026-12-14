@@ -14,10 +14,10 @@ export function icon(name) {
 }
 export const button=(label,action,style='primary',extra='')=>`<button class="button ${style}" data-action="${action}" ${extra}>${e(label)}${style.split(' ').includes('primary')?icon('arrow'):''}</button>`;
 export const iconButton=(name,label,action)=>`<button class="icon-button" aria-label="${e(label)}" title="${e(label)}" data-action="${action}">${icon(name)}</button>`;
-export function imageSlot(slot={},label='',className='',id='') {
+export function imageSlot(slot={},label='',className='',id='',priority=false) {
   const src=safePoiImageUrl(slot?.src,slot?.source);
   return `<div class="image-slot ${e(slot?.theme||'stone')} ${className}" ${id?`data-slot="${e(id)}"`:''}>
-    ${src?`<img src="${e(src)}" alt="${e(slot.alt||label)}" loading="lazy" referrerpolicy="no-referrer">`:''}<span class="slot-frame" aria-hidden="true"><i></i></span><span class="slot-label">${e(label)}</span>
+    ${src?`<img src="${e(src)}" alt="${e(slot.alt||label)}" decoding="async" ${priority?'loading="eager" fetchpriority="high"':'loading="lazy"'} referrerpolicy="no-referrer">`:''}<span class="slot-frame" aria-hidden="true"><i></i></span><span class="slot-label">${e(label)}</span>
   </div>`;
 }
 export const skeleton=()=>'<div class="skeleton" aria-hidden="true"></div><div class="skeleton short" aria-hidden="true"></div>';

@@ -24,11 +24,11 @@ import {MapController} from './map-controller.js';
 
 const root=document.querySelector('#app');
 bindImageFallbacks(root);
-const state={lang:localStorage.getItem('tracemate-language')||'zh',screen:'home',data:null,content:null,trip:null,settlement:null,
+const state={lang:localStorage.getItem('tracemate-language')||'en',screen:'home',data:null,content:null,trip:null,settlement:null,
   form:newSetup(),forms:{},
   selected:null,detail:null,tab:'overview',nearbyCategory:'CAFE',nearby:null,nearbyBusy:false,nearbyError:null,
   info:{},reality:null,realityBusy:false,realityKey:null,error:null,busy:false,entry:null,mobileView:'map',sheetStop:52,galleryZone:'',modal:null,motionPaused:false,turnResult:null,chatText:""};
-if(!['en','zh'].includes(state.lang))state.lang='zh';
+if(!['en','zh'].includes(state.lang))state.lang='en';
 let map=null,mapTripId=null,mapViewport=null,orbitFrame=0,nearbyRequest=0,realityRequest=0,itineraryScroll=0;
 const distance=formatDistance;
 const t=key=>translator(state.lang)(key);
@@ -96,7 +96,7 @@ function setNowWalks(data){state.nowWalks=data.walks;shanghaiClock=homeClock(dat
 const mobileCoverQuery=matchMedia('(max-width:760px), (max-width:1024px) and (pointer:coarse)');
 function mobileHome(cards){
  const zh=state.lang==='zh';
- const photos=cards.map((slot,i)=>`<div class="journal-photo">${imageSlot(slot,'')}<span>${String(i+1).padStart(2,'0')} / ${e(t(slot.label))}</span></div>`).join('');
+ const photos=cards.map((slot,i)=>`<div class="journal-photo">${imageSlot(slot,'','','',i<2)}<span>${String(i+1).padStart(2,'0')} / ${e(t(slot.label))}</span></div>`).join('');
  return `<main id="main" class="landing mobile-journal"><section class="journal-cover" aria-labelledby="journal-title">
  <div class="journal-kicker"><span>SHANGHAI FIELD NOTES</span><span>31° N / 121° E</span></div>
  <div class="journal-heading"><p>${zh?'每条街巷，都藏着上海的故事。':'A city of stories. A walk of your own.'}</p><h1 id="journal-title">${zh?'上海，<span>慢慢走。</span>':'Meet<span>Shanghai.</span>'}</h1><span class="journal-aside">${zh?'从街角出发':'At your own pace.'}</span></div>
@@ -106,7 +106,7 @@ function mobileHome(cards){
 }
 mobileCoverQuery.addEventListener('change',()=>{if(state.screen==='home'&&state.data&&!state.busy&&!state.entry)render();});
 function home(){const cards=state.content?.hero||[];if(mobileCoverQuery.matches)return mobileHome(cards);return `<main id="main" class="landing">
- <section class="hero"><div class="hero-orbit" aria-hidden="true">${cards.map((slot,i)=>`<div class="orbit-card" data-orbit="${i}">${imageSlot(slot,t(slot.label),'',slot.id)}<span class="orbit-caption"><span>${String(i+1).padStart(2,'0')} / ${e(t(slot.label))}</span><span>↗</span></span></div>`).join('')}</div>
+ <section class="hero"><div class="hero-orbit" aria-hidden="true">${cards.map((slot,i)=>`<div class="orbit-card" data-orbit="${i}">${imageSlot(slot,t(slot.label),'',slot.id,i<2)}<span class="orbit-caption"><span>${String(i+1).padStart(2,'0')} / ${e(t(slot.label))}</span><span>↗</span></span></div>`).join('')}</div>
  <div class="hero-copy"><p class="eyebrow">${e(t('heroEyebrow'))}</p><h1><span>${e(t('heroOne'))}</span><span class="display-second">${e(t('heroTwo'))}</span></h1><div class="hero-actions">${button(t('planCta'),'plan','primary hero-entry')}</div></div>
   <div class="hero-foot"><div><span>${e(t('location'))}</span><small>${e(t('coordinates'))}</small></div>${scrollToWalks()}<button class="motion-toggle" data-action="motion">${icon(state.motionPaused?'play':'pause')}<span>${e(t(state.motionPaused?'play':'pause'))}</span></button></div></section>
   ${homeWalks()}</main>`;}

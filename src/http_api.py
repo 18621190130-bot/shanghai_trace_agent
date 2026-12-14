@@ -117,6 +117,9 @@ class APIContext:
             path=(PUBLIC/relative).resolve()
             if not path.is_relative_to(PUBLIC.resolve()) or not path.is_file():
                 return self.send(404,{'error':'not_found'})
+            if path.parent == PUBLIC/'assets'/'hero' and path.name.endswith('.v1.webp'):
+                return Response(path.read_bytes(), media_type='image/webp',
+                                headers={'Cache-Control':'public, max-age=31536000, immutable'})
             mime='text/javascript' if path.suffix=='.js' else mimetypes.guess_type(path)[0] or 'application/octet-stream'
             return self.send(200,path.read_bytes(),mime+'; charset=utf-8' if mime.startswith(('text/','application/json')) else mime)
         except ExternalProviderError:return self.send(503,{'error':'provider_unavailable'})

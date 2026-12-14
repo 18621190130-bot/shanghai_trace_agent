@@ -240,49 +240,49 @@
   "hero": [
     {
       "id": "hero-01",
-      "src": "/assets/hero/architecture.jpg",
+      "src": "/assets/hero/architecture.v1.webp",
       "theme": "stone",
       "label": "architecture"
     },
     {
       "id": "hero-02",
-      "src": "/assets/hero/local_life.jpg",
+      "src": "/assets/hero/local_life.v1.webp",
       "theme": "sage",
       "label": "local_life"
     },
     {
       "id": "hero-03",
-      "src": "/assets/hero/art.jpg",
+      "src": "/assets/hero/art.v1.webp",
       "theme": "clay",
       "label": "art"
     },
     {
       "id": "hero-04",
-      "src": "/assets/hero/waterfront.jpg",
+      "src": "/assets/hero/waterfront.v1.webp",
       "theme": "blue",
       "label": "waterfront"
     },
     {
       "id": "hero-05",
-      "src": "/assets/hero/history.jpg",
+      "src": "/assets/hero/history.v1.webp",
       "theme": "amber",
       "label": "history"
     },
     {
       "id": "hero-06",
-      "src": "/assets/hero/literature.jpg",
+      "src": "/assets/hero/literature.v1.webp",
       "theme": "stone",
       "label": "literature"
     },
     {
       "id": "hero-07",
-      "src": "/assets/hero/parks.jpg",
+      "src": "/assets/hero/parks.v1.webp",
       "theme": "sage",
       "label": "parks"
     },
     {
       "id": "hero-08",
-      "src": "/assets/hero/modern_city.jpg",
+      "src": "/assets/hero/modern_city.v1.webp",
       "theme": "clay",
       "label": "modern_city"
     }
