@@ -112,7 +112,8 @@ def mount_mine(app,lab=None):
         stored=svc.reconcile_simulation(tid) if not debug else svc.store.get(tid)
         if (not debug and stored.get('mode')=='make_it_mine' and stored.get('mine_status')=='review' and stored['original']
                 and stored.get('automatic_verification_version',0)<VERIFICATION_VERSION
-                and (stored.get('job') or {}).get('action')!='verify'):
+                and ((stored.get('job') or {}).get('action') != 'verify'
+                     or stored['job'].get('status') == 'done')):
             try:stored=svc.submit(tid,stored['revision'],'verify',{})
             except ValueError:stored=svc.store.get(tid)
         result=public_task(stored,debug=debug)

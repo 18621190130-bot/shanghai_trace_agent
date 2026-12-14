@@ -206,3 +206,14 @@ test('import draft restoration is independent of the current canonical trip and 
  assert.equal(await c.restorePreview(),true);assert.equal(c.task.id,'draft');assert.equal(c.state.trip.trip_id,'other');
  c.draft={...c.draft,mine_status:'walking'};assert.equal(await c.restorePreview(),false);assert.equal(c.previewError,true);
 });
+
+test('a disconnected guide offers a single automatic retry, never manual entrance checks',()=>{
+ const s=task('make_it_mine');
+ s.mine_status='review';s.active_version=null;s.nodes.a.status='ambiguous';s.nodes.b.status='unresolved';
+ s.proposals.review={stops:s.original,validation:{passed:false,legs:[]}};
+ for(const lang of ['zh','en']){
+  const html=mineView({task:s,state:{screen:'preview',lang,data:{pois:[]}}});
+  assert.ok(html.includes(lang==='zh'?'重新自动匹配':'Retry automatic matching'));
+  assert.doesNotMatch(html,/mine-entry-|mine-match-|data-mine="confirm"/);
+ }
+});

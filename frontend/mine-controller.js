@@ -958,7 +958,6 @@ if(action==='focus')return this.focusPlace(id);if(action==='fit'){this.pauseFoll
  }
   if(action==='real'){this.clickMode=false;this.sim.pause();this.stopGps();this.autoWatch=null;this.closeChatStream();this.pendingChat=null;this.chatOpen=false;this.task=await this.request('/tasks/'+this.task.simulation_of);if(typeof sessionStorage!=='undefined')sessionStorage.removeItem('tracemate-simulation-task');this.message='';this.persist();return this.refresh();}
  if(action==='import')return this.importGuide();
- if(action==='match')return this.action('select_point',{node_id:id,poi_id:document.getElementById('mine-match-'+id).value,entry_confirmed:document.getElementById('mine-entry-'+id).checked});
  if(action==='confirm'){if(this.state.screen!=='route'&&this.prefEdit)await this.saveInterests();this.previewProposal=null;return this.action('confirm',{proposal_id:id}).catch(e=>{this.message=this.actionMessage(e.message);this.refresh();});}
  if(action==='ocr')return this.action('review_ocr',{text:''});
  if(action==='improve'){

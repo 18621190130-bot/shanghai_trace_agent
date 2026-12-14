@@ -8,7 +8,7 @@ from .lab_domain import Strict,evidence,attribute,add_mention,update_node,now,Va
 from .lab_ai import Mention
 from .lab_maps import Maps,distance,select_point,verify_segment
 
-VERIFICATION_VERSION = 2
+VERIFICATION_VERSION = 3
 
 class Experience(Mention):
     anchor_name:str|None=None
@@ -25,6 +25,28 @@ def same_place(name,row):
     if branch and branch.group(1) not in row['name']:return False
     a,b=canonical(name),canonical(row['name'])
     return a==b or (name.endswith('站') and a.removesuffix('站')==b.removesuffix('站'))
+
+HOUSE_NUMBER = re.compile(r'([一-鿿]+(?:路|街|道|巷))(\d+号)')
+
+
+def address_buildings(name, rows):
+    """A bare house number may name a building, never one of its tenants."""
+    key = canonical(name)
+    if not HOUSE_NUMBER.fullmatch(key):
+        return []
+    buildings = [r for r in rows if r.get('typecode') == '120300'
+                 and canonical(r['name']) == key + '住宅' and r.get('location')]
+    if len(buildings) != 1 or not buildings[0].get('entry'):
+        return []
+    building = buildings[0]
+    # Require independent, exact address evidence in one local cluster.
+    witnesses = [r['location'] for r in rows if r.get('location')
+                 and r['poi_id'] != building['poi_id']
+                 and re.sub(r'\s+', '', r.get('address') or '') == key]
+    if witnesses and all(distance(pt, building['entry']) <= 60 for pt in witnesses):
+        return buildings
+    return []
+
 
 def metro_exit(row):
     """An exit POI is itself the entrance. A station centroid is not."""
@@ -155,7 +177,29 @@ def grounded_point(s,n,row,basis):
 
 class AutoVerifier:
     def __init__(self,maps):self.maps=maps
-    def point(self,s,n,context=None,anchor=None,after=None):
+    def locate_address(self, s, n, match, before, after):
+        lookup = getattr(self.maps, 'house_number', None)
+        if not lookup:
+            return False
+        street, number = match.groups()
+        row = lookup(street, number)
+        if not row:
+            return False
+        loc = row['location']
+        # A house number is a street destination, not a shop or a proven entrance.
+        # Check an actual pedestrian approach, reversing direction for an onward leg.
+        for a, b in ((before, loc), (loc, after)):
+            if not a or not b or not 10 < distance(a, b) < 3500:
+                continue
+            path = approach_path(self.maps, a, b)
+            if path and street in path.get('roads', []):
+                ref = evidence(s, json.dumps(path, ensure_ascii=False), 'amap_walking', 'objective')
+                n['source_refs'].append(ref)
+                grounded_point(s, n, row, 'amap_house_number_walking_arrival')
+                return True
+        return False
+
+    def point(self,s,n,context=None,anchor=None,after=None,streets=()):
         rows=n.get('candidates') or self.maps.search(n['name']);n['candidates']=rows
         entrances = choose_entrance(self.maps, n['name'], rows, before=context, after=after)
         if entrances is not None:
@@ -163,6 +207,17 @@ class AutoVerifier:
                 ground_entrance(s,n,entrances[0]);return True
             update_node(s,n,'ambiguous' if rows or entrances else 'unresolved');return False
         exact=[r for r in rows if same_place(n['name'],r) and r.get('location')]
+        if not exact and n['kind'] == 'point':
+            exact = address_buildings(n['name'], rows)
+            address = HOUSE_NUMBER.fullmatch(canonical(n['name']))
+            if not exact and address and self.locate_address(s, n, address, context, after):
+                return True
+        if len(exact) > 1 and streets and (context or after):
+            # Require both street identity and proximity, never just the first search hit.
+            local = [r for r in exact if any((r.get('address') or '').startswith(st) for st in streets)
+                     and all(distance(pt, r['location']) < 800 for pt in (context, after) if pt)]
+            if len(local) == 1:
+                exact = local
         if context:exact=[r for r in exact if distance(context,r['location'])<3500]
         if anchor and anchor['status']=='verified' and anchor['kind']=='segment':
             from .mine_walk import project
@@ -197,14 +252,55 @@ class AutoVerifier:
         if existing and not needs_verification(existing):return existing
         rows=self.maps.search(a+'与'+b+'交叉口')
         matched=[r for r in rows if a in r['name'] and b in r['name'] and ('交叉口' in r['name'] or '路口' in r['name'])]
+        if not matched:
+            rows = self.maps.search(b + '与' + a + '交叉口')
+            matched = [r for r in rows if r.get('typecode') == '190302'
+                       and r['name'] in (a + '与' + b + '交叉口', b + '与' + a + '交叉口')]
         if len(matched)!=1:return None
-        row=matched[0];e=evidence(s,json.dumps(row,ensure_ascii=False),'amap','objective')
+        return self.record_junction(s, key, matched[0], existing)
+
+    def record_junction(self, s, key, row, existing):
+        e=evidence(s,json.dumps(row,ensure_ascii=False),'amap','objective')
         n=existing or add_mention(s,row['name'],'point',e,row['name']);n['junction_key']=key
         grounded_point(s,n,row,'provider_named_street_junction');return n
+    def open_end(self, s, street, anchor, reference, first):
+        """Bound a guide's first/last street by a nearby real crossing."""
+        origin = anchor['spatial']['entry']
+        options = []
+        for row in self.maps.search(street['name'] + ' 路口'):
+            if row.get('typecode') != '190302' or not row.get('location'):
+                continue
+            roads = row['name'].removesuffix('交叉口').split('与')
+            if len(roads) != 2 or street['name'] not in roads or not row['name'].endswith('交叉口'):
+                continue
+            gap = distance(origin, row['location'])
+            if not 40 < gap <= 800:
+                continue
+            # Avoid walking back over the next/previous stretch of the guide.
+            if reference and distance(reference, row['location']) < distance(reference, origin):
+                continue
+            options.append((gap, roads, row))
+        for _, roads, row in sorted(options, key=lambda item: item[0])[:3]:
+            key = '交叉口:' + ':'.join(sorted(roads))
+            end = next((n for n in s['nodes'].values() if n.get('junction_key') == key), None)
+            if end and end.get('provider_id') != row['poi_id']:
+                continue
+            if not end or needs_verification(end):
+                end = self.record_junction(s, key, row, end)
+            left, right = (end, anchor) if first else (anchor, end)
+            try:
+                verify_segment(s, street['node_id'], left['node_id'], right['node_id'], [], self.maps)
+            except ValueError:
+                continue
+            street['spatial'].update(scope='context_derived_local_walk',
+                scope_note='攻略未指定街段端点，按附近路口推定' + ('起点' if first else '终点') + '为' + end['name'])
+            return
+        update_node(s, street, 'unresolved')
+
     def run(self,s):
         spine=[s['nodes'][x['node_id']] for x in s['original']]
         for n in spine:
-            if not n.get('candidates') or n.get('valid_until') and needs_verification(n):
+            if not n.get('candidates') or ((n.get('valid_until') or s.get('automatic_verification_version')) and needs_verification(n)):
                 n['candidates']=self.maps.search(n['name'])
             exact=[r for r in n['candidates'] if same_place(n['name'],r)]
             if n['kind']!='segment' and exact and all(r.get('typecode')=='190301' for r in exact):
@@ -227,11 +323,24 @@ class AutoVerifier:
             if not after and joints.get(i+1):after=joints[i+1]['spatial']['entry']
             same=n['candidates'][0].get('location') if n['candidates'] else context
             nearby=next((p for p in centers if same and distance(p,same)>30),None)
-            self.point(s,n,before or (None if after else nearby),after=after)
+            streets = [x['name'] for x in (previous, following) if x.get('kind') == 'segment']
+            if not before and not after and len(streets) == 2 and streets[0] != streets[1] and HOUSE_NUMBER.fullmatch(canonical(n['name'])):
+                crossing = self.junction(s, *streets)
+                if crossing:
+                    after = crossing['spatial']['entry']
+            self.point(s,n,before or (None if after else nearby),after=after,
+                       streets=streets if before or after else ())
         for i,n in enumerate(spine):
             if n['kind']!='segment':continue
             left=joints.get(i-1) or (spine[i-1] if i>0 and spine[i-1]['kind']=='point' else None)
             right=joints.get(i) or (spine[i+1] if i+1<len(spine) and spine[i+1]['kind']=='point' else None)
+            if i == 0 or i == len(spine) - 1:
+                anchor = right if i == 0 else left
+                if anchor and not needs_verification(anchor):
+                    inner = joints.get(1 if i == 0 else i - 2)
+                    reference = inner['spatial']['entry'] if inner else None
+                    self.open_end(s, n, anchor, reference, i == 0)
+                    continue
             if not left or not right or needs_verification(left) or needs_verification(right):
                 if n['status']=='verified':update_node(s,n,'expired')
                 continue
@@ -241,7 +350,7 @@ class AutoVerifier:
             except ValueError:
                 # A final POI may sit off the street. Derive a bounded local street walk
                 # to a real named junction, then let the validator connect to the POI.
-                if right['kind']=='point' and i+1==len(spine)-1:
+                if i+1==len(spine)-1 and spine[i+1]['kind']=='point':
                     rows=self.maps.search(n['name']+' 路口')
                     rows=[r for r in rows if n['name'] in r['name'] and ('交叉口' in r['name'] or '路口' in r['name']) and distance(left['spatial']['entry'],r['location'])>40]
                     rows.sort(key=lambda r:distance(r['location'],right['spatial']['entry']))

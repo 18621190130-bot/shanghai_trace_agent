@@ -56,6 +56,22 @@ class Maps:
             data=self.client.get('/v5/place/text',{'keywords':name,'region':'上海','city_limit':'true','page_size':10,'page_num':1,'show_fields':self.fields})
             return [self.normalize(x) for x in data.get('pois',[]) if self.normalize(x)]
         except Exception:return []
+    def house_number(self, street, number):
+        """Only return a unique Shanghai door address, never a road centroid."""
+        self.calls += 1
+        try:
+            data = self.client.get('/v3/geocode/geo', {'address': '上海市' + street + number, 'city': '上海'})
+            matches = [r for r in data.get('geocodes', []) if r.get('city') == '上海市'
+                       and r.get('level') in ('门址', '门牌号')
+                       and r.get('street') == street and r.get('number') == number]
+            if len(matches) == 1:
+                loc = location(matches[0].get('location'))
+                if loc:
+                    return dict(name=street + number, address=matches[0]['formatted_address'],
+                                location=loc, poi_id=None, source='amap_geocode', level=matches[0]['level'])
+        except Exception:
+            return None
+
     def normalize(self,x):
         if not isinstance(x,dict):return None
         loc=location(x.get('location'))
