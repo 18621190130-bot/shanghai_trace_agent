@@ -61,10 +61,11 @@ export function previewDepartureNotice(story,now,L){
   if(!seasonal&&next.event_opens&&today.minute<timeOfDayMinutes(next.event_opens)){
    return advise(L('活动将在 '+next.event_opens+' 开放。','The event opens at '+next.event_opens+'.'));
   }
-  return advise(L('现在出发有点早。','Leaving now would be too early for this experience.'));
+  return timed?advise(L('活动还没开始。','The session hasn’t started yet.')):'';
  }
  const hours=story.home_calendar?.days?.[today.date];
- if(hours?.length===0)return advise(L('今天暂不开放。','The main stop is closed today.'));
+ if(hours?.length===0)return advise(seasonal?L('今天不开放。','Closed today.'):
+  L('活动今天不开放。','The event is closed today.'));
  if(hours?.length){
   const closing=hours.find(([opens,closes])=>{
    const remaining=timeOfDayMinutes(closes)-today.minute;
@@ -73,13 +74,12 @@ export function previewDepartureNotice(story,now,L){
   if(!seasonal&&closing){
    return advise(L('活动 '+closing+' 闭场，现在出发来不及体验。','The event closes at '+closing+'. Leaving now won’t give you enough time.'));
   }
+  // A missing route slot alone doesn't imply a closure at the event.
+  if(hours.some(([,end])=>timeOfDayMinutes(end)>today.minute))return '';
   return advise(seasonal?L('今天已没有合适的出发时段。','There’s no suitable departure for today’s viewing window.'):
    L('现在出发，可能赶不上今天的活动。','Leaving now would likely miss today’s event window.'));
  }
- if(next||story.slots?.length||availability.reason==='no_verified_dates'){
-  return advise(L('当前没有合适的出发时段。','There’s no suitable departure right now.'));
- }
- if(availability.next_slot)return L('先前核验的出发时段已过，出发前请确认开放安排。','The previously verified departure has passed. Check opening hours before heading out.');
+
  return '';
 }
 

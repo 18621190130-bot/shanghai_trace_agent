@@ -5,6 +5,8 @@ import hashlib
 import io
 import ipaddress
 import json
+import os
+import urllib.error
 import re
 import socket
 import sqlite3
@@ -23,15 +25,35 @@ PRICES={'resolve':15,'detail':15}
 
 def extract_link(text):
     text=text.replace('\\:',':').replace('\\/','/')
+    text=re.sub(r'\[[^\]\n]*\]\((https?://[^)]+)\)',r'\1',text)
     matches=re.findall(r'https?://[^\s<>"\u3000]+',text)
     for raw in matches:
-        raw=raw.rstrip('.,，。！!；;）)~～')
+        raw=raw.rstrip('.,，。！!；;）)~～】]')
         try:
             u=urlsplit(raw)
             if u.hostname in ALLOWED and not u.username and not u.password and not u.port:
                 return raw
         except ValueError:pass
     raise ValueError('supported_share_link_not_found')
+
+
+def resolve_public_share(link):
+    # Read a single redirect from a fixed host. Never follow user-controlled locations.
+    u=urlsplit(link)
+    if u.hostname not in ('xhslink.cn','xhslink.com') or not re.fullmatch(r'/(?:o/)?[A-Za-z0-9_-]+/?',u.path):
+        return None
+    try:
+        with urllib.request.build_opener(NoRedirect).open('https://'+u.hostname+u.path,timeout=6):
+            return None
+    except urllib.error.HTTPError as response:
+        with response:
+            if response.code not in (301,302,303,307,308):return None
+            target=response.headers.get('Location','')
+            if re.match(r'https://(?:www\.)?xiaohongshu\.com/(?:explore|discovery/item)/[a-f0-9]{16,40}(?:[/?#]|$)',target):
+                return target
+    except OSError:
+        pass
+    return None
 
 
 class Importer:
@@ -56,10 +78,15 @@ class Importer:
             row=c.execute('SELECT status,response FROM calls WHERE key=?',(key,)).fetchone()
             if row:
                 if row[0]=='ok':return json.loads(row[1]),True
+                if row[0]=='retryable':raise ValueError('guide_provider_retry')
                 raise ValueError('previous_attempt_not_retried')
             spent=c.execute('SELECT coalesce(sum(cost),0) FROM calls').fetchone()[0]
             if spent+PRICES[operation]>100:raise ValueError('import_budget_exceeded')
-            token=json.loads((ROOT/'data/private/research/justoneapi.json').read_text(encoding='utf-8'))['token']
+            token=os.getenv('JUSTONEAPI_TOKEN','').strip()
+            if not token:
+                config=ROOT/'data/private/research/justoneapi.json'
+                if not config.is_file():raise ValueError('guide_link_unconfigured')
+                token=json.loads(config.read_text(encoding='utf-8'))['token']
             c.execute('INSERT INTO calls VALUES(?,?,?,?,?)',(key,operation,PRICES[operation],'reserved',None));c.commit()
         path,param=('/api/xiaohongshu/share-url-transfer/v1','shareUrl') if operation=='resolve' else ('/api/xiaohongshu/get-note-detail/v1','noteId')
         try:
@@ -68,15 +95,21 @@ class Importer:
             if len(raw)>8000000:raise ValueError('response_too_large')
             payload=json.loads(raw)
             safe=json.dumps(payload,ensure_ascii=False).replace(token,'[REDACTED]')
+            if str(payload.get('code'))=='301':raise ValueError('guide_provider_retry')
             if payload.get('code')!=0:raise ValueError('provider_code_'+str(payload.get('code')))
             with self.db() as c:c.execute('UPDATE calls SET status=?,response=? WHERE key=?',('ok',safe,key))
             return json.loads(safe),False
         except Exception as exc:
-            with self.db() as c:c.execute('UPDATE calls SET status=? WHERE key=?',('failed',key))
+            retryable=str(exc)=='guide_provider_retry'
+            with self.db() as c:c.execute('UPDATE calls SET status=? WHERE key=?',('retryable' if retryable else 'failed',key))
+            if retryable:raise
             raise ValueError('link_import_failed_'+type(exc).__name__) from None
     def load(self,share_text):
         link=extract_link(share_text);u=urlsplit(link);cached=True
-        if u.hostname in ('xhslink.cn','xhslink.com'):
+        direct=resolve_public_share(link)
+        if direct:
+            link=direct
+        elif u.hostname in ('xhslink.cn','xhslink.com'):
             payload,hit=self.request('resolve',link);cached &= hit
             def strings(x):
                 if isinstance(x,str):yield x
@@ -89,7 +122,14 @@ class Importer:
             link=urls[0]
         match=re.search(r'/(?:explore|discovery/item)/([a-f0-9]{16,40})',link)
         if not match:raise ValueError('note_id_unrecognized')
-        payload,hit=self.request('detail',match.group(1));cached &= hit
+        note_id=match.group(1)
+        try:
+            payload,hit=self.request('detail',note_id)
+        except ValueError as exc:
+            # Retry only an explicit transient provider failure, once per note.
+            if str(exc)!='guide_provider_retry':raise
+            payload,hit=self.request('detail','https://www.xiaohongshu.com/explore/'+note_id)
+        cached &= hit
         data=payload.get('data');notes=[n for group in data if isinstance(group,dict) for n in group.get('note_list',[])] if isinstance(data,list) else []
         note=next((n for n in notes if n.get('id')==match.group(1)),None)
         if not note:raise ValueError('detail_identity_mismatch')

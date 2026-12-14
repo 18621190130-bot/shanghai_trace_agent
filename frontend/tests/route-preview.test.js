@@ -64,7 +64,9 @@ test('Shanghai Now warns about opening and closing conflicts using verified Shan
   'Last entry is at 17:45. Try to leave by 17:28.');
  assert.match(notice(date+'T09:52:00Z',{...story,slots:[next]}),/leaving now won’t give you enough time.*13:30 on Dec 13/i);
  assert.match(notice(date+'T10:10:00Z'),/miss today’s event window.*13:30 on Dec 13/);
- assert.match(notice(date+'T06:00:00Z',{...story,slots:[next],home_calendar:{days:{[date]:[]}}}),/closed today.*Dec 13/);
+ assert.match(notice(date+'T06:00:00Z',{...story,slots:[next],home_calendar:{days:{[date]:[]}}}),/The event is closed today.*Dec 13/);
+ assert.equal(notice(date+'T06:00:00Z',{...story,slots:[next]}),'');
+ assert.equal(notice(date+'T06:00:00Z',{...story,slots:[next],home_calendar:null}),'');
  assert.match(notice('2026-12-11T09:00:00Z'),/hasn’t started yet.*Dec 12/);
  assert.match(notice(date+'T06:00:00Z',{...story,availability:{...story.availability,evidence_expires_at:date+'T05:00:00Z'}}),
   /Check the latest opening hours/);
@@ -84,7 +86,7 @@ test('Shanghai Now advisories leave route confirmation available and skip detach
  // Existing drafts carry only one slot. Its earliest departure may have been rounded up by the server.
  const now=new Date('2026-12-12T13:30:15+08:00');
  assert.equal(previewDepartureNotice(s.published_walk,now,(zh)=>zh),'');
- assert.match(previewDepartureNotice(s.published_walk,new Date('2026-12-12T16:00:00+08:00'),(zh)=>zh),/先前核验的出发时段已过/);
+ assert.equal(previewDepartureNotice(s.published_walk,new Date('2026-12-12T16:00:00+08:00'),(zh)=>zh),'');
  s.assistant_proposal='p';
  s.proposals.p={id:'p',stops:[s.original[0]],validation:{passed:true,legs:[]}};
  assert.doesNotMatch(mineView(c),/data-preview-time-note/);

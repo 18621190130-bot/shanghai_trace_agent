@@ -94,7 +94,7 @@ export function mineView(c){
  const inWalk=(c.state?.screen||c.screen)==='route',walk=inWalk&&s?.mine_status==='walking',pending=previewProposal(s),version=s?.versions.find(v=>v.id===s.active_version),displayVersion=(inWalk?version:pending||version),stops=displayVersion?.stops||s?.original||[],checks=displayVersion?.validation;
  const t=c.t||((key)=>({itinerary:L('路线','Itinerary'),stops:L('个地点','stops'),min:L('分钟','min'),resizePanels:L('调整侧栏和地图宽度','Resize itinerary and map')}[key]||key));
  const loading=mode=>generationView(c.t||translator(c.state.lang),mode);
- if(c.state.screen==='plan'&&c.importingGuide)return loading('make_it_mine');
+ if(c.importingGuide&&['plan','preview'].includes(c.state.screen))return loading('make_it_mine');
  // An older preview may have been opened before node photos were included in tasks.
  const story=c.state.walkStory,ref=s?.published_walk;
  const priorPhotos=ref&&!ref.photos_attached&&story?.kind==='now'&&story.id===ref.id&&story.walk
@@ -152,7 +152,7 @@ export function mineView(c){
  </div>`:'';
  const optional=(s?.roles||[]).filter(r=>r.role==='optional_experience'&&!r.excluded).sort((a,b)=>(b.preference_score||0)-(a.preference_score||0));
  const input=c.importSource||{};
- const importForm=`<section class="setup-form mine-import"><label class="field-label">${L('攻略分享链接','Guide link')}<textarea id="mine-share" placeholder="${L('粘贴小红书链接或分享文字','Paste a Xiaohongshu link or share text')}">${e(input.share||'')}</textarea></label><details ${input.expanded?'open':''}><summary>${L('输入攻略正文或上传截图','Add guide text or screenshots')}</summary><label>${L('攻略正文','Guide text')}<textarea id="mine-text" rows="4">${e(input.text||'')}</textarea></label><label>${L('选择截图（最多 9 张，共 12 MB）','Choose screenshots (up to 9, 12 MB total)')}<span class="mine-file-button button secondary">${L('选择文件','Choose files')}</span><span id="mine-file-count">${L('未选择文件','No files selected')}</span><input class="mine-file-input" id="mine-files" type="file" accept="image/png,image/jpeg,image/webp" multiple></label></details><div class="form-footer">${btn('导入攻略','Import guide','import','',true)}</div></section>`;
+ const importForm=`<section class="setup-form mine-import"><label class="field-label">${L('攻略链接或正文','Guide link or text')}<textarea id="mine-share" placeholder="${L('粘贴小红书分享链接，或直接粘贴攻略正文','Paste a Xiaohongshu link or the guide itself')}">${e(input.share||'')}</textarea></label><details ${input.expanded||input.text||s?.job?.status==='partial'?'open':''}><summary>${L('输入攻略正文或上传截图','Add guide text or screenshots')}</summary><label>${L('攻略正文','Guide text')}<textarea id="mine-text" rows="4">${e(input.text||'')}</textarea></label><label>${L('选择截图（最多 9 张，共 12 MB）','Choose screenshots (up to 9, 12 MB total)')}<span class="mine-file-button button secondary">${L('选择文件','Choose files')}</span><span id="mine-file-count">${L('未选择文件','No files selected')}</span><input class="mine-file-input" id="mine-files" type="file" accept="image/png,image/jpeg,image/webp" multiple></label></details><div class="form-footer">${btn('导入攻略','Import guide','import','',true)}</div></section>`;
  const chat=inWalk&&c.chatOpen&&s?assistantPanel(c,s,{L,name,btn,t}):'';
  if(!s&&c.state.screen==='preview'){
   if(!c.previewError)return loading(c.previewKind==='mine'?'make_it_mine':'plan_for_me');
@@ -161,7 +161,15 @@ export function mineView(c){
  if(!s)return `<div class="mine-page"><p class="mine-message" role="status">${e(c.message||'')}</p>${importForm}</div>`;
  if(!inWalk&&s.mine_status==='importing'&&!stops.length){
   if(['running','queued'].includes(s.job?.status))return loading('make_it_mine');
-  return `<main id="main" class="mine-page route-preview-page"><header class="mine-heading"><h1>${L('路线预览','Route Preview')}</h1></header><p role="alert">${L('未能提取并核验攻略，请重新尝试导入链接、正文或截图。','Could not extract and verify your guide. Try importing a link, text or screenshots again.')}</p>${btn('导入新攻略','Import a new guide','new')}</main>`;
+  const code=s.job?.error||'';
+  const reason=code==='guide_ocr_unavailable'
+   ?L('暂时无法识别截图，请直接粘贴攻略正文。','Screenshot reading is unavailable. Paste the guide text instead.')
+   :code==='guide_link_unconfigured'||code==='import_budget_exceeded'
+   ?L('链接导入暂不可用。请把小红书笔记正文粘贴到下方，保留原链接也可以。','Link import is unavailable. Paste the note below. You can keep the link.')
+   :/link|provider|note_id|detail_identity|previous_attempt/.test(code)
+    ?L('没能读取这篇笔记。请在小红书里复制正文，粘贴到下方后重新导入。','We couldn’t read this note. Copy the text from Xiaohongshu and paste it below.')
+    :L('没能生成路线。请检查攻略里是否有清晰的地名和游览顺序，或稍后重试。','We couldn’t build a route. Check that the guide lists places in order, or try again later.');
+  return `<main id="main" class="mine-page"><p role="alert">${reason}</p>${importForm}${btn('清空并重新导入','Import a new guide','new')}</main>`;
  }
  const distance=m=>Number.isFinite(m)?(m>=1000?(m/1000).toFixed(1)+L('公里',' km'):Math.round(m)+L('米',' m')):'—';
  const summary=s.summary;

@@ -3,6 +3,7 @@ from copy import deepcopy
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 import base64
+import re
 import json
 import sqlite3
 import threading
@@ -76,18 +77,39 @@ class Lab:
     def dispatch(self,s,action,a):
         if action=='import':
             if s['original_sealed']:raise ValueError('original_is_immutable_create_new_task')
-            if a.get('share'):
-                result=self.importer.load(a['share']);s['import_result']={k:v for k,v in result.items() if k!='images'}
-                evidence(s,result['text'],'justoneapi','reported',url=result['source_url'],published_at=result['published_at'])
-                for i,url in enumerate(result['images']):
-                    try:
-                        key=self.importer.media(url);r=self.importer.ocr(key)
-                        evidence(s,r['text'],'ocr','reported',image_id=key,image_index=i,lines=r['lines'],needs_review=r['needs_review'])
-                        s['extraction_review'] |= r['needs_review']
-                    except Exception as exc:s['notices'].append('图片文字未取得：'+type(exc).__name__)
-            if a.get('text'):evidence(s,a['text'],'user_text','reported')
+            share=(a.get('share') or '').strip()
+            text=(a.get('text') or '').strip()
+            # Both paste targets accept an article. Explicit text takes priority over remote retrieval.
+            if share and not re.search(r'https?://',share.replace('\\',''),re.I):
+                text=(share+'\n'+text).strip()
+                share=''
+            if text and re.fullmatch(r'https?://\S+',text) and not share:
+                share,text=text,''
+            if text:
+                evidence(s,text,'user_text','reported')
+            elif share:
+                try:
+                    result=self.importer.load(share)
+                except (ValueError,OSError):
+                    if not a.get('images'):raise
+                    s['notices'].append('未读取到链接，改用上传的截图。')
+                else:
+                    s['import_result']={k:v for k,v in result.items() if k!='images'}
+                    evidence(s,result['text'],'justoneapi','reported',url=result['source_url'],published_at=result['published_at'])
+                    for i,url in enumerate(result['images']):
+                        try:
+                            key=self.importer.media(url);r=self.importer.ocr(key)
+                            evidence(s,r['text'],'ocr','reported',image_id=key,image_index=i,lines=r['lines'],needs_review=r['needs_review'])
+                            s['extraction_review'] |= r['needs_review']
+                        except Exception as exc:s['notices'].append('图片文字未取得：'+type(exc).__name__)
             for data in a.get('images',[]):
-                key=self.importer.image(base64.b64decode(data,validate=True));r=self.importer.ocr(key)
+                key=self.importer.image(base64.b64decode(data,validate=True))
+                try:
+                    r=self.importer.ocr(key)
+                except ImportError:
+                    if not any(e['text'].strip() for e in s['evidence'].values()):raise ValueError('guide_ocr_unavailable') from None
+                    s['notices'].append('截图识别暂不可用，已使用正文。')
+                    continue
                 evidence(s,r['text'],'ocr','reported',image_id=key,lines=r['lines'],needs_review=r['needs_review']);s['extraction_review'] |= r['needs_review']
             if not any(e['text'].strip() for e in s['evidence'].values()):raise ValueError('readable_material_required')
             self.ai.extract(s)

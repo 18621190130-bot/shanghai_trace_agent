@@ -72,11 +72,24 @@ assert.equal(await page.locator('#mine-map').count(),0);
 await page.goto(process.env.MINE_TEST_URL+'/#plan');await page.locator('#mine-share').waitFor();
 // Supply the verified offline fixture as the response to this explicit import.
 const tid=await page.evaluate(async()=>(await(await fetch('/api/mine/tasks')).json()).tasks[0].id);
+let imports=0;
 await page.route('**/api/mine/tasks/*/import',async route=>{
+ const input=route.request().postDataJSON();
+ if(!imports++){
+  assert.equal(input.share,'https://xhslink.com/o/sample');
+  const draft=await (await page.request.get(route.request().url().replace('/import',''))).json();
+  await route.fulfill({json:{...draft,mine_status:'importing',job:{action:'import',status:'partial',error:'guide_provider_retry'}}});
+  return;
+ }
+ assert.equal(input.text,'offline fixture');
  const response=await page.request.get(process.env.MINE_TEST_URL+'/api/mine/tasks/'+tid);
  await route.fulfill({json:await response.json()});
 });
-await page.locator('#mine-share').fill('offline fixture');await page.locator('[data-mine=import]').click();await page.locator('#mine-map').waitFor();
+await page.locator('#mine-share').fill('https://xhslink.com/o/sample');
+await page.locator('[data-mine=import]').click();
+await page.locator('.mine-page [role=alert]').waitFor();
+assert.equal(await page.locator('#mine-share').inputValue(),'https://xhslink.com/o/sample');
+await page.locator('#mine-text').fill('offline fixture');await page.locator('[data-mine=import]').click();await page.locator('#mine-map').waitFor();
 await page.locator('[name=mine-interest][value=snack]').click();
 await page.waitForFunction(()=>!document.querySelector('[data-mine=start]').disabled);
 await page.waitForFunction(async tid=>(await(await fetch('/api/mine/tasks/'+tid)).json()).preferences.include.includes('snack'),tid);
@@ -99,7 +112,7 @@ const mapShell=page.locator('.mine-map-shell');
 assert.equal(await page.locator('.walk-workspace > #route-itinerary').count(),1);
 assert.equal(await page.locator('.walk-workspace > #route-map').count(),1);
 assert.equal(await page.locator('.itinerary-list .walking-segment').count(),1);
-assert.match(await page.locator('.walking-segment').innerText(),/km.*分钟|km.*min/);
+assert.match(await page.locator('.walking-segment').innerText(),/米.*分钟|公里.*分钟|km.*min/);
 assert.equal(await page.locator('.mine-map-tools').count(),0);
 const thumb=page.locator('.stop-thumbnail img').first();
 await thumb.scrollIntoViewIfNeeded();

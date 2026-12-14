@@ -189,7 +189,12 @@ export class MineController{
  updatePreviewTiming(){
   const note=this.previewTimeNote;
   if(!note?.isConnected)return;
-  const message=previewDepartureNotice(this.task?.published_walk,this.shanghaiClock?.()??new Date(),(zh,en)=>this.label(zh,en));
+  const story=this.task?.published_walk;
+  const subject=this.state.nowWalks?.find(w=>w.id===story?.id)?.subject;
+  const title=this.state.content?.walk_details?.[story?.id]?.subject?.[this.state.lang]
+   ||this.label(subject?.name,subject?.name_en)||story?.title?.[this.state.lang];
+  const warning=previewDepartureNotice(story,this.shanghaiClock?.()??new Date(),(zh,en)=>this.label(zh,en));
+  const message=warning&&title?title+this.label('：',' — ')+warning:warning;
   if(note.textContent!==message)note.textContent=message;
  }
  async poll(){
@@ -227,6 +232,7 @@ export class MineController{
   await this.syncClassicTrip?.();
   if(this.state.trip?.status==='COMPLETED'){this.refresh();return;}
  }
+ if(fresh.job?.action==='import'&&fresh.job.status==='done')this.importSource=null;
  if(fresh.job?.action==='chat'&&['partial','done','interrupted'].includes(fresh.job.status)){
   this.failedChat=fresh.job.status!=='done'?this.pendingChat:null;this.pendingChat=null;this.message='';this.closeChatStream();
  }else if(fresh.job?.status==='partial')this.message=this.actionMessage(fresh.job.error);
@@ -822,12 +828,19 @@ export class MineController{
   if(this.sending||this.importingGuide)return;
   const files=[...document.getElementById('mine-files').files];
   if(files.length>9||files.reduce((n,f)=>n+f.size,0)>12000000)throw Error(this.label('截图最多9张，总计12MB','Choose up to 9 screenshots, 12 MB total.'));
-  const share=document.getElementById('mine-share').value,text=document.getElementById('mine-text').value;
+  let share=document.getElementById('mine-share').value.trim(),text=document.getElementById('mine-text').value.trim();
+  if(share&&!/https?:\/\//i.test(share.replaceAll('\\',''))){
+   text=[share,text].filter(Boolean).join('\n');share='';
+  }
+  if(text.length>30000||share.length>3000)throw Error(this.label('链接最多 3000 字，攻略正文最多 3 万字。','Use up to 3,000 characters for the link and 30,000 for the guide.'));
   if(!share.trim()&&!text.trim()&&!files.length)throw Error(this.label('请提供攻略内容','Add a guide link, text or screenshots.'));
   const source={share,text,files,expanded:document.querySelector('.mine-import details')?.open};
   this.importSource=source;
   this.importingGuide=true;this.refresh();
-  const stillPlanning=()=>this.importSource===source&&this.state.screen==='plan'&&this.state.form.mode==='make_it_mine';
+  const origin=this.state.screen;
+  const stillPlanning=()=>this.importSource===source&&this.state.screen===origin&&
+   (origin==='preview'?this.previewKind==='mine':this.state.form.mode==='make_it_mine');
+  const previous=this.draft;
   let created,opened=false;
   try{
    const images=await Promise.all(files.map(f=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=()=>reject(Error(this.label('无法读取截图，请重新选择。','Could not read the screenshot. Choose it again.')));r.readAsDataURL(f)})));
@@ -837,10 +850,12 @@ export class MineController{
    this.draft=created;
    const task=await this.action('import',{share,text,images});
    if(!task)throw Error(this.label('攻略导入未能开始，请重试。','The guide import could not start. Try again.'));
-   if(stillPlanning()){this.openImportedPreview(task);opened=true;}
-   if(this.importSource===source)this.importSource=null;
+   if(stillPlanning()){
+    this.openImportedPreview(task);opened=origin!=='preview';
+   }
+   if(this.importSource===source&&task.job?.status==='done')this.importSource=null;
   }catch(error){
-   if(created&&this.draft?.id===created.id)this.draft=null;
+   if(created&&this.draft?.id===created.id)this.draft=previous;
    throw error;
   }finally{
    this.importingGuide=false;

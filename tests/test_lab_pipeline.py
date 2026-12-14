@@ -44,6 +44,31 @@ class PipelineTests(unittest.TestCase):
             imp=Importer(tmp)
             with self.assertRaises(ValueError):imp.media('https://127.0.0.1/x')
             with self.assertRaises(ValueError):imp.request('search','武康路')
+    def test_import_pasted_text_and_link_fallback(self):
+        from unittest.mock import Mock
+        lab=Mock()
+        for share,text in [('武康大楼 → 武康路',''),('https://xhslink.com/o/sample','武康大楼 → 武康路')]:
+            state=dict(original_sealed=False,evidence={},nodes={})
+            Lab.dispatch(lab,state,'import',dict(share=share,text=text))
+            self.assertEqual(next(iter(state['evidence'].values()))['text'],'武康大楼 → 武康路')
+        lab.importer.load.assert_not_called()
+
+    def test_short_share_and_temporary_detail_failure(self):
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        link='https://xhslink.com/o/sample'
+        note='6b0973eb000000002b026d17'
+        target='https://www.xiaohongshu.com/discovery/item/'+note
+        self.assertEqual(extract_link(f'[{link}]({link})'),link)
+        with tempfile.TemporaryDirectory() as tmp,patch('research.lab_import.urllib.request.build_opener') as op:
+            imp=Importer(tmp)
+            op.return_value.open.side_effect=HTTPError(link,302,'redirect',{'Location':target},None)
+            payload={'data':[{'note_list':[{'id':note,'desc':'武康路'}]}]}
+            with patch.object(imp,'request',side_effect=[ValueError('guide_provider_retry'),(payload,False)]) as request:
+                self.assertEqual(imp.load(link)['text'],'武康路')
+                self.assertEqual(request.call_count,2)
+                self.assertEqual(request.call_args.args,('detail','https://www.xiaohongshu.com/explore/'+note))
+
     def test_reservation_no_retry_and_budget(self):
         with tempfile.TemporaryDirectory() as tmp:
             imp=Importer(tmp)
