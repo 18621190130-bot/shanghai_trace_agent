@@ -1,3 +1,4 @@
+import {routeChevrons} from './map-layers.js';
 import {forwardCenter,rotateOffset} from './walk-camera.js';
 import {userSymbol,updateUserSymbol} from './user-location-marker.js';
 import {serviceIcon,visibleServices} from './service-markers.js';
@@ -56,7 +57,10 @@ export class MapController {
  draw(){if(!this.width)return;this.lines.setAttribute('viewBox',`0 0 ${this.width} ${this.height}`);this.lines.setAttribute('preserveAspectRatio','none');
   if(this.routePreview)this.host.querySelector('.map-legend').innerHTML=`<span></span>${e(this.t(this.legs.length&&this.legs.every(l=>l.status==='AVAILABLE')?'mapReal':'mapEstimate'))}`;
   this.lines.innerHTML=this.legs.map(leg=>{let points=leg.status==='AVAILABLE'?leg.polyline:null;const fallback=!points?.length;if(fallback&&leg.origin&&leg.destination)points=[[leg.origin.lng,leg.origin.lat],[leg.destination.lng,leg.destination.lat]];
-    if(!points?.length)return '';return `<polyline points="${points.map(p=>this.pos(p).join(',')).join(' ')}" class="route-line ${fallback?'estimated':''} ${leg.to_poi_id===this.selected?'selected':''}"/>`;}).join('');
+    if(!points?.length)return '';
+    const line=points.map(p=>this.pos(p));
+    const arrows=fallback?'':routeChevrons(line).map(a=>`M${a.join(' L')}`).join(' ');
+    return `<polyline points="${line.join(' ')}" class="route-line ${fallback?'estimated':''} ${leg.to_poi_id===this.selected?'selected':''}"/>${arrows?`<path d="${arrows}" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`:''}`;}).join('');
   if(this.guidance?.availability==='AVAILABLE')this.lines.innerHTML+=this.guidance.segments.filter(s=>s.polyline?.length).map(s=>`<polyline class="guidance-line ${this.guidance.kind}" points="${s.polyline.map(p=>this.pos(p).join(',')).join(' ')}"/>`).join('');
   this.lines.innerHTML+=(this.discoveryPreview||[]).filter(s=>s.polyline?.length).map(s=>`<polyline class="guidance-line discovery_preview" points="${s.polyline.map(p=>this.pos(p).join(',')).join(' ')}"/>`).join('');
   const points=[...this.points(),...(this.entrance?[{id:'__entrance__',coords:[this.entrance.lng,this.entrance.lat],name:this.entrance.label,entrance:true}]:[]),...(this.userLocation?[{id:'__user__',coords:[this.userLocation.lng,this.userLocation.lat],name:this.t('yourLocation'),user:true}]:[]),...(this.guidance?.destination?[{id:'__guidance__',coords:[this.guidance.destination.lng,this.guidance.destination.lat],name:this.guidance.service?.name||this.t('directions'),service:true,guidance:true,category:this.guidance.service?.primary_category}]:[]),...visibleServices(this.nearby,this.guidance).filter(p=>p.location).map(p=>({id:p.service_poi_id,coords:[p.location.lng,p.location.lat],name:p.name,service:true,category:p.primary_category}))];

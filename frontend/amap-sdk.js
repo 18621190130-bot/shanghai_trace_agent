@@ -1,8 +1,8 @@
 import {forwardCenter} from './walk-camera.js';
 import {userSymbol,updateUserSymbol} from './user-location-marker.js';
 import {serviceIcon,visibleServices} from './service-markers.js';
-import {MapLayers,routeStyle,auxiliaryStyle} from './map-layers.js';
-import {escapeHTML as e,poiName} from './lib.js';
+import {MapLayers,routeStyle,auxiliaryStyle,routeChevrons} from './map-layers.js';
+import {escapeHTML as e,poiName,project,unproject} from './lib.js';
 import {icon} from './components.js';
 import {fitRouteViewport} from './map-fit.js';
 // AMap 1.x may replace path entries with LngLat objects. Never hand it domain arrays.
@@ -31,6 +31,7 @@ export class SDKMapController {
     const size=this.host.clientWidth+':'+this.host.clientHeight;if(this.routePreview&&this.previewSize!==size){this.previewSize=size;this.fit();}
   }});this.resizeObserver.observe(this.host);
   this.layers=new MapLayers(this.map);this.map.on('click',event=>{if(this.pickPoint)this.onPoint?.({lat:event.lnglat.getLat(),lng:event.lnglat.getLng(),coordinate_system:'GCJ02'});});
+  this.map.on('zoomend',()=>this.drawDirections());
   this.map.on('rotatechange',()=>this.updateBearing());
   this.map.on('dragstart',()=>this.onDrag?.());
   this.map.on('complete',()=>{if(!this.destroyed&&epoch===this.initEpoch){clearTimeout(this.readyTimer);const first=!this.ready;this.ready=true;this.host.querySelector('.map-state').textContent='';this.host.dataset.mapReady='true';this.localizeCredits();if(first){this.update(this);if(!this.viewport||this.pendingFit)this.fit();if(this.pendingFocus)this.focus(this.pendingFocus);if(this.pendingPoints)this.fitPoints(this.pendingPoints);this.onReady?.();}}});
@@ -46,7 +47,10 @@ export class SDKMapController {
   }catch{if(!this.destroyed)this.host.querySelector('.map-state').textContent=this.t('mapUnavailable');}
  }
  update(options){Object.assign(this,options);if(this.fallback)return this.fallback.update({...options,live:false,jsKey:''});if(!this.map||!this.ready)return;const A=this.AMap;
-  this.layers.replace('main',JSON.stringify(this.legs),()=>this.legs.flatMap(leg=>{const live=leg.status==='AVAILABLE'&&leg.polyline?.length;const path=live?leg.polyline:leg.origin&&leg.destination?[[leg.origin.lng,leg.origin.lat],[leg.destination.lng,leg.destination.lat]]:null;return path?[new A.Polyline({...routeStyle,path:sdkPath(path),strokeStyle:live?'solid':'dashed',showDir:!!live,strokeOpacity:live?1:.45})]:[];}));
+  // The rotating mobile renderer does not consistently draw native showDir.
+  this.customDirections=this.mobileWalk||!!(this.routePreview&&globalThis.matchMedia?.('(max-width:760px), (max-width:1024px) and (pointer:coarse)').matches);
+  this.layers.replace('main',JSON.stringify([this.legs,this.customDirections]),()=>this.legs.flatMap(leg=>{const live=leg.status==='AVAILABLE'&&leg.polyline?.length;const path=live?leg.polyline:leg.origin&&leg.destination?[[leg.origin.lng,leg.origin.lat],[leg.destination.lng,leg.destination.lat]]:null;return path?[new A.Polyline({...routeStyle,path:sdkPath(path),strokeStyle:live?'solid':'dashed',showDir:!!live&&!this.customDirections,strokeOpacity:live?1:.45})]:[];}));
+  this.drawDirections();
   const points=this.stops.map((s,i)=>{const p=this.catalogue.find(p=>p.id===s.poi_id),c=s.estimated_coordinates||p?.coordinates;return c?{id:s.poi_id,position:[c[1],c[0]],name:poiName(p||s,this.lang),label:String(i+1).padStart(2,'0'),end:i===this.stops.length-1}:null;}).filter(Boolean);
   points.push(...visibleServices(this.nearby,this.guidance).filter(p=>p.location).map(p=>({id:p.service_poi_id,position:[p.location.lng,p.location.lat],name:p.name,label:'',service:true,category:p.primary_category})));
   if(this.entrance)points.push({id:'__entrance__',position:[this.entrance.lng,this.entrance.lat],name:this.entrance.label,label:'↳',entrance:true});
@@ -65,6 +69,23 @@ export class SDKMapController {
   for(const [id,{b}] of this.markers)b.classList.toggle('selected',id===this.selected);
   this.host.classList.toggle('picking-origin',!!this.pickPoint);
   this.host.querySelector('.map-legend').innerHTML=`<i class="legend-main"></i>${e(this.t('yourWalk'))} ${this.guidance?`<i class="legend-${proposal?'proposal':this.guidance.kind==='start_access'?'access':'detour'}"></i>${e(this.t(proposal?'routeProposal':this.guidance.kind==='start_access'?'gettingThere':'nearbyDetour'))}`:''}${this.legs.some(l=>l.status!=='AVAILABLE')?` · ${e(this.t('approximate'))}`:''}`;
+ }
+ drawDirections(){
+  if(!this.ready||!this.map||this.destroyed)return;
+  if(!this.customDirections){this.layers.clear('directions');return;}
+  // Project once per zoom, then let the SDK pan and rotate the white strokes
+  // with the main line. Keep them below completed progress and access routes.
+  const z=this.map.getZoom()-1;
+  const paths=this.legs.filter(l=>l.status==='AVAILABLE'&&l.polyline?.length>1).map(l=>l.polyline);
+  this.layers.replace('directions',JSON.stringify([z,paths]),()=>{
+   const lines=paths.map(path=>sdkPath(path).map(([x,y])=>project(x,y,z)));
+   const length=lines.reduce((sum,line)=>sum+line.reduce((d,[x,y],i)=>i?d+Math.hypot(x-line[i-1][0],y-line[i-1][1]):d,0),0);
+   const spacing=Math.max(46,length/240);
+   return lines.flatMap(line=>routeChevrons(line,spacing).map(arrow=>new this.AMap.Polyline({
+    path:arrow.map(([x,y])=>unproject(x,y,z)),strokeColor:'#fff',strokeWeight:2,
+    strokeOpacity:1,lineCap:'round',lineJoin:'round',showDir:false,bubble:true,zIndex:46
+   })));
+  });
  }
  updateUser(){const user=this.userLocation,A=this.AMap;
   if(!user){this.layers.clear('user');this.layers.clear('accuracy');this.userOverlay=null;this.accuracyCircle=null;this.userPosition=null;this.markers.delete('__user__');return;}
